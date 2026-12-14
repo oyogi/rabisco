@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/oyogi/rabisco/releases/tag/v0.3.0) (2026-12-14)
+
+### Features
+
+* **gnome:** choose the paper: follow the style (dark paper in dark mode), light or dark
+* **gnome:** searches from a picture leave out pictures no closer to it than an average one
+* **build:** Flatpak manifest for Flathub, with ONNX Runtime built from source
+
+### Fixes
+
+* **gnome:** no blinking caret on the About dialog's legal page
+* **library:** find desktop thumbnails and the Pictures folder from inside a Flatpak sandbox
+
+### Documentation
+
+* diagrams drawn in draw.io, captions on every table and figure, decisions folded into the architecture
+
 ## [0.2.0](https://github.com/oyogi/rabisco/releases/tag/v0.2.0) (2026-12-14)
 
 ### Features

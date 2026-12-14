@@ -56,6 +56,16 @@
     <binary>rabisco-cli</binary>
   </provides>
   <releases>
+    <release version="0.3.0" date="2026-12-14">
+      <description>
+        <p>Choose the drawing paper: it follows the light or dark style, or stays light or dark.</p>
+        <ul>
+          <li>Searches from a picture leave out pictures that are not like it at all</li>
+          <li>No blinking cursor in the legal notice</li>
+          <li>Ready for Flathub</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-14">
       <description>
         <p>Start from a picture: open, drop or paste one, and see how similar each result is.</p>
