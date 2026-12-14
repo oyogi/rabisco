@@ -1,0 +1,30 @@
+name: Release assets
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  rpm:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - run: dnf -y install --setopt=install_weak_deps=False rpm-build dnf-plugins-core git gh
+      - uses: actions/checkout@v4
+      - name: Sources
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p ~/rpmbuild/SOURCES
+          git config --global --add safe.directory "$PWD"
+          git archive --prefix="rabisco-$version/" -o ~/rpmbuild/SOURCES/rabisco-$version.tar.gz HEAD
+          build-aux/fetch-model.sh /tmp/models
+          cp /tmp/models/siglip2-b32-256-w8/* ~/rpmbuild/SOURCES/
+      - run: dnf -y builddep build-aux/rabisco.spec
+      - run: rpmbuild -bb build-aux/rabisco.spec
+      - run: gh release upload "$GITHUB_REF_NAME" ~/rpmbuild/RPMS/*/*.rpm --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
