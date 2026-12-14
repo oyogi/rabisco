@@ -109,12 +109,14 @@ impl Tokenizer {
     }
 }
 
-/// lowercases, drops ascii punctuation and collapses whitespace, like the
-/// `canonicalize` step SigLIP was trained with.
+/// lowercases and collapses whitespace like SigLIP's `canonicalize` step,
+/// except that ascii punctuation separates words instead of vanishing:
+/// deleted, it glues compounds such as "guarda-chuva" into words the model
+/// never learnt (see docs/benchmarks.md, text queries).
 #[must_use]
 pub fn canonicalize(text: &str) -> String {
-    let kept: String = text.replace('_', " ").chars().filter(|c| !c.is_ascii_punctuation()).collect();
-    kept.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")
+    let spaced: String = text.chars().map(|c| if c.is_ascii_punctuation() { ' ' } else { c }).collect();
+    spaced.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
@@ -160,9 +162,10 @@ mod tests {
     }
 
     #[test]
-    fn canonicalizes_like_big_vision() {
+    fn canonicalizes_like_big_vision_but_splits_at_punctuation() {
         assert_eq!(canonicalize("Dog, running!  ON the_BEACH"), "dog running on the beach");
-        assert_eq!(canonicalize("Pôr-do-sol"), "pôrdosol");
+        assert_eq!(canonicalize("Pôr-do-sol"), "pôr do sol");
+        assert_eq!(canonicalize("guarda-chuva, l'arbre"), "guarda chuva l arbre");
     }
 
     #[test]

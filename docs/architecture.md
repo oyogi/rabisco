@@ -93,7 +93,7 @@ rejected, never trusted.
 | Decision | Why | Consequence |
 |----------|-----|-------------|
 | Rust engine, thin frontends | One tested engine for desktop, web and mobile; the core has no I/O | The core builds for `wasm32` and Android unchanged |
-| SigLIP 2 ViT-B/32, 256 px | Most accurate of five encoders on memory recall ([Table 3](benchmarks.md#choosing-the-encoder)); multilingual text | Text search in Portuguese and other languages |
+| SigLIP 2 ViT-B/32, 256 px | Most accurate of five encoders on memory recall ([Table 4](benchmarks.md#choosing-the-encoder)); multilingual text | Text search in Portuguese and other languages |
 | 8-bit weights, float activations | Dynamic int8 fell to cosine 0.77 (activation outliers) | Cosine 0.9997 to the float model; the 256k-token table is memory-mapped |
 | Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles; photo embeddings never change |
 | One memory-mapped, immutable index file | Append-mostly data that fits in memory; no database needed | Instant opening, no locks, atomic updates |

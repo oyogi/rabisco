@@ -39,6 +39,29 @@ slightly misplaced: a stand-in for "it was blue on top and brown below".
 Colour turns an uninformative query into a useful one; weight 1 was the knee
 of the validation sweep.
 
+## Text (test split, 63 categories)
+
+Each Sketchy category name, typed as a person would in five languages
+([hand-written](../crates/rabisco-cli/src/bench/categories.tsv)), should bring
+up that category's 20 photos. Even categories are *test*, odd ones
+*validation*, so nothing is tuned on the words it is scored with.
+
+| Language | Example | Top-1 | Top-10 share | AP | AP, punctuation deleted |
+|----------|---------|------:|-------------:|---:|------------------------:|
+| English | sword | 100 % | 98.9 % | 96.8 % | 96.8 % |
+| Portuguese | espada | 98.4 % | 94.8 % | **91.6 %** | 91.1 % |
+| Spanish | espada | 100 % | 96.3 % | 93.1 % | 93.1 % |
+| French | épée | 100 % | 98.4 % | **95.1 %** | 93.5 % |
+| German | Schwert | 96.8 % | 95.6 % | 92.6 % | 92.6 % |
+
+*Table 3. Category names as text queries, test split; top-10 share is the part of the first 10 results from the category, AP the mean average precision. Source: Yogi Nam (2026), on the Sketchy database.*
+
+SigLIP's text clean-up deletes punctuation, gluing *guarda-chuva* or *l'arbre*
+into words the model never learnt; Rabisco splits words there instead, which
+leaves English unchanged. Prompt templates (*a photo of a {}.*, in English or
+in the query's language, alone or averaged with the bare words) gave no
+consistent gain on validation and are not used.
+
 ## Choosing the encoder
 
 Semantic cue only, modality gap closed, same protocol:
@@ -51,7 +74,7 @@ Semantic cue only, modality gap closed, same protocol:
 | DataComp CLIP ViT-B/32, 256 px | MIT | 12.2 % | 49.9 % |
 | **SigLIP 2 ViT-B/32, 256 px** | **Apache-2.0** | **12.2 %** | **55.3 %** |
 
-*Table 3. Candidate encoders, semantic cue only. Source: Yogi Nam (2026), on the Sketchy database.*
+*Table 4. Candidate encoders, semantic cue only. Source: Yogi Nam (2026), on the Sketchy database.*
 
 Measured in PyTorch (`ml/`) before export; the shipped 8-bit model keeps a
 cosine of 0.9997 to it.
@@ -67,7 +90,7 @@ cosine of 0.9997 to it.
 | GNOME app 90 s after the last search (encoders unloaded) | 149 MB |
 | Indexing, cold (no desktop thumbnails) | 7–11 pictures/s |
 
-*Table 4. Cost on an Intel Core i5-1335U (15 W). Source: Yogi Nam (2026).*
+*Table 5. Cost on an Intel Core i5-1335U (15 W). Source: Yogi Nam (2026).*
 
 ## Reproduce
 
@@ -76,6 +99,8 @@ uv --directory ml run python -m rabisco_ml.export ~/.local/share/rabisco/models/
 rabisco-cli bench --split val --sweep
 rabisco-cli bench --split test --sweep
 rabisco-cli bench --split test --queries paintings
+rabisco-cli bench --split val --queries text --sweep
+rabisco-cli bench --split test --queries text
 ```
 
 Set `SKETCHY_ROOT` to the folder holding `photo/` and `sketch/`.

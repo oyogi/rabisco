@@ -59,7 +59,11 @@ your computer.
 
 *Table 2. Finding the exact photo among 2,501 from a sketch drawn from memory. Source: Yogi Nam (2026), on the Sketchy database.*
 
-Protocol, model selection and costs: [benchmarks](docs/benchmarks.md).
+Text works across languages: of the first 10 pictures found for a typed
+category name, 98.9 % belong to it in English and 94.8 % in Portuguese.
+
+Protocol, text in five languages, model selection and costs:
+[benchmarks](docs/benchmarks.md).
 
 ## Install
 
