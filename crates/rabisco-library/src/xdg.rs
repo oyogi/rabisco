@@ -10,24 +10,33 @@ fn env_dir(var: &str, fallback: &str) -> PathBuf {
     std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home().join(fallback))
 }
 
+/// the host's base directory: inside a flatpak sandbox `$XDG_*` point into the
+/// app's own directory, and the host's values come as `$HOST_XDG_*`.
+fn host_dir(var: &str, fallback: &str) -> PathBuf {
+    if !Path::new("/.flatpak-info").exists() {
+        return env_dir(var, fallback);
+    }
+    env_dir(&format!("HOST_{var}"), fallback)
+}
+
 /// `$XDG_CACHE_HOME/rabisco`: the index, which can always be rebuilt.
 #[must_use]
 pub fn cache_dir() -> PathBuf {
     env_dir("XDG_CACHE_HOME", ".cache").join("rabisco")
 }
 
-/// `$XDG_CACHE_HOME/thumbnails`, shared with the file manager.
+/// the desktop's thumbnails, shared with the file manager.
 #[must_use]
 pub fn thumbnails_dir() -> PathBuf {
-    env_dir("XDG_CACHE_HOME", ".cache").join("thumbnails")
+    host_dir("XDG_CACHE_HOME", ".cache").join("thumbnails")
 }
 
 /// the user's pictures folder, localised (e.g. `~/Imagens`).
 #[must_use]
 pub fn pictures_dir() -> PathBuf {
-    let config = env_dir("XDG_CONFIG_HOME", ".config").join("user-dirs.dirs");
-    std::fs::read_to_string(config)
-        .ok()
+    [env_dir("XDG_CONFIG_HOME", ".config"), host_dir("XDG_CONFIG_HOME", ".config")]
+        .iter()
+        .find_map(|config| std::fs::read_to_string(config.join("user-dirs.dirs")).ok())
         .and_then(|text| parse_user_dir(&text, "XDG_PICTURES_DIR", &home()))
         .unwrap_or_else(|| home().join("Pictures"))
 }
