@@ -14,11 +14,12 @@
   margin: 3px;
   padding: 0;
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1px alpha(black, 0.12);
+  box-shadow: inset 0 0 0 1px alpha(white, 0.3);
 }
 
 .swatch:checked {
-  box-shadow: inset 0 0 0 1px alpha(black, 0.12), 0 0 0 2px @window_bg_color, 0 0 0 4px @accent_bg_color;
+  outline: 2px solid @accent_bg_color;
+  outline-offset: 2px;
 }
 
 .swatch.ink { background: #241f31; }
@@ -40,18 +41,30 @@ gridview.results > child {
 .result-tile {
   border-radius: 12px;
   background-color: alpha(@view_fg_color, 0.06);
-  transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+  transition: box-shadow 150ms ease-out;
 }
 
 gridview.results > child:hover .result-tile {
   box-shadow: 0 2px 8px alpha(black, 0.18);
 }
 
-.example-chip {
+.similarity {
+  font-size: smaller;
+  font-weight: 600;
+  padding: 1px 7px;
   border-radius: 999px;
-  padding: 2px 4px 2px 2px;
+  color: white;
+  background-color: alpha(black, 0.6);
 }
 
-.example-chip picture {
-  border-radius: 999px;
+.example-picture {
+  border-radius: 14px;
+  box-shadow: 0 1px 4px alpha(black, 0.18);
+}
+
+.drop-overlay {
+  margin: 12px;
+  border-radius: 18px;
+  border: 2px dashed @accent_color;
+  background-color: alpha(@window_bg_color, 0.92);
 }

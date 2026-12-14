@@ -15,8 +15,11 @@ use gtk::{glib, graphene, gsk, prelude::*};
 use crate::window::Window;
 
 pub fn start(window: &Window) {
-    let Some(sketch) = std::env::var_os("RABISCO_DEMO_SKETCH") else { return };
-    let sketch = serde_json::from_slice(&std::fs::read(sketch).expect("readable demo sketch")).expect("valid sketch");
+    let sketch = std::env::var_os("RABISCO_DEMO_SKETCH");
+    let example = std::env::var_os("RABISCO_DEMO_EXAMPLE").map(PathBuf::from);
+    if sketch.is_none() && example.is_none() {
+        return;
+    }
     let scheme = match std::env::var("RABISCO_DEMO_SCHEME").as_deref() {
         Ok("dark") => adw::ColorScheme::ForceDark,
         Ok("light") => adw::ColorScheme::ForceLight,
@@ -24,7 +27,14 @@ pub fn start(window: &Window) {
     };
     adw::StyleManager::default().set_color_scheme(scheme);
     window.set_default_size(1280, 800);
-    window.load_sketch(sketch);
+    if let Some(sketch) = sketch {
+        let sketch =
+            serde_json::from_slice(&std::fs::read(sketch).expect("readable demo sketch")).expect("valid sketch");
+        window.load_sketch(sketch);
+    }
+    if let Some(example) = example {
+        window.set_example(example);
+    }
     if let Ok(text) = std::env::var("RABISCO_DEMO_TEXT") {
         window.set_description(&text);
     }

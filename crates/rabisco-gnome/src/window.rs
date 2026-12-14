@@ -1,7 +1,7 @@
 //! the main window: the query (a sketch or a picture) on one side, live results on the other.
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -10,7 +10,7 @@ use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext};
 use gtk::{gdk, gio, glib};
 use rabisco_core::RgbImage;
-use rabisco_library::Request;
+use rabisco_library::{Found, Request};
 
 use crate::canvas::{INK, SketchCanvas, Tool};
 use crate::engine::{Engine, Indexing, on_events};
@@ -34,6 +34,12 @@ const PALETTE: [(&str, [u8; 3]); 9] = [
     ("white", [0xff, 0xff, 0xff]),
 ];
 
+/// the picture a "more like this" search starts from.
+pub struct Example {
+    path: Option<PathBuf>,
+    image: RgbImage,
+}
+
 mod imp {
     use super::*;
 
@@ -55,31 +61,35 @@ mod imp {
         #[template_child]
         pub progress: TemplateChild<gtk::ProgressBar>,
         #[template_child]
+        pub query_stack: TemplateChild<gtk::Stack>,
+        #[template_child]
         pub canvas: TemplateChild<SketchCanvas>,
         #[template_child]
         pub palette: TemplateChild<gtk::Box>,
         #[template_child]
         pub compact_palette: TemplateChild<gtk::Box>,
         #[template_child]
-        pub description: TemplateChild<gtk::SearchEntry>,
-        #[template_child]
-        pub example_revealer: TemplateChild<gtk::Revealer>,
+        pub example_frame: TemplateChild<gtk::AspectFrame>,
         #[template_child]
         pub example_picture: TemplateChild<gtk::Picture>,
         #[template_child]
         pub example_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub description: TemplateChild<gtk::SearchEntry>,
         #[template_child]
         pub results_stack: TemplateChild<gtk::Stack>,
         #[template_child]
         pub grid: TemplateChild<gtk::GridView>,
         #[template_child]
         pub error_page: TemplateChild<adw::StatusPage>,
+        #[template_child]
+        pub drop_revealer: TemplateChild<gtk::Revealer>,
 
         pub engine: RefCell<Option<Engine>>,
         pub results: RefCell<Option<gio::ListStore>>,
         pub thumbnails: Rc<Thumbnails>,
         pub scope: RefCell<Option<PathBuf>>,
-        pub example: RefCell<Option<(PathBuf, RgbImage)>>,
+        pub example: RefCell<Option<Example>>,
         pub debounce: RefCell<Option<glib::SourceId>>,
         pub unload: RefCell<Option<glib::SourceId>>,
         pub generation: Cell<u64>,
@@ -108,6 +118,7 @@ mod imp {
             obj.setup_actions();
             obj.setup_palette();
             obj.setup_input();
+            obj.setup_drop();
             obj.restore_size();
         }
     }
@@ -151,6 +162,7 @@ impl Window {
         let store = gio::ListStore::new::<ResultObject>();
         imp.grid.set_model(Some(&gtk::NoSelection::new(Some(store.clone()))));
         imp.grid.set_factory(Some(&results::factory(engine.clone(), imp.thumbnails.clone())));
+        results::install_keyboard_menu(&imp.grid);
         imp.grid.connect_activate(glib::clone!(
             #[weak(rename_to = win)]
             self,
@@ -163,7 +175,7 @@ impl Window {
         imp.results.replace(Some(store));
         imp.description.set_sensitive(engine.has_text());
         imp.engine.replace(Some(engine.clone()));
-        self.rebuild_scope_list();
+        self.update_scope();
         if engine.is_empty_library() {
             imp.results_stack.set_visible_child_name("first-run");
         }
@@ -230,6 +242,8 @@ impl Window {
             simple("undo", |w| w.imp().canvas.undo()),
             simple("redo", |w| w.imp().canvas.redo()),
             simple("clear", |w| w.imp().canvas.clear()),
+            simple("open-picture", Self::open_picture),
+            simple("paste-picture", Self::paste_picture),
             simple("clear-example", Self::clear_example),
             simple("choose-scope", Self::choose_scope),
             simple("focus-description", |w| {
@@ -282,23 +296,25 @@ impl Window {
 
     fn fill_palette(palette: &gtk::Box) {
         for (name, _) in PALETTE {
+            let label = match name {
+                "ink" => gettext("Ink"),
+                "blue" => gettext("Blue"),
+                "green" => gettext("Green"),
+                "yellow" => gettext("Yellow"),
+                "orange" => gettext("Orange"),
+                "red" => gettext("Red"),
+                "purple" => gettext("Purple"),
+                "brown" => gettext("Brown"),
+                _ => gettext("White"),
+            };
             let swatch = gtk::ToggleButton::builder()
                 .action_name("win.color")
                 .action_target(&name.to_variant())
                 .css_classes(["swatch", name])
                 .valign(gtk::Align::Center)
-                .tooltip_text(match name {
-                    "ink" => gettext("Ink"),
-                    "blue" => gettext("Blue"),
-                    "green" => gettext("Green"),
-                    "yellow" => gettext("Yellow"),
-                    "orange" => gettext("Orange"),
-                    "red" => gettext("Red"),
-                    "purple" => gettext("Purple"),
-                    "brown" => gettext("Brown"),
-                    _ => gettext("White"),
-                })
+                .tooltip_text(&label)
                 .build();
+            swatch.update_property(&[gtk::accessible::Property::Label(&label)]);
             palette.append(&swatch);
         }
     }
@@ -343,7 +359,47 @@ impl Window {
         self.add_controller(keys);
     }
 
-    // ----- searching ---------------------------------------------------------
+    /// pictures dropped anywhere on the window start a "more like this" search.
+    fn setup_drop(&self) {
+        let drop = gtk::DropTarget::new(glib::Type::INVALID, gdk::DragAction::COPY);
+        drop.set_types(&[gdk::FileList::static_type(), gdk::Texture::static_type()]);
+        drop.connect_enter(glib::clone!(
+            #[weak(rename_to = win)]
+            self,
+            #[upgrade_or]
+            gdk::DragAction::empty(),
+            move |_, _, _| {
+                win.imp().drop_revealer.set_reveal_child(true);
+                gdk::DragAction::COPY
+            }
+        ));
+        drop.connect_leave(glib::clone!(
+            #[weak(rename_to = win)]
+            self,
+            move |_| win.imp().drop_revealer.set_reveal_child(false)
+        ));
+        drop.connect_drop(glib::clone!(
+            #[weak(rename_to = win)]
+            self,
+            #[upgrade_or]
+            false,
+            move |_, value, _, _| {
+                win.imp().drop_revealer.set_reveal_child(false);
+                if let Ok(list) = value.get::<gdk::FileList>()
+                    && let Some(path) = list.files().iter().find_map(gio::prelude::FileExt::path)
+                {
+                    win.set_example(path);
+                    return true;
+                }
+                if let Ok(texture) = value.get::<gdk::Texture>() {
+                    win.set_example_texture(texture);
+                    return true;
+                }
+                false
+            }
+        ));
+        self.add_controller(drop);
+    }
 
     fn schedule_search(&self) {
         let imp = self.imp();
@@ -368,9 +424,11 @@ impl Window {
         let imp = self.imp();
         let Some(engine) = self.engine() else { return };
         let text = imp.description.text().trim().to_owned();
+        let example = imp.example.borrow().as_ref().map(|e| e.image.clone());
         let request = Request {
-            sketch: imp.canvas.render(),
-            example: imp.example.borrow().as_ref().map(|(_, image)| image.clone()),
+            // a picture replaces the drawing; words refine either
+            sketch: if example.is_some() { None } else { imp.canvas.render() },
+            example,
             text: (!text.is_empty()).then_some(text),
             scope: imp.scope.borrow().clone(),
             ..Request::default()
@@ -386,12 +444,12 @@ impl Window {
             #[weak(rename_to = win)]
             self,
             async move {
-                let found = engine.search(request, RESULTS).await;
+                let found = engine.search(request, RESULTS + 1).await;
                 if win.imp().generation.get() != generation {
                     return;
                 }
                 match found {
-                    Ok(found) => win.show_results(found.into_iter().map(|f| f.path).collect()),
+                    Ok(found) => win.show_results(found),
                     Err(e) => win.show_error(&e),
                 }
                 win.schedule_unload();
@@ -399,10 +457,17 @@ impl Window {
         ));
     }
 
-    fn show_results(&self, paths: Vec<PathBuf>) {
+    fn show_results(&self, found: Vec<Found>) {
         let imp = self.imp();
         let Some(store) = imp.results.borrow().clone() else { return };
-        let items: Vec<ResultObject> = paths.into_iter().map(ResultObject::new).collect();
+        // the picture itself is not a result of "more like this"
+        let own = imp.example.borrow().as_ref().and_then(|e| e.path.clone());
+        let items: Vec<ResultObject> = found
+            .into_iter()
+            .filter(|f| own.as_ref() != Some(&f.path))
+            .take(RESULTS)
+            .map(|f| ResultObject::new(f.path, f.similarity))
+            .collect();
         store.splice(0, store.n_items(), &items);
         let page = if !items.is_empty() {
             "results"
@@ -464,7 +529,6 @@ impl Window {
     pub fn set_example(&self, path: PathBuf) {
         let Some(engine) = self.engine() else { return };
         let unreadable = gettext("This picture cannot be opened");
-        let similar = gettext("Similar to %s");
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = win)]
             self,
@@ -473,71 +537,156 @@ impl Window {
                     win.toast(&unreadable);
                     return;
                 };
-                let imp = win.imp();
-                imp.example_picture.set_paintable(Some(&results::texture(&image)));
+                let sharp = path.clone();
+                let texture = gio::spawn_blocking(move || display_texture(&sharp))
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| results::texture(&image));
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                imp.example_label.set_label(&similar.replace("%s", &name));
-                imp.example.replace(Some((path, image)));
-                imp.example_revealer.set_reveal_child(true);
-                win.search();
+                win.show_example(Example { path: Some(path), image }, &texture, &name);
             }
         ));
+    }
+
+    /// a picture without a file: pasted or dragged from another app.
+    pub fn set_example_texture(&self, texture: gdk::Texture) {
+        let name = gettext("Pasted picture");
+        let source = texture.clone();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = win)]
+            self,
+            async move {
+                let Ok(image) = gio::spawn_blocking(move || rgb_of_texture(&source)).await else { return };
+                win.show_example(Example { path: None, image }, &texture, &name);
+            }
+        ));
+    }
+
+    fn show_example(&self, example: Example, texture: &gdk::Texture, name: &str) {
+        let imp = self.imp();
+        imp.example_frame.set_ratio(texture.width() as f32 / texture.height().max(1) as f32);
+        imp.example_picture.set_paintable(Some(texture));
+        imp.example_picture.set_alternative_text(Some(name));
+        imp.example_picture.update_property(&[gtk::accessible::Property::Label(name)]);
+        imp.example_label.set_label(name);
+        imp.example.replace(Some(example));
+        imp.query_stack.set_visible_child_name("picture");
+        self.search();
     }
 
     fn clear_example(&self) {
         let imp = self.imp();
         imp.example.take();
-        imp.example_revealer.set_reveal_child(false);
+        imp.example_picture.set_paintable(None::<&gdk::Paintable>);
+        imp.query_stack.set_visible_child_name("sketch");
         self.search();
     }
 
-    // ----- scope -------------------------------------------------------------
+    fn open_picture(&self) {
+        let filter = gtk::FileFilter::new();
+        filter.set_name(Some(&gettext("Pictures")));
+        filter.add_mime_type("image/*");
+        let filters = gio::ListStore::new::<gtk::FileFilter>();
+        filters.append(&filter);
+        let dialog = gtk::FileDialog::builder()
+            .title(gettext("Search With a Picture"))
+            .accept_label(gettext("_Search"))
+            .modal(true)
+            .filters(&filters)
+            .initial_folder(&gio::File::for_path(rabisco_library::xdg::pictures_dir()))
+            .build();
+        dialog.open(
+            Some(self),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[weak(rename_to = win)]
+                self,
+                move |result| {
+                    if let Some(path) = result.ok().and_then(|f| f.path()) {
+                        win.set_example(path);
+                    }
+                }
+            ),
+        );
+    }
 
+    fn paste_picture(&self) {
+        if let Some(text) = GtkWindowExt::focus(self).and_downcast::<gtk::Text>() {
+            text.emit_by_name::<()>("paste-clipboard", &[]);
+            return;
+        }
+        let clipboard = self.clipboard();
+        let formats = clipboard.formats();
+        let nothing = gettext("The clipboard holds no picture");
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = win)]
+            self,
+            async move {
+                if formats.contains_type(gdk::FileList::static_type())
+                    && let Ok(value) =
+                        clipboard.read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT).await
+                    && let Some(path) = value
+                        .get::<gdk::FileList>()
+                        .ok()
+                        .and_then(|l| l.files().iter().find_map(gio::prelude::FileExt::path))
+                {
+                    win.set_example(path);
+                } else if let Ok(Some(texture)) = clipboard.read_texture_future().await {
+                    win.set_example_texture(texture);
+                } else {
+                    win.toast(&nothing);
+                }
+            }
+        ));
+    }
+
+    /// shows `scope` (or every indexed folder) and searches it.
     pub fn set_scope(&self, scope: Option<PathBuf>) {
-        let imp = self.imp();
-        let label = scope
-            .as_ref()
-            .and_then(|p| p.file_name())
-            .map_or_else(|| gettext("All Folders"), |n| n.to_string_lossy().into_owned());
-        imp.scope_content.set_label(&label);
-        imp.scope.replace(scope.clone());
-        imp.scope_popover.popdown();
-        self.rebuild_scope_list();
-        // A folder outside the indexed ones gets indexed on the spot.
+        let folders = crate::config::folders();
+        // the only indexed folder is the same as "everywhere"
+        let scope = scope.filter(|s| !(folders.len() == 1 && folders[0] == *s));
+        self.imp().scope.replace(scope.clone());
+        self.imp().scope_popover.popdown();
+        self.update_scope();
         if let Some(dir) = scope
-            && !Engine::covers(&crate::config::folders(), &dir)
+            && !Engine::covers(&folders, &dir)
         {
             self.refresh_index();
         }
         self.search();
     }
 
-    fn rebuild_scope_list(&self) {
+    fn update_scope(&self) {
         let imp = self.imp();
+        let folders = crate::config::folders();
+        let current = imp.scope.borrow().clone();
+        let mut entries: Vec<(Option<PathBuf>, String, Option<String>)> = Vec::new();
+        if let [only] = folders.as_slice() {
+            entries.push((None, folder_name(only), Some(only.display().to_string())));
+        } else {
+            entries.push((None, gettext("All Folders"), None));
+            entries.extend(folders.iter().map(|f| (Some(f.clone()), folder_name(f), Some(f.display().to_string()))));
+        }
+        if let Some(c) = &current
+            && !entries.iter().any(|(p, ..)| p.as_ref() == Some(c))
+        {
+            entries.push((Some(c.clone()), folder_name(c), Some(c.display().to_string())));
+        }
+
         let list = &imp.scope_list;
         list.remove_all();
-        let current = imp.scope.borrow().clone();
-        let mut entries: Vec<Option<PathBuf>> = vec![None];
-        entries.extend(crate::config::folders().into_iter().map(Some));
-        if let Some(c) = &current
-            && !entries.contains(&Some(c.clone()))
-        {
-            entries.push(Some(c.clone()));
-        }
-        for entry in entries {
-            let title = entry
-                .as_ref()
-                .and_then(|p| p.file_name())
-                .map_or_else(|| gettext("All Folders"), |n| n.to_string_lossy().into_owned());
+        for (path, title, subtitle) in entries {
             let row = adw::ActionRow::builder().title(glib::markup_escape_text(&title)).activatable(true).build();
-            if let Some(p) = &entry {
-                row.set_subtitle(&glib::markup_escape_text(&p.display().to_string()));
+            if let Some(s) = subtitle {
+                row.set_subtitle(&glib::markup_escape_text(&s));
             }
-            if entry == current {
+            if path == current {
                 row.add_suffix(&gtk::Image::from_icon_name("object-select-symbolic"));
+                imp.scope_content.set_label(&title);
             }
             row.set_action_name(Some("win.set-scope"));
-            let target = entry.map(|p| p.display().to_string()).unwrap_or_default();
+            let target = path.map(|p| p.display().to_string()).unwrap_or_default();
             row.set_action_target_value(Some(&target.to_variant()));
             list.append(&row);
         }
@@ -626,4 +775,42 @@ impl Window {
         let _ = settings.set_boolean("window-maximized", self.is_maximized());
     }
 }
-    /// shows `scope` (or every indexed folder) and searches it.
+
+fn folder_name(path: &Path) -> String {
+    path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
+}
+
+/// a sharp, upright copy of a picture for the query pane (the search itself uses a smaller one).
+fn display_texture(path: &Path) -> Option<gdk::Texture> {
+    let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(path, 1600, 1600, true).ok()?;
+    let pixbuf = pixbuf.apply_embedded_orientation().unwrap_or(pixbuf);
+    let format = if pixbuf.has_alpha() { gdk::MemoryFormat::R8g8b8a8 } else { gdk::MemoryFormat::R8g8b8 };
+    let texture = gdk::MemoryTexture::new(
+        pixbuf.width(),
+        pixbuf.height(),
+        format,
+        &pixbuf.read_pixel_bytes(),
+        pixbuf.rowstride() as usize,
+    );
+    Some(texture.upcast())
+}
+
+/// the texture as the engine wants a picture: rgb, shortest side about 256 px.
+fn rgb_of_texture(texture: &gdk::Texture) -> RgbImage {
+    let (w, h) = (texture.width() as u32, texture.height() as u32);
+    let mut downloader = gdk::TextureDownloader::new(texture);
+    downloader.set_format(gdk::MemoryFormat::R8g8b8);
+    let (bytes, stride) = downloader.download_bytes();
+    let mut data = Vec::with_capacity((w * h * 3) as usize);
+    for row in bytes.chunks(stride).take(h as usize) {
+        data.extend_from_slice(&row[..w as usize * 3]);
+    }
+    let image = RgbImage::from_raw(w, h, data).unwrap_or_else(|| RgbImage::filled(1, 1, [255; 3]));
+    let shortest = w.min(h).max(1);
+    if shortest <= 256 {
+        return image;
+    }
+    let (nw, nh) = ((w * 256).div_ceil(shortest), (h * 256).div_ceil(shortest));
+    let data = image.resample(nw, nh).iter().map(|&v| v.round() as u8).collect();
+    RgbImage::from_raw(nw, nh, data).unwrap_or(image)
+}

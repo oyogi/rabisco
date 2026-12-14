@@ -49,13 +49,11 @@ mod imp {
         /// folders set where to search; pictures start a "more like this" search.
         fn open(&self, files: &[gio::File], _hint: &str) {
             let window = self.obj().main_window();
-            for file in files {
-                let Some(path) = file.path() else { continue };
-                if path.is_dir() {
-                    window.set_scope(Some(path));
-                } else {
-                    window.set_example(path);
-                }
+            let paths: Vec<_> = files.iter().filter_map(gio::prelude::FileExt::path).collect();
+            if let Some(dir) = paths.iter().find(|p| p.is_dir()) {
+                window.set_scope(Some(dir.clone()));
+            } else if let Some(picture) = paths.into_iter().next() {
+                window.set_example(picture);
             }
             window.present();
         }
@@ -129,6 +127,8 @@ impl Application {
         self.set_accels_for_action("win.redo", &["<Control><Shift>z", "<Control>y"]);
         self.set_accels_for_action("win.clear", &["<Control>Delete"]);
         self.set_accels_for_action("win.focus-description", &["<Control>f"]);
+        self.set_accels_for_action("win.open-picture", &["<Control>o"]);
+        self.set_accels_for_action("win.paste-picture", &["<Control>v"]);
     }
 
     fn show_about(&self) {

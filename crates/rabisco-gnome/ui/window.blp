@@ -9,277 +9,372 @@ template $RabiscoWindow: Adw.ApplicationWindow {
   title: _("Rabisco");
 
   Adw.Breakpoint {
-    condition ("max-width: 900sp")
-
-    setters {
-      palette.visible: false;
-      palette_button.visible: true;
-    }
-  }
-
-  Adw.Breakpoint {
     condition ("max-width: 720sp")
 
     setters {
       layout.orientation: vertical;
       results_pane.width-request: -1;
-      palette.visible: false;
-      palette_button.visible: true;
     }
   }
 
   content: Adw.ToastOverlay toasts {
-    Adw.ToolbarView {
-      [top]
-      Adw.HeaderBar {
-        [start]
-        MenuButton scope_button {
-          tooltip-text: _("Where to Search");
-          always-show-arrow: true;
-          popover: Popover scope_popover {
-            styles ["menu"]
+    Overlay {
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {
+          [start]
+          MenuButton scope_button {
+            tooltip-text: _("Where to Search");
+            always-show-arrow: true;
 
-            child: Box {
-              orientation: vertical;
-              spacing: 6;
-              margin-top: 6;
-              margin-bottom: 6;
-              margin-start: 6;
-              margin-end: 6;
+            popover: Popover scope_popover {
+              styles [
+                "menu",
+              ]
 
-              ListBox scope_list {
-                selection-mode: none;
-                styles ["navigation-sidebar"]
-              }
+              child: Box {
+                orientation: vertical;
+                spacing: 6;
+                margin-top: 6;
+                margin-bottom: 6;
+                margin-start: 6;
+                margin-end: 6;
 
-              Button {
-                label: _("Choose Folder…");
-                action-name: "win.choose-scope";
-                styles ["flat"]
-              }
-            };
-          };
+                ListBox scope_list {
+                  selection-mode: none;
 
-          child: Adw.ButtonContent scope_content {
-            icon-name: "folder-pictures-symbolic";
-            label: _("Pictures");
-          };
-        }
+                  styles [
+                    "navigation-sidebar",
+                  ]
+                }
 
-        title-widget: Adw.WindowTitle title_widget {
-          title: _("Rabisco");
-        };
+                Button {
+                  label: _("Choose Folder…");
+                  action-name: "win.choose-scope";
 
-        [end]
-        MenuButton {
-          primary: true;
-          icon-name: "open-menu-symbolic";
-          tooltip-text: _("Main Menu");
-          menu-model: primary_menu;
-        }
-      }
-
-      [top]
-      Revealer progress_revealer {
-        transition-type: crossfade;
-
-        child: ProgressBar progress {
-          styles ["osd"]
-        };
-      }
-
-      content: Box layout {
-        orientation: horizontal;
-        homogeneous: true;
-
-        Overlay {
-          hexpand: true;
-          vexpand: true;
-
-          child: $RabiscoSketchCanvas canvas {
-            margin-top: 6;
-            margin-bottom: 18;
-            margin-start: 18;
-            margin-end: 9;
-          };
-
-          [overlay]
-          Box toolbar {
-            halign: center;
-            valign: end;
-            margin-bottom: 30;
-            spacing: 2;
-
-            styles ["toolbar", "osd", "sketch-toolbar"]
-
-            ToggleButton {
-              icon-name: "rabisco-pen-symbolic";
-              tooltip-text: _("Pen (P)");
-              action-name: "win.tool";
-              action-target: "'pen'";
-            }
-
-            ToggleButton {
-              icon-name: "rabisco-brush-symbolic";
-              tooltip-text: _("Brush (B)");
-              action-name: "win.tool";
-              action-target: "'brush'";
-            }
-
-            ToggleButton {
-              icon-name: "rabisco-eraser-symbolic";
-              tooltip-text: _("Eraser (E)");
-              action-name: "win.tool";
-              action-target: "'eraser'";
-            }
-
-            Separator {}
-
-            Box palette {}
-
-            MenuButton palette_button {
-              visible: false;
-              icon-name: "color-select-symbolic";
-              tooltip-text: _("Colours");
-
-              popover: Popover {
-                child: Box compact_palette {
-                  margin-top: 6;
-                  margin-bottom: 6;
-                  margin-start: 6;
-                  margin-end: 6;
-                };
+                  styles [
+                    "flat",
+                  ]
+                }
               };
-            }
+            };
 
-            Separator {}
+            child: Adw.ButtonContent scope_content {
+              icon-name: "folder-pictures-symbolic";
+            };
+          }
 
-            Button {
-              icon-name: "edit-undo-symbolic";
-              tooltip-text: _("Undo");
-              action-name: "win.undo";
-            }
+          title-widget: Adw.WindowTitle title_widget {
+            title: _("Rabisco");
+          };
 
-            Button {
-              icon-name: "edit-redo-symbolic";
-              tooltip-text: _("Redo");
-              action-name: "win.redo";
-            }
-
-            Button {
-              icon-name: "edit-clear-all-symbolic";
-              tooltip-text: _("Clear");
-              action-name: "win.clear";
-            }
+          [end]
+          MenuButton {
+            primary: true;
+            icon-name: "open-menu-symbolic";
+            tooltip-text: _("Main Menu");
+            menu-model: primary_menu;
           }
         }
 
-        Box results_pane {
-          orientation: vertical;
-          width-request: 340;
-          hexpand: true;
-          spacing: 6;
-          margin-top: 6;
-          margin-end: 12;
-          margin-start: 9;
+        [top]
+        Revealer progress_revealer {
+          transition-type: crossfade;
 
-          Box {
+          child: ProgressBar progress {
+            styles [
+              "osd",
+            ]
+          };
+        }
+
+        content: Box layout {
+          orientation: horizontal;
+          homogeneous: true;
+
+          Adw.BreakpointBin {
+            width-request: 300;
+            height-request: 260;
+
+            Adw.Breakpoint {
+              condition ("max-width: 600px")
+
+              setters {
+                palette.visible: false;
+                palette_button.visible: true;
+              }
+            }
+
+            child: Stack query_stack {
+              transition-type: crossfade;
+
+              StackPage {
+                name: "sketch";
+
+                child: Overlay {
+                  child: $RabiscoSketchCanvas canvas {
+                    margin-top: 6;
+                    margin-bottom: 18;
+                    margin-start: 18;
+                    margin-end: 9;
+                  };
+
+                  [overlay]
+                  Box {
+                    halign: center;
+                    valign: end;
+                    margin-bottom: 30;
+                    spacing: 2;
+
+                    styles [
+                      "toolbar",
+                      "osd",
+                      "sketch-toolbar",
+                    ]
+
+                    ToggleButton {
+                      icon-name: "rabisco-pen-symbolic";
+                      tooltip-text: _("Pen (P)");
+                      action-name: "win.tool";
+                      action-target: "'pen'";
+                    }
+
+                    ToggleButton {
+                      icon-name: "rabisco-brush-symbolic";
+                      tooltip-text: _("Brush (B)");
+                      action-name: "win.tool";
+                      action-target: "'brush'";
+                    }
+
+                    ToggleButton {
+                      icon-name: "rabisco-eraser-symbolic";
+                      tooltip-text: _("Eraser (E)");
+                      action-name: "win.tool";
+                      action-target: "'eraser'";
+                    }
+
+                    Separator {}
+
+                    Box palette {}
+
+                    MenuButton palette_button {
+                      visible: false;
+                      icon-name: "color-select-symbolic";
+                      tooltip-text: _("Colours");
+
+                      popover: Popover {
+                        child: Box compact_palette {
+                          margin-top: 6;
+                          margin-bottom: 6;
+                          margin-start: 6;
+                          margin-end: 6;
+                        };
+                      };
+                    }
+
+                    Separator {}
+
+                    Button {
+                      icon-name: "edit-undo-symbolic";
+                      tooltip-text: _("Undo");
+                      action-name: "win.undo";
+                    }
+
+                    Button {
+                      icon-name: "edit-redo-symbolic";
+                      tooltip-text: _("Redo");
+                      action-name: "win.redo";
+                    }
+
+                    Button {
+                      icon-name: "edit-clear-all-symbolic";
+                      tooltip-text: _("Clear");
+                      action-name: "win.clear";
+                    }
+                  }
+                };
+              }
+
+              StackPage {
+                name: "picture";
+
+                child: Overlay {
+                  child: AspectFrame example_frame {
+                    obey-child: false;
+                    margin-top: 6;
+                    margin-bottom: 18;
+                    margin-start: 18;
+                    margin-end: 9;
+
+                    child: Picture example_picture {
+                      content-fit: cover;
+                      overflow: hidden;
+
+                      styles [
+                        "example-picture",
+                      ]
+                    };
+                  };
+
+                  [overlay]
+                  Box {
+                    halign: center;
+                    valign: end;
+                    margin-bottom: 30;
+                    margin-start: 30;
+                    margin-end: 21;
+                    spacing: 2;
+
+                    styles [
+                      "toolbar",
+                      "osd",
+                      "sketch-toolbar",
+                    ]
+
+                    Label example_label {
+                      ellipsize: middle;
+                      max-width-chars: 28;
+                      margin-start: 8;
+                      margin-end: 6;
+                    }
+
+                    Separator {}
+
+                    Button {
+                      icon-name: "insert-image-symbolic";
+                      tooltip-text: _("Choose Another Picture");
+                      action-name: "win.open-picture";
+                    }
+
+                    Button {
+                      icon-name: "rabisco-pen-symbolic";
+                      tooltip-text: _("Draw Instead");
+                      action-name: "win.clear-example";
+                    }
+                  }
+                };
+              }
+            };
+          }
+
+          Box results_pane {
+            orientation: vertical;
+            width-request: 340;
+            hexpand: true;
             spacing: 6;
+            margin-top: 6;
+            margin-end: 12;
+            margin-start: 9;
 
-            SearchEntry description {
-              hexpand: true;
-              placeholder-text: _("Describe it, in any language (optional)");
-            }
-          }
-
-          Revealer example_revealer {
-            transition-type: slide_down;
-
-            child: Box {
-              halign: start;
+            Box {
               spacing: 6;
-              styles ["card", "example-chip"]
 
-              Picture example_picture {
-                width-request: 28;
-                height-request: 28;
-                content-fit: cover;
-              }
+              SearchEntry description {
+                hexpand: true;
+                placeholder-text: _("Describe it, in any language (optional)");
 
-              Label example_label {
-                ellipsize: middle;
-                max-width-chars: 32;
+                accessibility {
+                  label: _("Describe the Picture");
+                }
               }
 
               Button {
-                icon-name: "window-close-symbolic";
-                tooltip-text: _("Stop Looking for Similar Pictures");
-                action-name: "win.clear-example";
-                styles ["flat", "circular"]
+                icon-name: "insert-image-symbolic";
+                tooltip-text: _("Search With a Picture (Ctrl+O)");
+                action-name: "win.open-picture";
               }
-            };
-          }
-
-          Stack results_stack {
-            vexpand: true;
-            transition-type: crossfade;
-
-            StackPage {
-              name: "hint";
-
-              child: Adw.StatusPage {
-                icon-name: "rabisco-sketch-symbolic";
-                title: _("Draw What You Remember");
-                description: _("Outlines where they were, colours where they were, or a few words. Results update as you draw.");
-              };
             }
 
-            StackPage {
-              name: "results";
+            Stack results_stack {
+              vexpand: true;
+              transition-type: crossfade;
 
-              child: ScrolledWindow {
-                hscrollbar-policy: never;
+              StackPage {
+                name: "hint";
 
-                child: GridView grid {
-                  max-columns: 6;
-                  min-columns: 2;
-                  single-click-activate: true;
-                  styles ["results"]
+                child: Adw.StatusPage {
+                  icon-name: "rabisco-sketch-symbolic";
+                  title: _("Draw What You Remember");
+                  description: _("Outlines where they were, colours where they were, or a few words. Results update as you draw.");
+
+                  child: Button {
+                    halign: center;
+                    label: _("_Search With a Picture…");
+                    use-underline: true;
+                    action-name: "win.open-picture";
+
+                    styles [
+                      "pill",
+                    ]
+                  };
                 };
-              };
-            }
+              }
 
-            StackPage {
-              name: "empty";
+              StackPage {
+                name: "results";
 
-              child: Adw.StatusPage {
-                icon-name: "edit-find-symbolic";
-                title: _("No Matches");
-                description: _("Try another folder, or add more pictures in Preferences.");
-              };
-            }
+                child: ScrolledWindow {
+                  hscrollbar-policy: never;
 
-            StackPage {
-              name: "first-run";
+                  child: GridView grid {
+                    max-columns: 6;
+                    min-columns: 2;
+                    single-click-activate: true;
 
-              child: Adw.StatusPage first_run_page {
-                icon-name: "folder-pictures-symbolic";
-                title: _("Getting to Know Your Pictures");
-                description: _("Rabisco looks at each picture once. Afterwards, searching is instant and works offline.");
-              };
-            }
+                    styles [
+                      "results",
+                    ]
+                  };
+                };
+              }
 
-            StackPage {
-              name: "error";
+              StackPage {
+                name: "empty";
 
-              child: Adw.StatusPage error_page {
-                icon-name: "dialog-error-symbolic";
-                title: _("Search Is Unavailable");
-              };
+                child: Adw.StatusPage {
+                  icon-name: "edit-find-symbolic";
+                  title: _("No Matches");
+                  description: _("Try another folder, or add more pictures in Preferences.");
+                };
+              }
+
+              StackPage {
+                name: "first-run";
+
+                child: Adw.StatusPage {
+                  icon-name: "folder-pictures-symbolic";
+                  title: _("Getting to Know Your Pictures");
+                  description: _("Rabisco looks at each picture once. Afterwards, searching is instant and works offline.");
+                };
+              }
+
+              StackPage {
+                name: "error";
+
+                child: Adw.StatusPage error_page {
+                  icon-name: "dialog-error-symbolic";
+                  title: _("Search Is Unavailable");
+                };
+              }
             }
           }
-        }
+        };
       };
+
+      [overlay]
+      Revealer drop_revealer {
+        transition-type: crossfade;
+        can-target: false;
+
+        child: Adw.StatusPage {
+          icon-name: "insert-image-symbolic";
+          title: _("Drop to Find Similar Pictures");
+
+          styles [
+            "drop-overlay",
+          ]
+        };
+      }
     }
   };
 }
