@@ -22,6 +22,22 @@ template $RabiscoPreferences: Adw.PreferencesDialog {
     }
 
     Adw.PreferencesGroup {
+      title: _("Drawing");
+
+      Adw.ComboRow paper_row {
+        title: _("Paper");
+
+        model: StringList {
+          strings [
+            _("Follow Style"),
+            _("Light"),
+            _("Dark"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: _("Index");
 
       Adw.ActionRow index_row {

@@ -1,4 +1,4 @@
-//! preferences: which folders to index.
+//! preferences: which folders to index, and the paper.
 
 use std::path::PathBuf;
 
@@ -19,6 +19,8 @@ mod imp {
         pub folders_list: TemplateChild<gtk::ListBox>,
         #[template_child]
         pub index_row: TemplateChild<adw::ActionRow>,
+        #[template_child]
+        pub paper_row: TemplateChild<adw::ComboRow>,
         pub window: glib::WeakRef<Window>,
     }
 
@@ -62,8 +64,25 @@ impl Preferences {
         prefs.imp().window.set(Some(window));
         let count = ngettext("%d picture", "%d pictures", pictures as u32).replace("%d", &pictures.to_string());
         prefs.imp().index_row.set_subtitle(&count);
+        prefs.bind_paper();
         prefs.rebuild();
         prefs
+    }
+
+    fn bind_paper(&self) {
+        const CHOICES: [&str; 3] = ["auto", "light", "dark"];
+        let row = &self.imp().paper_row;
+        let Some(settings) = crate::config::settings() else {
+            row.set_visible(false);
+            return;
+        };
+        let current = settings.string("paper");
+        row.set_selected(CHOICES.iter().position(|c| *c == current.as_str()).unwrap_or(0) as u32);
+        row.connect_selected_notify(move |row| {
+            if let Some(choice) = CHOICES.get(row.selected() as usize) {
+                let _ = settings.set_string("paper", choice);
+            }
+        });
     }
 
     fn rebuild(&self) {

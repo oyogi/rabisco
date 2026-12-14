@@ -18,6 +18,16 @@
       <default>false</default>
       <summary>Window maximized</summary>
     </key>
+    <key name="paper" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Paper</summary>
+      <description>The colour of the drawing paper: auto follows the light or dark style.</description>
+    </key>
     <key name="show-welcome" type="b">
       <default>true</default>
       <summary>Show the getting started tour</summary>

@@ -1,8 +1,8 @@
 //! the paper: a widget you draw on with pen, brush and eraser.
 //!
 //! strokes are stored in normalised coordinates, so the drawing survives
-//! resizes and renders at any resolution. the paper stays paper in dark mode:
-//! what you see is what the search sees.
+//! resizes and renders at any resolution. ink is stored as black whatever the
+//! paper looks like, so searches always see dark lines.
 
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
@@ -13,8 +13,9 @@ use gtk::{gdk, glib, graphene, gsk, prelude::*};
 use rabisco_core::{RgbaImage, Sketch, Stroke};
 
 pub const INK: [u8; 3] = [0, 0, 0];
-/// how ink looks on screen: dark, slightly warm.
+/// how ink looks on light paper (dark, slightly warm) and on dark paper.
 const PENCIL: (f32, f32, f32) = (0.141, 0.122, 0.192);
+const CHALK: (f32, f32, f32) = (0.96, 0.96, 0.95);
 const PEN_WIDTH: f32 = 0.006;
 const BRUSH_WIDTH: f32 = 0.05;
 const ERASER_RADIUS: f32 = 14.0;
@@ -40,6 +41,7 @@ mod imp {
         pub before_erase: RefCell<Option<Vec<Stroke>>>,
         pub tool: Cell<Tool>,
         pub color: Cell<[u8; 3]>,
+        pub settings: RefCell<Option<gtk::gio::Settings>>,
     }
 
     #[glib::object_subclass]
@@ -96,6 +98,17 @@ mod imp {
                 obj,
                 move |_| obj.queue_draw()
             ));
+            if let Some(settings) = crate::config::settings() {
+                settings.connect_changed(
+                    Some("paper"),
+                    glib::clone!(
+                        #[weak]
+                        obj,
+                        move |_, _| obj.queue_draw()
+                    ),
+                );
+                self.settings.replace(Some(settings));
+            }
         }
     }
 
@@ -106,12 +119,20 @@ mod imp {
             if w < 1.0 || h < 1.0 {
                 return;
             }
-            let dark = adw::StyleManager::default().is_dark();
-            let (r, g, b) = PENCIL;
-            let pencil = |alpha: f32| gdk::RGBA::new(r, g, b, alpha);
-            // dimmer paper in dark mode, so it does not glare
-            let paper =
-                if dark { gdk::RGBA::new(0.85, 0.845, 0.83, 1.0) } else { gdk::RGBA::new(1.0, 1.0, 0.992, 1.0) };
+            let style_dark = adw::StyleManager::default().is_dark();
+            let dark = match self.settings.borrow().as_ref().map(|s| s.string("paper")).as_deref() {
+                Some("dark") => true,
+                Some("light") => false,
+                _ => style_dark,
+            };
+            // on dark paper ink is chalk; light paper is dimmer in dark mode, so it does not glare
+            let (r, g, b) = if dark { CHALK } else { PENCIL };
+            let ink = |alpha: f32| gdk::RGBA::new(r, g, b, alpha);
+            let paper = match (dark, style_dark) {
+                (true, _) => gdk::RGBA::new(0.16, 0.16, 0.18, 1.0),
+                (false, true) => gdk::RGBA::new(0.85, 0.845, 0.83, 1.0),
+                (false, false) => gdk::RGBA::new(1.0, 1.0, 0.992, 1.0),
+            };
             let rect = graphene::Rect::new(0.0, 0.0, w, h);
             let rounded = gsk::RoundedRect::from_rect(rect, CORNER);
 
@@ -119,7 +140,7 @@ mod imp {
             snapshot.push_rounded_clip(&rounded);
             snapshot.append_color(&paper, &rect);
 
-            let dot = pencil(0.09);
+            let dot = ink(if dark { 0.10 } else { 0.09 });
             let step = 24.0;
             let mut y = step;
             while y < h {
@@ -143,20 +164,20 @@ mod imp {
                     line
                 };
                 let color = if stroke.color == INK {
-                    pencil(1.0)
+                    ink(1.0)
                 } else {
                     let [r, g, b] = stroke.color.map(|c| f32::from(c) / 255.0);
                     gdk::RGBA::new(r, g, b, 1.0)
                 };
-                if stroke.color.iter().all(|&c| c > 230) {
+                if !dark && stroke.color.iter().all(|&c| c > 230) {
                     // white paint needs an edge to show on white paper
-                    snapshot.append_stroke(&path, &line(width + 2.0), &pencil(0.25));
+                    snapshot.append_stroke(&path, &line(width + 2.0), &ink(0.25));
                 }
                 snapshot.append_stroke(&path, &line(width), &color);
             }
             snapshot.pop();
 
-            let edge = pencil(0.12);
+            let edge = ink(0.12);
             snapshot.append_border(&rounded, &[1.0; 4], &[edge; 4]);
         }
     }
