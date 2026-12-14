@@ -68,3 +68,8 @@ gridview.results > child:hover .result-tile {
   border: 2px dashed @accent_color;
   background-color: alpha(@window_bg_color, 0.92);
 }
+
+/* the legal page focuses its selectable labels, which would blink a caret */
+.rabisco-about label {
+  caret-color: transparent;
+}

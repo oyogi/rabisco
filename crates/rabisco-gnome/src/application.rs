@@ -147,7 +147,7 @@ impl Application {
         let about = adw::AboutDialog::builder()
             .application_name("Rabisco")
             .application_icon(APP_ID)
-            .developer_name("Yogi")
+            .developer_name("Yogi Nam")
             .version(VERSION)
             .comments(gettext("Find pictures by sketching what you remember."))
             .website("https://github.com/oyogi/rabisco")
@@ -155,6 +155,7 @@ impl Application {
             .license_type(gtk::License::MitX11)
             .translator_credits(gettext("translator-credits"))
             .build();
+        about.add_css_class("rabisco-about");
         about.add_legal_section(
             "SigLIP 2",
             Some("© Google"),
