@@ -1,0 +1,400 @@
+//! A picture library on disk: incremental indexing and search.
+//!
+//! The index is a single memory-mapped file. Refreshing never edits it in
+//! place: unchanged pictures are copied over from the current snapshot, new
+//! or modified ones are described, and the result atomically replaces the old
+//! file. Readers keep searching their snapshot the whole time.
+
+pub mod decode;
+pub mod scan;
+pub mod thumbnails;
+pub mod xdg;
+
+use std::fs::File;
+use std::io::BufWriter;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock};
+use std::time::Instant;
+
+use memmap2::Mmap;
+use rabisco_core::{
+    ColorGrid, ColorQuery, Hit, Index, IndexBuilder, IndexError, Meta, Probe, Query, RgbImage, RgbaImage, ShapeMap,
+    ShapeQuery, Signature,
+};
+use rabisco_model::{Model, ModelError};
+use rayon::prelude::*;
+
+/// The encoder shipped with Rabisco (see `ml/` for how it is built).
+pub const DEFAULT_MODEL: &str = "siglip2-b32-256-w8";
+
+const INDEX_FILE: &str = "index.rbx";
+/// Pictures described between progress reports (one encoder batch).
+const BATCH: usize = 16;
+/// Write a checkpoint at least this often during long first runs.
+const CHECKPOINT_SECS: u64 = 20;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Index(#[from] IndexError),
+    #[error(transparent)]
+    Model(#[from] ModelError),
+    #[error(transparent)]
+    Decode(#[from] decode::DecodeError),
+}
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+/// How much each cue counts. Defaults come from the benchmarks in `docs/`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Weights {
+    pub semantic: f32,
+    pub shape: f32,
+    pub color: f32,
+    pub text: f32,
+}
+
+impl Default for Weights {
+    fn default() -> Self {
+        Self { semantic: 1.0, shape: 0.3, color: 1.0, text: 1.0 }
+    }
+}
+
+/// What to look for. Any combination works.
+#[derive(Clone, Debug, Default)]
+pub struct Request {
+    /// A drawing with transparent paper (straight alpha).
+    pub sketch: Option<RgbaImage>,
+    /// An example picture ("more like this").
+    pub example: Option<RgbImage>,
+    /// A short description.
+    pub text: Option<String>,
+    /// Only search under this folder.
+    pub scope: Option<PathBuf>,
+    pub weights: Weights,
+}
+
+/// A search result.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub path: PathBuf,
+    pub score: f32,
+    pub meta: Meta,
+}
+
+/// Progress of a refresh, for status displays.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Progress {
+    pub done: usize,
+    pub total: usize,
+}
+
+/// Outcome of a refresh.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    pub pictures: usize,
+    pub described: usize,
+    pub reused: usize,
+    pub removed: usize,
+    pub failed: usize,
+}
+
+type Snapshot = Arc<Index<Mmap>>;
+
+/// A library rooted at a cache directory.
+pub struct Library {
+    dir: PathBuf,
+    thumbnails: Option<PathBuf>,
+    snapshot: RwLock<Option<Snapshot>>,
+}
+
+impl std::fmt::Debug for Library {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Library").field("dir", &self.dir).field("pictures", &self.len()).finish_non_exhaustive()
+    }
+}
+
+impl Library {
+    /// Opens (or prepares) the library stored in `dir`. Desktop thumbnails are
+    /// read from `thumbnails` (usually `$XDG_CACHE_HOME/thumbnails`).
+    pub fn open(dir: impl Into<PathBuf>, thumbnails: Option<PathBuf>) -> Result<Self> {
+        let dir = dir.into();
+        std::fs::create_dir_all(&dir)?;
+        let library = Self { dir, thumbnails, snapshot: RwLock::new(None) };
+        library.reload()?;
+        Ok(library)
+    }
+
+    fn reload(&self) -> Result<()> {
+        let path = self.dir.join(INDEX_FILE);
+        let snapshot = match File::open(&path) {
+            Ok(file) => {
+                // SAFETY: index files are only ever replaced by rename, never
+                // modified in place, so the mapping stays valid and immutable.
+                let map = unsafe { Mmap::map(&file)? };
+                match Index::open(map) {
+                    Ok(index) => Some(Arc::new(index)),
+                    Err(e) => {
+                        tracing::warn!("discarding index {}: {e}", path.display());
+                        None
+                    }
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e.into()),
+        };
+        *self.snapshot.write().expect("snapshot lock") = snapshot;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Option<Snapshot> {
+        self.snapshot.read().expect("snapshot lock").clone()
+    }
+
+    /// Number of indexed pictures.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.snapshot().map_or(0, |s| s.len())
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Brings the index up to date with the pictures under `roots`.
+    ///
+    /// Entries outside `roots` are kept while their file still exists, so
+    /// folders searched once stay indexed. `progress` is called after every
+    /// batch; setting `cancel` stops early but keeps the work done so far.
+    pub fn refresh(
+        &self,
+        model: &Model,
+        roots: &[PathBuf],
+        progress: &(dyn Fn(Progress) + Sync),
+        cancel: &AtomicBool,
+    ) -> Result<Stats> {
+        let under_roots = |p: &[u8]| roots.iter().any(|r| p.starts_with(r.as_os_str().as_bytes()));
+        self.reconcile(model, scan::pictures(roots), &under_roots, progress, cancel)
+    }
+
+    /// Makes the index hold exactly `files` (used by benchmarks and tests).
+    pub fn index_files(
+        &self,
+        model: &Model,
+        files: &[PathBuf],
+        progress: &(dyn Fn(Progress) + Sync),
+        cancel: &AtomicBool,
+    ) -> Result<Stats> {
+        let found = files.iter().filter_map(|p| scan::stat(p).map(|m| (p.clone(), m))).collect();
+        self.reconcile(model, found, &|_| true, progress, cancel)
+    }
+
+    fn reconcile(
+        &self,
+        model: &Model,
+        found: Vec<(PathBuf, Meta)>,
+        under_roots: &dyn Fn(&[u8]) -> bool,
+        progress: &(dyn Fn(Progress) + Sync),
+        cancel: &AtomicBool,
+    ) -> Result<Stats> {
+        let model_id = &model.spec().id;
+        let old = self.snapshot().filter(|s| s.model() == model_id.as_str() && s.dim() == model.spec().dim);
+
+        let mut builder = IndexBuilder::new(model_id, model.spec().dim);
+        let mut stats = Stats { pictures: found.len(), ..Stats::default() };
+        let mut kept = vec![false; old.as_ref().map_or(0, |o| o.len())];
+        let mut todo = Vec::new();
+        for (path, meta) in found {
+            let id = path.as_os_str().as_bytes();
+            let previous = old.as_ref().and_then(|o| o.find(id).map(|i| (o, i)));
+            if let Some((_, i)) = previous {
+                kept[i] = true;
+            }
+            match previous {
+                Some((o, i)) if o.meta(i).mtime == meta.mtime && o.meta(i).size == meta.size => {
+                    builder.push_existing(o, i);
+                    stats.reused += 1;
+                }
+                _ => todo.push((path, meta)),
+            }
+        }
+        if let Some(o) = &old {
+            for (i, kept) in kept.iter_mut().enumerate() {
+                let id = o.id(i);
+                if !*kept && !under_roots(id) && scan::stat(Path::new(std::ffi::OsStr::from_bytes(id))).is_some() {
+                    builder.push_existing(o, i);
+                    *kept = true;
+                    stats.pictures += 1;
+                    stats.reused += 1;
+                }
+            }
+        }
+        stats.removed = kept.iter().filter(|k| !**k).count();
+
+        let total = todo.len();
+        progress(Progress { done: 0, total });
+        let mut checkpoint = Instant::now();
+        for (n, batch) in todo.chunks(BATCH).enumerate() {
+            if cancel.load(Ordering::Relaxed) {
+                break;
+            }
+            let decoded: Vec<_> =
+                batch.par_iter().map(|(path, meta)| (path, meta, self.load(path, meta.mtime))).collect();
+            let ok: Vec<_> = decoded.iter().filter_map(|(p, m, d)| d.as_ref().ok().map(|d| (p, m, d))).collect();
+            stats.failed += decoded.len() - ok.len();
+            for (path, _, err) in decoded.iter().filter_map(|(p, m, d)| d.as_ref().err().map(|e| (p, m, e))) {
+                tracing::debug!("skipping {}: {err}", path.display());
+            }
+            let images: Vec<&RgbImage> = ok.iter().map(|(_, _, d)| &d.image).collect();
+            let embeddings = model.embed_photos(&images)?;
+            let described: Vec<_> = ok
+                .par_iter()
+                .zip(embeddings)
+                .map(|((path, meta, d), semantic)| {
+                    let sig =
+                        Signature { semantic, shape: ShapeMap::of_photo(&d.image), color: ColorGrid::of(&d.image) };
+                    let meta = Meta { width: d.width, height: d.height, ..***meta };
+                    (path, meta, sig)
+                })
+                .collect();
+            for (path, meta, sig) in &described {
+                builder.push(path.as_os_str().as_bytes(), *meta, sig);
+            }
+            stats.described += described.len();
+            progress(Progress { done: ((n + 1) * BATCH).min(total), total });
+            if checkpoint.elapsed().as_secs() >= CHECKPOINT_SECS && (n + 1) * BATCH < total {
+                // Let searches see partial results during a long first run.
+                builder = self.commit_and_continue(builder)?;
+                checkpoint = Instant::now();
+            }
+        }
+        self.commit(builder)?;
+        Ok(stats)
+    }
+
+    fn commit_and_continue(&self, builder: IndexBuilder) -> Result<IndexBuilder> {
+        let (model, dim) = (builder.model().to_owned(), builder.dim());
+        self.commit(builder)?;
+        let snapshot = self.snapshot().expect("just committed");
+        let mut next = IndexBuilder::new(&model, dim);
+        for i in 0..snapshot.len() {
+            next.push_existing(&snapshot, i);
+        }
+        Ok(next)
+    }
+
+    fn commit(&self, builder: IndexBuilder) -> Result<()> {
+        let tmp = self.dir.join(format!("{INDEX_FILE}.tmp"));
+        {
+            let file = File::create(&tmp)?;
+            let mut out = BufWriter::new(&file);
+            builder.write(&mut out)?;
+            drop(out);
+            file.sync_all()?;
+        }
+        std::fs::rename(&tmp, self.dir.join(INDEX_FILE))?;
+        self.reload()
+    }
+
+    /// Decodes a picture, preferring a fresh desktop thumbnail.
+    fn load(&self, path: &Path, mtime: i64) -> Result<decode::Decoded> {
+        if let Some(image) = self.thumbnails.as_deref().and_then(|t| thumbnails::load(t, path, mtime)) {
+            let (width, height) = decode::dimensions(path).unwrap_or((image.width(), image.height()));
+            return Ok(decode::Decoded { image, width, height });
+        }
+        if scan::needs_thumbnail(path) {
+            return Err(decode::DecodeError::Unsupported.into());
+        }
+        Ok(decode::load(path)?)
+    }
+
+    /// A small upright copy of `path` for display (shortest side ≈ 256 px).
+    pub fn preview(&self, path: &Path) -> Result<RgbImage> {
+        let mtime = scan::stat(path).map_or(0, |m| m.mtime);
+        Ok(self.load(path, mtime)?.image)
+    }
+
+    /// Runs a search. Sketch and example pictures are encoded with `model`.
+    pub fn search(&self, model: &Model, request: &Request, k: usize) -> Result<Vec<Found>> {
+        let query = build_query(model, request)?;
+        Ok(self.run(&query, request.scope.as_deref(), k))
+    }
+
+    /// Runs an already-encoded query.
+    #[must_use]
+    pub fn run(&self, query: &Query, scope: Option<&Path>, k: usize) -> Vec<Found> {
+        let Some(index) = self.snapshot() else { return Vec::new() };
+        let candidates = scope.map(|scope| scope_range(&index, scope));
+        let hits: Vec<Hit> = query.run(&index, candidates.as_deref(), k);
+        hits.into_iter()
+            .map(|h| Found {
+                path: PathBuf::from(std::ffi::OsStr::from_bytes(index.id(h.index))),
+                score: h.score,
+                meta: index.meta(h.index),
+            })
+            .collect()
+    }
+
+    /// Size of the index file in bytes.
+    #[must_use]
+    pub fn index_bytes(&self) -> u64 {
+        std::fs::metadata(self.dir.join(INDEX_FILE)).map_or(0, |m| m.len())
+    }
+}
+
+/// Turns a request into weighted cues.
+pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
+    let w = request.weights;
+    let mut query = Query::default();
+    if let Some(sketch) = &request.sketch {
+        let shape = ShapeMap::of_sketch(sketch);
+        if shape.is_some() || ColorQuery::of_sketch(sketch).is_some() {
+            let embedding = model.embed_sketch(&sketch.on_paper())?;
+            query.probes.push(Probe { embedding, weight: w.semantic });
+        }
+        query.shape = shape.map(|s| (ShapeQuery::new(s), w.shape));
+        query.color = ColorQuery::of_sketch(sketch).map(|c| {
+            // Confidence grows with the painted area.
+            let weight = w.color * (c.coverage() * 4.0).min(1.0);
+            (c, weight)
+        });
+    }
+    if let Some(example) = &request.example {
+        let embedding = model.embed_photos(&[example])?.remove(0);
+        query.probes.push(Probe { embedding, weight: w.semantic * 2.0 });
+        query.shape.get_or_insert((ShapeQuery::new(ShapeMap::of_photo(example)), w.shape * 0.5));
+        query.color.get_or_insert((ColorQuery::of_photo(example), w.color * 0.5));
+    }
+    if let Some(text) = request.text.as_deref().map(str::trim).filter(|t| !t.is_empty())
+        && model.has_text()
+    {
+        query.probes.push(Probe { embedding: model.embed_text(text)?, weight: w.text });
+    }
+    Ok(query)
+}
+
+/// Candidates whose path lies under `scope` (ids are sorted, so it is a range).
+fn scope_range<B: AsRef<[u8]>>(index: &Index<B>, scope: &Path) -> Vec<u32> {
+    let mut prefix = scope.as_os_str().as_bytes().to_vec();
+    if prefix.last() != Some(&b'/') {
+        prefix.push(b'/');
+    }
+    let start = partition(index, |id| id < prefix.as_slice());
+    let end = partition(index, |id| id < prefix.as_slice() || id.starts_with(&prefix));
+    (start as u32..end as u32).collect()
+}
+
+/// First index for which `before` is false (it must be monotonic).
+fn partition<B: AsRef<[u8]>>(index: &Index<B>, before: impl Fn(&[u8]) -> bool) -> usize {
+    let (mut lo, mut hi) = (0, index.len());
+    while lo < hi {
+        let mid = usize::midpoint(lo, hi);
+        if before(index.id(mid)) { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
