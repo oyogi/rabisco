@@ -1,0 +1,1 @@
+doc-valid-idents = ["MindFinder", "SigLIP", "PyTorch", "ONNX", "BPE", "JPEG", "JPEGs", "GResource", "..", "GLib", "GNOME"]
