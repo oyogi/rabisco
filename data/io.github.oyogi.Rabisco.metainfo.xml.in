@@ -56,6 +56,11 @@
     <binary>rabisco-cli</binary>
   </provides>
   <releases>
+    <release version="0.5.1" date="2026-12-14">
+      <description>
+        <p>A picture searched for its look-alikes now always shows 100% for itself, even after its thumbnail changes.</p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-14">
       <description>
         <p>Rabisco now speaks eleven languages, understands hyphenated words in text searches and lets AI agents search your pictures through the Model Context Protocol.</p>

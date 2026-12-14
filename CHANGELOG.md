@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.1](https://github.com/oyogi/rabisco/releases/tag/v0.5.1) (2026-12-14)
+
+### Fixes
+
+* **library:** an indexed picture is its own 100%, even after the desktop makes a newer thumbnail
+
 ## [0.5.0](https://github.com/oyogi/rabisco/releases/tag/v0.5.0) (2026-12-14)
 
 ### Features

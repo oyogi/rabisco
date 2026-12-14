@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 23:24+0000\n"
+"POT-Creation-Date: 2026-12-14 23:52+0000\n"
 "PO-Revision-Date: 2026-12-14 19:00+0000\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Spanish\n"
@@ -84,18 +84,27 @@ msgid "Pictures like one you have, and how similar each is"
 msgstr "Imágenes parecidas a una que tiene, y cuánto se le parece cada una"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:37
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:83
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:88
 msgid "A short tour on the first launch"
 msgstr "Un recorrido breve en el primer inicio"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:61
 msgid ""
+"A picture searched for its look-alikes now always shows 100% for itself, "
+"even after its thumbnail changes."
+msgstr "Al buscar imágenes parecidas, la propia imagen ahora siempre aparece con un 100 %, aunque cambie su miniatura."
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
+msgid ""
 "Rabisco now speaks eleven languages, understands hyphenated words in text "
 "searches and lets AI agents search your pictures through the Model Context "
 "Protocol."
-msgstr "Rabisco ahora habla once idiomas, entiende las palabras con guion en las búsquedas de texto y permite que los agentes de IA busquen sus imágenes mediante el Model Context Protocol."
+msgstr ""
+"Rabisco ahora habla once idiomas, entiende las palabras con guion en las "
+"búsquedas de texto y permite que los agentes de IA busquen sus imágenes "
+"mediante el Model Context Protocol."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
 msgid ""
 "The GNOME Files menu items now come in their own package, rabisco-nautilus, "
 "and work with the Flatpak too: right-click a picture to find similar ones, "
@@ -106,7 +115,7 @@ msgstr ""
 "derecho en una imagen para encontrar otras parecidas, o en una carpeta para "
 "buscar en ella con un boceto."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:76
 msgid ""
 "Choose the drawing paper: it follows the light or dark style, or stays light "
 "or dark."
@@ -114,21 +123,21 @@ msgstr ""
 "Elija el papel de dibujo: sigue el estilo claro u oscuro, o se queda siempre "
 "claro u oscuro."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:73
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:78
 msgid "Searches from a picture leave out pictures that are not like it at all"
 msgstr ""
 "Las búsquedas a partir de una imagen dejan fuera las imágenes que no se le "
 "parecen en nada"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:74
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:79
 msgid "No blinking cursor in the legal notice"
 msgstr "Sin cursor parpadeante en el aviso legal"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
 msgid "Ready for Flathub"
 msgstr "Listo para Flathub"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:86
 msgid ""
 "Start from a picture: open, drop or paste one, and see how similar each "
 "result is."
@@ -136,12 +145,12 @@ msgstr ""
 "Empiece con una imagen: ábrala, suéltela o péguela, y vea cuánto se le "
 "parece cada resultado."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:84
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:89
 msgid "A new icon, and paper that looks the same in light and dark styles"
 msgstr ""
 "Un icono nuevo, y un papel que se ve igual en los estilos claro y oscuro"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:85
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:90
 msgid ""
 "Every control has a screen reader name; result menus open from the keyboard "
 "and by touch"
@@ -149,18 +158,18 @@ msgstr ""
 "Todos los controles tienen nombre para los lectores de pantalla; los menús "
 "de los resultados se abren con el teclado y de forma táctil"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:86
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:91
 msgid "GNOME Files brings an open Rabisco window to the front"
 msgstr "Archivos trae al frente una ventana de Rabisco ya abierta"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:87
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:92
 msgid ""
 "Fixes a crash when ONNX Runtime is installed without its development files"
 msgstr ""
 "Corrige un cierre inesperado cuando ONNX Runtime está instalado sin sus "
 "archivos de desarrollo"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:98
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."
@@ -394,7 +403,7 @@ msgid "General"
 msgstr "General"
 
 #: crates/rabisco-gnome/ui/shortcuts-dialog.blp:48
-#: crates/rabisco-gnome/src/window.rs:594
+#: crates/rabisco-gnome/src/window.rs:596
 msgid "Search With a Picture"
 msgstr "Buscar con una imagen"
 
@@ -571,48 +580,48 @@ msgstr "Marrón"
 msgid "White"
 msgstr "Blanco"
 
-#: crates/rabisco-gnome/src/window.rs:532
+#: crates/rabisco-gnome/src/window.rs:534
 msgid "This picture cannot be opened"
 msgstr "No se puede abrir esta imagen"
 
 #. / a picture without a file: pasted or dragged from another app.
-#: crates/rabisco-gnome/src/window.rs:555
+#: crates/rabisco-gnome/src/window.rs:557
 msgid "Pasted picture"
 msgstr "Imagen pegada"
 
-#: crates/rabisco-gnome/src/window.rs:589
+#: crates/rabisco-gnome/src/window.rs:591
 msgid "Pictures"
 msgstr "Imágenes"
 
-#: crates/rabisco-gnome/src/window.rs:595
+#: crates/rabisco-gnome/src/window.rs:597
 msgid "_Search"
 msgstr "_Buscar"
 
-#: crates/rabisco-gnome/src/window.rs:622
+#: crates/rabisco-gnome/src/window.rs:624
 msgid "The clipboard holds no picture"
 msgstr "El portapapeles no contiene ninguna imagen"
 
-#: crates/rabisco-gnome/src/window.rs:669
+#: crates/rabisco-gnome/src/window.rs:671
 msgid "All Folders"
 msgstr "Todas las carpetas"
 
-#: crates/rabisco-gnome/src/window.rs:697
+#: crates/rabisco-gnome/src/window.rs:699
 msgid "Search in Folder"
 msgstr "Buscar en una carpeta"
 
-#: crates/rabisco-gnome/src/window.rs:740
+#: crates/rabisco-gnome/src/window.rs:742
 msgid "Indexing %d new picture…"
 msgid_plural "Indexing %d new pictures…"
 msgstr[0] "Indexando %d imagen nueva…"
 msgstr[1] "Indexando %d imágenes nuevas…"
 
-#: crates/rabisco-gnome/src/window.rs:751
+#: crates/rabisco-gnome/src/window.rs:753
 msgid "%d picture ready to search"
 msgid_plural "%d pictures ready to search"
 msgstr[0] "%d imagen lista para buscar"
 msgstr[1] "%d imágenes listas para buscar"
 
-#: crates/rabisco-gnome/src/window.rs:757
+#: crates/rabisco-gnome/src/window.rs:759
 msgid "Indexing failed: %s"
 msgstr "Error al indexar: %s"
 

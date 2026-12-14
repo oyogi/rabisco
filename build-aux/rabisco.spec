@@ -3,7 +3,7 @@
 %global model_url https://github.com/oyogi/rabisco/releases/download/model-%{model_id}
 
 Name:           rabisco
-Version:        0.5.0
+Version:        0.5.1
 Release:        1%{?dist}
 Summary:        Find pictures by sketching what you remember
 License:        MIT
@@ -96,6 +96,9 @@ cp -p %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} models/%
 %{_datadir}/rabisco/models/%{model_id}/
 
 %changelog
+* Mon Dec 14 2026 Yogi Nam - 0.5.1-1
+- A picture is always 100% similar to itself
+
 * Mon Dec 14 2026 Yogi Nam - 0.5.0-1
 - Ten more languages, hyphenated words in text search, MCP server for AI agents
 

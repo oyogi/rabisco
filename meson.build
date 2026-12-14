@@ -1,7 +1,7 @@
 project(
   'rabisco',
   'c',
-  version: '0.5.0',
+  version: '0.5.1',
   license: 'MIT',
   meson_version: '>= 1.4',
   default_options: ['c_std=c11', 'warning_level=2'],
