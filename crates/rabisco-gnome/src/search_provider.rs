@@ -1,4 +1,4 @@
-//! `org.gnome.Shell.SearchProvider2`: type a description in the Activities
+//! `org.gnome.Shell.SearchProvider2`: type a description in the activities
 //! overview and matching pictures appear, in any language.
 
 use std::path::{Path, PathBuf};
@@ -78,7 +78,7 @@ fn handle(app: &Application, method: &str, params: &glib::Variant, invocation: g
             invocation.return_value(None);
         }
         "LaunchSearch" => {
-            // Continue the search in the app, with the words already typed.
+            // continue the search in the app, with the words already typed.
             let (terms, _) = params.get::<(Vec<String>, u32)>().unwrap_or_default();
             let window = app.main_window();
             window.set_description(&terms.join(" "));
@@ -89,7 +89,6 @@ fn handle(app: &Application, method: &str, params: &glib::Variant, invocation: g
     }
 }
 
-/// Text search on a worker thread; replies when done.
 fn search(app: &Application, terms: &[String], invocation: gio::DBusMethodInvocation) {
     let text = terms.join(" ");
     let reply = |ids: Vec<String>| (ids,).to_variant();
@@ -113,7 +112,6 @@ fn search(app: &Application, terms: &[String], invocation: gio::DBusMethodInvoca
     });
 }
 
-/// Name, folder and a thumbnail for one result.
 fn meta(id: &str) -> Option<glib::Variant> {
     let path = gio::File::for_uri(id).path()?;
     let name = path.file_name()?.to_string_lossy().into_owned();
@@ -137,7 +135,7 @@ fn folder_label(path: &Path) -> String {
     }
 }
 
-/// The desktop's own thumbnail, if one exists (cheaper for the Shell to load).
+/// the desktop's own thumbnail, if one exists (cheaper for the shell to load).
 fn thumbnail(path: &Path) -> Option<PathBuf> {
     let name = format!("{}.png", rabisco_library::thumbnails::digest(path));
     let cache = rabisco_library::xdg::thumbnails_dir();

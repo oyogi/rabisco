@@ -1,5 +1,3 @@
-//! Rabisco for GNOME.
-
 #![allow(missing_debug_implementations, reason = "GObject subclass internals")]
 #![allow(clippy::wildcard_imports, reason = "`use super::*` is the gtk-rs subclassing idiom")]
 
@@ -19,8 +17,8 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 fn main() -> glib::ExitCode {
-    // Inference threads would each get their own glibc malloc arena, holding
-    // ~60 MB of freed memory; two arenas cost no measurable speed.
+    // inference threads would each get their own glibc malloc arena, holding
+    // ~60 mb of freed memory; two arenas cost no measurable speed.
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: called first thing in main, before any other thread exists.
     unsafe {

@@ -1,26 +1,25 @@
-//! Shape layout: oriented edges on a coarse grid, compared with bit operations.
+//! shape layout: oriented edges on a coarse grid, compared with bit operations.
 //!
-//! Inspired by the edgel index of MindFinder (Cao et al., CVPR 2011). Each
+//! inspired by the edgel index of MindFinder (cao et al., cvpr 2011). each
 //! picture keeps one bit per (orientation, cell) holding a strong edge, dilated
-//! by one cell to tolerate imprecise memories. A sketch matches a picture when
+//! by one cell to tolerate imprecise memories. a sketch matches a picture when
 //! its strokes fall on edges of the same orientation; the score subtracts the
 //! matches expected by chance, so busy textures do not win by default.
 
 use crate::image::{RgbImage, RgbaImage};
 
-/// Cells per side.
+/// cells per side.
 pub const GRID: usize = 32;
-/// Orientation bins over 180°.
+/// orientation bins over 180°.
 pub const BINS: usize = 6;
 /// `u64` words per picture.
 pub const WORDS: usize = BINS * GRID * GRID / 64;
 
-/// Edges are found at twice the grid resolution, then OR-pooled.
+/// edges are found at twice the grid resolution, then or-pooled.
 const RES: usize = GRID * 2;
-/// Fraction of the strongest edge pixels kept in a photo.
+/// fraction of the strongest edge pixels kept in a photo.
 const KEEP: f32 = 0.12;
 
-/// Oriented edge bitmap of one picture or sketch.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ShapeMap(pub [u64; WORDS]);
 
@@ -31,13 +30,13 @@ impl std::fmt::Debug for ShapeMap {
 }
 
 impl ShapeMap {
-    /// Edge map of a photograph, dilated for tolerance.
+    /// edge map of a photograph, dilated for tolerance.
     #[must_use]
     pub fn of_photo(image: &RgbImage) -> Self {
         let gray = blur(&image.gray(RES as u32, RES as u32));
         let (mag, bin) = gradients(&gray);
         let peaks = suppress_non_maxima(&mag, &bin);
-        // Adaptive threshold: the strongest KEEP fraction of all gradients,
+        // adaptive threshold: the strongest keep fraction of all gradients,
         // so dim and contrasty photos yield comparable amounts of edges.
         let mut sorted = mag.clone();
         let k = ((1.0 - KEEP) * sorted.len() as f32) as usize;
@@ -47,7 +46,7 @@ impl ShapeMap {
         Self::pack(&cells)
     }
 
-    /// Edge map of a drawing: every stroke boundary counts. `None` if blank.
+    /// edge map of a drawing: every stroke boundary counts. `None` if blank.
     #[must_use]
     pub fn of_sketch(sketch: &RgbaImage) -> Option<Self> {
         let alpha: Vec<f32> = sketch.as_raw().as_chunks::<4>().0.iter().map(|p| f32::from(p[3]) / 255.0).collect();
@@ -65,7 +64,6 @@ impl ShapeMap {
         Self(words)
     }
 
-    /// Number of set bits per orientation.
     #[must_use]
     pub fn counts(&self) -> [u32; BINS] {
         let per_bin = WORDS / BINS;
@@ -73,7 +71,6 @@ impl ShapeMap {
     }
 }
 
-/// A sketch's edges, ready to be compared against many pictures.
 #[derive(Clone, Debug)]
 pub struct ShapeQuery {
     map: ShapeMap,
@@ -86,13 +83,13 @@ impl ShapeQuery {
         Self { counts: map.counts(), map }
     }
 
-    /// Bits set, a confidence for the cue.
+    /// bits set, a confidence for the cue.
     #[must_use]
     pub fn ink(&self) -> u32 {
         self.counts.iter().sum()
     }
 
-    /// Matches above chance, in standard deviations (a binomial z-score).
+    /// matches above chance, in standard deviations (a binomial z-score).
     #[must_use]
     pub fn score(&self, picture: &[u64]) -> f32 {
         debug_assert_eq!(picture.len(), WORDS);
@@ -127,7 +124,7 @@ fn blur(src: &[f32]) -> Vec<f32> {
     out
 }
 
-/// Sobel magnitude and orientation bin (gradient direction modulo 180°).
+/// sobel magnitude and orientation bin (gradient direction modulo 180°).
 fn gradients(src: &[f32]) -> (Vec<f32>, Vec<u8>) {
     let at =
         |x: isize, y: isize| src[y.clamp(0, RES as isize - 1) as usize * RES + x.clamp(0, RES as isize - 1) as usize];
@@ -148,7 +145,7 @@ fn gradients(src: &[f32]) -> (Vec<f32>, Vec<u8>) {
     (mag, bin)
 }
 
-/// Keeps only pixels that are local maxima across the edge (thin edges).
+/// keeps only pixels that are local maxima across the edge (thin edges).
 fn suppress_non_maxima(mag: &[f32], bin: &[u8]) -> Vec<f32> {
     let at = |x: isize, y: isize| {
         if (0..RES as isize).contains(&x) && (0..RES as isize).contains(&y) {
@@ -161,7 +158,7 @@ fn suppress_non_maxima(mag: &[f32], bin: &[u8]) -> Vec<f32> {
     for y in 0..RES as isize {
         for x in 0..RES as isize {
             let i = y as usize * RES + x as usize;
-            // Gradient direction quantised to 0°, 45°, 90°, 135°.
+            // gradient direction quantised to 0°, 45°, 90°, 135°.
             let angle = (f32::from(bin[i]) + 0.5) * 180.0 / BINS as f32;
             let (dx, dy) = match ((angle + 22.5) / 45.0) as usize % 4 {
                 0 => (1, 0),
@@ -178,7 +175,7 @@ fn suppress_non_maxima(mag: &[f32], bin: &[u8]) -> Vec<f32> {
     out
 }
 
-/// OR-pools 2x2 pixels into grid cells, one plane per orientation.
+/// or-pools 2x2 pixels into grid cells, one plane per orientation.
 fn pool(mag: &[f32], bin: &[u8], keep: impl Fn(f32) -> bool) -> Vec<bool> {
     let mut cells = vec![false; BINS * GRID * GRID];
     for y in 0..RES {
@@ -212,7 +209,6 @@ mod tests {
     use super::*;
     use crate::sketch::{Sketch, Stroke};
 
-    /// A dark disc on a light background.
     fn disc(cx: f32, cy: f32) -> RgbImage {
         let n = 128;
         let mut data = Vec::new();

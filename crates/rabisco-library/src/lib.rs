@@ -1,9 +1,9 @@
-//! A picture library on disk: incremental indexing and search.
+//! a picture library on disk: incremental indexing and search.
 //!
-//! The index is a single memory-mapped file. Refreshing never edits it in
+//! the index is a single memory-mapped file. refreshing never edits it in
 //! place: unchanged pictures are copied over from the current snapshot, new
 //! or modified ones are described, and the result atomically replaces the old
-//! file. Readers keep searching their snapshot the whole time.
+//! file. readers keep searching their snapshot the whole time.
 
 pub mod decode;
 pub mod scan;
@@ -26,13 +26,13 @@ use rabisco_core::{
 use rabisco_model::{Model, ModelError};
 use rayon::prelude::*;
 
-/// The encoder shipped with Rabisco (see `ml/` for how it is built).
+/// the encoder shipped with rabisco (see `ml/` for how it is built).
 pub const DEFAULT_MODEL: &str = "siglip2-b32-256-w8";
 
 const INDEX_FILE: &str = "index.rbx";
-/// Pictures described between progress reports (one encoder batch).
+/// pictures described between progress reports (one encoder batch).
 const BATCH: usize = 16;
-/// Write a checkpoint at least this often during long first runs.
+/// write a checkpoint at least this often during long first runs.
 const CHECKPOINT_SECS: u64 = 20;
 
 #[derive(Debug, thiserror::Error)]
@@ -49,7 +49,7 @@ pub enum Error {
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
-/// How much each cue counts. Defaults come from the benchmarks in `docs/`.
+/// how much each cue counts. defaults come from the benchmarks in `docs/`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Weights {
     pub semantic: f32,
@@ -64,21 +64,17 @@ impl Default for Weights {
     }
 }
 
-/// What to look for. Any combination works.
+/// what to look for. any combination works.
 #[derive(Clone, Debug, Default)]
 pub struct Request {
-    /// A drawing with transparent paper (straight alpha).
+    /// a drawing with transparent paper (straight alpha).
     pub sketch: Option<RgbaImage>,
-    /// An example picture ("more like this").
     pub example: Option<RgbImage>,
-    /// A short description.
     pub text: Option<String>,
-    /// Only search under this folder.
     pub scope: Option<PathBuf>,
     pub weights: Weights,
 }
 
-/// A search result.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub path: PathBuf,
@@ -86,14 +82,12 @@ pub struct Found {
     pub meta: Meta,
 }
 
-/// Progress of a refresh, for status displays.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Progress {
     pub done: usize,
     pub total: usize,
 }
 
-/// Outcome of a refresh.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
     pub pictures: usize,
@@ -105,7 +99,6 @@ pub struct Stats {
 
 type Snapshot = Arc<Index<Mmap>>;
 
-/// A library rooted at a cache directory.
 pub struct Library {
     dir: PathBuf,
     thumbnails: Option<PathBuf>,
@@ -119,7 +112,7 @@ impl std::fmt::Debug for Library {
 }
 
 impl Library {
-    /// Opens (or prepares) the library stored in `dir`. Desktop thumbnails are
+    /// opens (or prepares) the library stored in `dir`. desktop thumbnails are
     /// read from `thumbnails` (usually `$XDG_CACHE_HOME/thumbnails`).
     pub fn open(dir: impl Into<PathBuf>, thumbnails: Option<PathBuf>) -> Result<Self> {
         let dir = dir.into();
@@ -155,7 +148,6 @@ impl Library {
         self.snapshot.read().expect("snapshot lock").clone()
     }
 
-    /// Number of indexed pictures.
     #[must_use]
     pub fn len(&self) -> usize {
         self.snapshot().map_or(0, |s| s.len())
@@ -166,9 +158,9 @@ impl Library {
         self.len() == 0
     }
 
-    /// Brings the index up to date with the pictures under `roots`.
+    /// brings the index up to date with the pictures under `roots`.
     ///
-    /// Entries outside `roots` are kept while their file still exists, so
+    /// entries outside `roots` are kept while their file still exists, so
     /// folders searched once stay indexed. `progress` is called after every
     /// batch; setting `cancel` stops early but keeps the work done so far.
     pub fn refresh(
@@ -182,7 +174,7 @@ impl Library {
         self.reconcile(model, scan::pictures(roots), &under_roots, progress, cancel)
     }
 
-    /// Makes the index hold exactly `files` (used by benchmarks and tests).
+    /// makes the index hold exactly `files` (used by benchmarks and tests).
     pub fn index_files(
         &self,
         model: &Model,
@@ -268,7 +260,7 @@ impl Library {
             stats.described += described.len();
             progress(Progress { done: ((n + 1) * BATCH).min(total), total });
             if checkpoint.elapsed().as_secs() >= CHECKPOINT_SECS && (n + 1) * BATCH < total {
-                // Let searches see partial results during a long first run.
+                // let searches see partial results during a long first run.
                 builder = self.commit_and_continue(builder)?;
                 checkpoint = Instant::now();
             }
@@ -301,7 +293,7 @@ impl Library {
         self.reload()
     }
 
-    /// Decodes a picture, preferring a fresh desktop thumbnail.
+    /// decodes a picture, preferring a fresh desktop thumbnail.
     fn load(&self, path: &Path, mtime: i64) -> Result<decode::Decoded> {
         if let Some(image) = self.thumbnails.as_deref().and_then(|t| thumbnails::load(t, path, mtime)) {
             let (width, height) = decode::dimensions(path).unwrap_or((image.width(), image.height()));
@@ -313,19 +305,17 @@ impl Library {
         Ok(decode::load(path)?)
     }
 
-    /// A small upright copy of `path` for display (shortest side ≈ 256 px).
+    /// a small upright copy of `path` for display (shortest side ≈ 256 px).
     pub fn preview(&self, path: &Path) -> Result<RgbImage> {
         let mtime = scan::stat(path).map_or(0, |m| m.mtime);
         Ok(self.load(path, mtime)?.image)
     }
 
-    /// Runs a search. Sketch and example pictures are encoded with `model`.
     pub fn search(&self, model: &Model, request: &Request, k: usize) -> Result<Vec<Found>> {
         let query = build_query(model, request)?;
         Ok(self.run(&query, request.scope.as_deref(), k))
     }
 
-    /// Runs an already-encoded query.
     #[must_use]
     pub fn run(&self, query: &Query, scope: Option<&Path>, k: usize) -> Vec<Found> {
         let Some(index) = self.snapshot() else { return Vec::new() };
@@ -340,14 +330,12 @@ impl Library {
             .collect()
     }
 
-    /// Size of the index file in bytes.
     #[must_use]
     pub fn index_bytes(&self) -> u64 {
         std::fs::metadata(self.dir.join(INDEX_FILE)).map_or(0, |m| m.len())
     }
 }
 
-/// Turns a request into weighted cues.
 pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
     let w = request.weights;
     let mut query = Query::default();
@@ -359,7 +347,7 @@ pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
         }
         query.shape = shape.map(|s| (ShapeQuery::new(s), w.shape));
         query.color = ColorQuery::of_sketch(sketch).map(|c| {
-            // Confidence grows with the painted area.
+            // confidence grows with the painted area.
             let weight = w.color * (c.coverage() * 4.0).min(1.0);
             (c, weight)
         });
@@ -378,7 +366,7 @@ pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
     Ok(query)
 }
 
-/// Candidates whose path lies under `scope` (ids are sorted, so it is a range).
+/// candidates whose path lies under `scope` (ids are sorted, so it is a range).
 fn scope_range<B: AsRef<[u8]>>(index: &Index<B>, scope: &Path) -> Vec<u32> {
     let mut prefix = scope.as_os_str().as_bytes().to_vec();
     if prefix.last() != Some(&b'/') {
@@ -389,7 +377,7 @@ fn scope_range<B: AsRef<[u8]>>(index: &Index<B>, scope: &Path) -> Vec<u32> {
     (start as u32..end as u32).collect()
 }
 
-/// First index for which `before` is false (it must be monotonic).
+/// first index for which `before` is false (it must be monotonic).
 fn partition<B: AsRef<[u8]>>(index: &Index<B>, before: impl Fn(&[u8]) -> bool) -> usize {
     let (mut lo, mut hi) = (0, index.len());
     while lo < hi {

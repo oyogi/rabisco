@@ -68,7 +68,7 @@ jobs:
           path: models
           key: model-${{ hashFiles('build-aux/fetch-model.sh') }}
       - run: build-aux/fetch-model.sh models
-      # Laid out as distributions install it: only `libonnxruntime.so.1` on the library path.
+      # laid out as distributions install it: only `libonnxruntime.so.1` on the library path.
       - name: ONNX Runtime
         run: |
           python3 -m pip install --quiet onnxruntime==1.32.0

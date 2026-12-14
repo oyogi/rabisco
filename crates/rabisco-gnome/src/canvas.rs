@@ -1,9 +1,8 @@
-//! The paper: a widget you draw on with pen, brush and eraser.
+//! the paper: a widget you draw on with pen, brush and eraser.
 //!
-//! Strokes are stored in normalised coordinates (see `rabisco_core::Sketch`),
-//! so the drawing survives window resizes and renders at any resolution. Ink
-//! is stored as black but painted in the theme's foreground colour, so the
-//! paper looks right in dark mode while searches always see dark lines.
+//! strokes are stored in normalised coordinates, so the drawing survives
+//! resizes and renders at any resolution. the paper stays paper in dark mode:
+//! what you see is what the search sees.
 
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
@@ -13,7 +12,6 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, prelude::*};
 use rabisco_core::{RgbaImage, Sketch, Stroke};
 
-/// Ink: rendered with the theme's foreground colour on screen.
 pub const INK: [u8; 3] = [0, 0, 0];
 const PEN_WIDTH: f32 = 0.006;
 const BRUSH_WIDTH: f32 = 0.05;
@@ -178,7 +176,7 @@ mod imp {
                 self.erase(x, y);
             } else if let Some(stroke) = self.current.borrow_mut().as_mut() {
                 let p = self.normalised(x, y);
-                // Skip sub-pixel jitter.
+                // skip sub-pixel jitter.
                 let last = stroke.points.last().copied().unwrap_or(p);
                 if (p[0] - last[0]).hypot(p[1] - last[1]) * self.obj().width() as f32 >= 1.5 {
                     stroke.points.push(p);
@@ -207,7 +205,7 @@ mod imp {
             self.obj().emit_by_name::<()>("changed", &[]);
         }
 
-        /// Removes every stroke passing near `(x, y)`.
+        /// removes every stroke passing near `(x, y)`.
         fn erase(&self, x: f32, y: f32) {
             let obj = self.obj();
             let (w, h) = (obj.width() as f32, obj.height() as f32);
@@ -224,7 +222,7 @@ mod imp {
         }
     }
 
-    /// The same quadratic smoothing the search renderer uses.
+    /// the same quadratic smoothing the search renderer uses.
     fn path(stroke: &Stroke, w: f32, h: f32) -> Option<gsk::Path> {
         let p = |q: [f32; 2]| (q[0] * w, q[1] * h);
         let builder = gsk::PathBuilder::new();
@@ -320,7 +318,7 @@ impl SketchCanvas {
         self.emit_by_name::<()>("changed", &[]);
     }
 
-    /// Replaces the drawing, keeping the old one in the undo history.
+    /// replaces the drawing, keeping the old one in the undo history.
     pub fn load(&self, strokes: Vec<Stroke>) {
         let imp = self.imp();
         let before = imp.strokes.replace(strokes);
@@ -330,7 +328,7 @@ impl SketchCanvas {
         self.emit_by_name::<()>("changed", &[]);
     }
 
-    /// The drawing as the engine sees it: transparent paper, ~512 px.
+    /// the drawing as the engine sees it: transparent paper, ~512 px.
     pub fn render(&self) -> Option<RgbaImage> {
         if self.is_blank() {
             return None;

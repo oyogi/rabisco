@@ -1,9 +1,9 @@
-"""Compare candidate encoders on Sketchy memory recall (semantic cue only).
+"""compare candidate encoders on sketchy memory recall (semantic cue only).
 
     uv run python -m rabisco_ml.sweep siglip2-b32 openai-b32 ...
 
-Gallery: test and validation photos (2,501). Queries: the first sketch of each
-test photo. Embeddings are cached under ~/.cache/rabisco-dev/emb.
+gallery: test and validation photos (2,501). queries: the first sketch of each
+test photo. embeddings are cached under ~/.cache/rabisco-dev/emb.
 """
 
 from __future__ import annotations

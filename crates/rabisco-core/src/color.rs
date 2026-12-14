@@ -1,23 +1,22 @@
-//! Colour layout: where in the picture each colour is.
+//! colour layout: where in the picture each colour is.
 //!
-//! Pictures are summarised as a small grid of CIE L\*a\*b\* cells. A sketch
+//! pictures are summarised as a small grid of cie l\*a\*b\* cells. a sketch
 //! only constrains the cells the user actually painted; untouched paper means
-//! "I don't remember", never "white". Line art (dark, unsaturated ink) carries
+//! "i don't remember", never "white". line art (dark, unsaturated ink) carries
 //! shape, not colour, so it is ignored here.
 
 use crate::image::{RgbImage, RgbaImage, resample_area, srgb_to_lab};
 
-/// Cells per side.
+/// cells per side.
 pub const GRID: usize = 12;
-/// Bytes per picture: one quantised L\*a\*b\* triple per cell.
+/// bytes per picture: one quantised l\*a\*b\* triple per cell.
 pub const BYTES: usize = GRID * GRID * 3;
 
-/// Perceptual tolerance (ΔE\*ab) of a remembered colour.
+/// perceptual tolerance (δe\*ab) of a remembered colour.
 const SIGMA: f32 = 22.0;
-/// Extra distance charged for matching a neighbouring cell.
+/// extra distance charged for matching a neighbouring cell.
 const SHIFT_PENALTY: f32 = 6.0;
 
-/// Quantised colour grid of one picture.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ColorGrid(pub [u8; BYTES]);
 
@@ -39,7 +38,6 @@ impl ColorGrid {
     }
 }
 
-/// The painted cells of a sketch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorQuery {
     cells: Vec<Cell>,
@@ -54,10 +52,9 @@ struct Cell {
 }
 
 impl ColorQuery {
-    /// Extracts colour constraints from a drawing; `None` if nothing was painted.
     #[must_use]
     pub fn of_sketch(sketch: &RgbaImage) -> Option<Self> {
-        // Premultiply by "paint-ness": opaque, saturated or light strokes.
+        // premultiply by "paint-ness": opaque, saturated or light strokes.
         let (w, h) = (sketch.width(), sketch.height());
         let mut planes = Vec::with_capacity(w as usize * h as usize * 4);
         for p in sketch.as_raw().as_chunks::<4>().0 {
@@ -83,7 +80,7 @@ impl ColorQuery {
         (!cells.is_empty()).then_some(Self { cells })
     }
 
-    /// Every cell of a photograph (for "more like this" queries).
+    /// every cell of a photograph (for "more like this" queries).
     #[must_use]
     pub fn of_photo(image: &RgbImage) -> Self {
         let cells = image.resample(GRID as u32, GRID as u32);
@@ -102,13 +99,13 @@ impl ColorQuery {
         Self { cells }
     }
 
-    /// The fraction of the canvas that is painted, a confidence for the cue.
+    /// the fraction of the canvas that is painted, a confidence for the cue.
     #[must_use]
     pub fn coverage(&self) -> f32 {
         self.cells.iter().map(|c| c.weight).sum::<f32>() / (GRID * GRID) as f32
     }
 
-    /// Similarity in `0.0..=1.0` between the painted cells and a picture.
+    /// similarity in `0.0..=1.0` between the painted cells and a picture.
     #[must_use]
     pub fn score(&self, grid: &[u8]) -> f32 {
         debug_assert_eq!(grid.len(), BYTES);
@@ -135,7 +132,7 @@ impl ColorQuery {
     }
 }
 
-/// Dark, unsaturated strokes are outlines, not paint.
+/// dark, unsaturated strokes are outlines, not paint.
 fn is_line_art(rgb: [f32; 3]) -> bool {
     let [l, a, b] = srgb_to_lab(rgb);
     l < 35.0 && a.hypot(b) < 12.0

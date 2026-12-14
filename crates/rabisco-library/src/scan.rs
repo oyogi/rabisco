@@ -1,16 +1,15 @@
-//! Finds pictures under a set of folders.
+//! finds pictures under a set of folders.
 
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use rabisco_core::Meta;
 
-/// Extensions we can describe (directly or through a desktop thumbnail).
+/// extensions we can describe (directly or through a desktop thumbnail).
 const DECODABLE: &[&str] = &["jpg", "jpeg", "jpe", "jfif", "png", "webp", "gif", "bmp", "tif", "tiff"];
-/// Described only when the desktop has already thumbnailed them.
+/// described only when the desktop has already thumbnailed them.
 const THUMBNAIL_ONLY: &[&str] = &["heic", "heif", "avif", "jxl"];
 
-/// Whether `path` names a picture we may index.
 #[must_use]
 pub fn is_picture(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
@@ -19,13 +18,12 @@ pub fn is_picture(path: &Path) -> bool {
     })
 }
 
-/// Whether decoding needs a desktop thumbnail.
 #[must_use]
 pub fn needs_thumbnail(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| THUMBNAIL_ONLY.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-/// Size and modification time, or `None` if `path` is not a regular file.
+/// size and modification time, or `None` if `path` is not a regular file.
 #[must_use]
 pub fn stat(path: &Path) -> Option<Meta> {
     let m = std::fs::metadata(path).ok()?;
@@ -36,7 +34,7 @@ pub fn stat(path: &Path) -> Option<Meta> {
     Some(Meta { mtime, size: m.len(), width: 0, height: 0 })
 }
 
-/// Every picture under `roots`, skipping hidden files and folders, sorted.
+/// every picture under `roots`, skipping hidden files and folders, sorted.
 #[must_use]
 pub fn pictures(roots: &[PathBuf]) -> Vec<(PathBuf, Meta)> {
     let mut found: Vec<(PathBuf, Meta)> = roots

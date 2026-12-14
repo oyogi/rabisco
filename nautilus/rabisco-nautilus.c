@@ -1,8 +1,6 @@
-/* Rabisco for GNOME Files.
- *
- * Adds "Find Similar Pictures" to pictures and "Search by Sketch…" to
- * folders. The extension only hands the selection to Rabisco over D-Bus;
- * nothing heavy is ever loaded into GNOME Files.
+/* rabisco for gnome files: "find similar pictures" on a picture, "search by
+ * sketch…" on a folder. it only hands the file to rabisco; nothing heavy is
+ * ever loaded into gnome files.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -131,8 +129,6 @@ rabisco_menu_provider_init (RabiscoMenuProvider *self)
 {
   (void) self;
 }
-
-/* Entry points looked up by GNOME Files. */
 
 void
 nautilus_module_initialize (GTypeModule *module)

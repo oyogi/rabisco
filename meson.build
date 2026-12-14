@@ -22,7 +22,7 @@ if get_option('nautilus')
   subdir('nautilus')
 endif
 
-# The Rust workspace builds both binaries; Meson only drives and installs it.
+# the rust workspace builds both binaries; meson only drives and installs it.
 custom_target(
   'cargo-build',
   build_by_default: true,

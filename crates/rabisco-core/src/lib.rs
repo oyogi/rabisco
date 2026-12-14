@@ -1,13 +1,13 @@
-//! Rabisco's engine: find pictures by sketching what you remember.
+//! rabisco's engine: find pictures by sketching what you remember.
 //!
-//! The core is platform-neutral: no file system, no threads beyond optional
-//! rayon, no model runtime. Embeddings arrive from outside (see
+//! the core is platform-neutral: no file system, no threads beyond optional
+//! rayon, no model runtime. embeddings arrive from outside (see
 //! `rabisco-model`), so the same code runs in a desktop app, on a phone or in a
 //! browser.
 //!
-//! | Cue      | Captures                       | Stored per picture |
+//! | cue      | captures                       | stored per picture |
 //! |----------|--------------------------------|--------------------|
-//! | semantic | *what* is shown (CLIP-like)    | `dim` bytes (`i8`) |
+//! | semantic | *what* is shown (clip-like)    | `dim` bytes (`i8`) |
 //! | shape    | *where* the outlines are       | 768 bytes          |
 //! | colour   | *where* each colour is         | 432 bytes          |
 

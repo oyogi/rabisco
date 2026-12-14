@@ -1,6 +1,6 @@
-"""Quick, Draw! doodles (Google, CC BY 4.0), used to estimate the sketch mean.
+"""quick, draw! doodles (google, cc by 4.0), used to estimate the sketch mean.
 
-Only a slice of each category is fetched, with HTTP range requests.
+only a slice of each category is fetched, with http range requests.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def fetch(categories: list[str], per_category: int = 60, root: Path = ROOT) -> l
 
 
 def render(strokes: list[list[list[int]]], size: int = 256, width: int = 3) -> Image.Image:
-    """Black strokes on white paper, the 0..255 box mapped to the central 80%."""
+    """black strokes on white paper, the 0..255 box mapped to the central 80%."""
     im = Image.new("RGB", (size, size), "white")
     draw = ImageDraw.Draw(im)
     s = size * 0.8 / 255

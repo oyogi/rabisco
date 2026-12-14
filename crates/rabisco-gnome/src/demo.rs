@@ -1,7 +1,9 @@
-//! Reproducible screenshots, built with `--features screenshots`.
+//! reproducible screenshots, built with `--features screenshots`.
 //!
-//! `RABISCO_DEMO_SKETCH` (a sketch JSON) is drawn on the paper,
-//! `RABISCO_DEMO_TEXT` is typed as the description, `RABISCO_DEMO_SCHEME`
+//! `RABISCO_DEMO_SKETCH` (a sketch json) is drawn on the paper or
+//! `RABISCO_DEMO_EXAMPLE` (a picture) starts a "more like this" search,
+//! `RABISCO_DEMO_TEXT` is typed as the description, `RABISCO_DEMO_WELCOME`
+//! opens the tour on top, `RABISCO_DEMO_SCHEME`
 //! (`light` or `dark`) picks the style, and once results have loaded the
 //! window is written to `RABISCO_SCREENSHOT` at twice its size.
 

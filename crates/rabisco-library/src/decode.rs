@@ -1,4 +1,4 @@
-//! Loads pictures at the small size the descriptors need, as fast as possible.
+//! loads pictures at the small size the descriptors need, as fast as possible.
 
 use std::fs::File;
 use std::io::BufReader;
@@ -6,9 +6,9 @@ use std::path::Path;
 
 use rabisco_core::RgbImage;
 
-/// Shortest side we aim for: the encoder looks at 224 px.
+/// shortest side we aim for: the encoder looks at 256 px.
 pub const TARGET: u32 = 256;
-/// Refuse absurd dimensions (decompression bombs).
+/// refuse absurd dimensions (decompression bombs).
 const MAX_PIXELS: u64 = 200_000_000;
 
 #[derive(Debug, thiserror::Error)]
@@ -25,7 +25,6 @@ pub enum DecodeError {
     Unsupported,
 }
 
-/// A decoded picture and the dimensions of the original file.
 #[derive(Debug)]
 pub struct Decoded {
     pub image: RgbImage,
@@ -33,7 +32,7 @@ pub struct Decoded {
     pub height: u32,
 }
 
-/// Decodes `path`, shrinking JPEGs inside the IDCT (up to 8x less work).
+/// decodes `path`, shrinking jpegs inside the idct (up to 8x less work).
 pub fn load(path: &Path) -> Result<Decoded, DecodeError> {
     let is_jpeg = path
         .extension()
@@ -42,7 +41,7 @@ pub fn load(path: &Path) -> Result<Decoded, DecodeError> {
     if is_jpeg { load_jpeg(path) } else { load_other(path) }
 }
 
-/// Original pixel dimensions, read from the header only.
+/// original pixel dimensions, read from the header only.
 #[must_use]
 pub fn dimensions(path: &Path) -> Option<(u32, u32)> {
     image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_dimensions().ok()
@@ -64,7 +63,7 @@ fn load_jpeg(path: &Path) -> Result<Decoded, DecodeError> {
         jpeg_decoder::PixelFormat::RGB24 => px,
         jpeg_decoder::PixelFormat::L8 => px.iter().flat_map(|&g| [g, g, g]).collect(),
         jpeg_decoder::PixelFormat::L16 => px.as_chunks::<2>().0.iter().flat_map(|g| [g[0], g[0], g[0]]).collect(),
-        // Adobe CMYK JPEGs store inverted channels.
+        // adobe cmyk jpegs store inverted channels.
         jpeg_decoder::PixelFormat::CMYK32 => px
             .as_chunks::<4>()
             .0
@@ -103,7 +102,7 @@ fn load_other(path: &Path) -> Result<Decoded, DecodeError> {
     Ok(Decoded { image: shrink(image), width, height })
 }
 
-/// Area-downscales so the shortest side is about [`TARGET`].
+/// area-downscales so the shortest side is about [`TARGET`].
 #[must_use]
 pub fn shrink(image: RgbImage) -> RgbImage {
     let (w, h) = (image.width(), image.height());
@@ -116,7 +115,7 @@ pub fn shrink(image: RgbImage) -> RgbImage {
     RgbImage::from_raw(nw, nh, data).expect("resample size")
 }
 
-/// The EXIF orientation tag (1–8) from a raw TIFF/EXIF block.
+/// the exif orientation tag (1–8) from a raw tiff/exif block.
 fn exif_orientation(exif: &[u8]) -> u8 {
     let le = match exif.get(..2) {
         Some(b"II") => true,
@@ -145,7 +144,6 @@ fn exif_orientation(exif: &[u8]) -> u8 {
     find().unwrap_or(1)
 }
 
-/// Applies an EXIF orientation so the picture is upright.
 #[must_use]
 pub fn orient(image: &RgbImage, orientation: u8) -> RgbImage {
     if !(2..=8).contains(&orientation) {
@@ -156,7 +154,7 @@ pub fn orient(image: &RgbImage, orientation: u8) -> RgbImage {
     let mut data = Vec::with_capacity(image.as_raw().len());
     for y in 0..nh {
         for x in 0..nw {
-            // Source pixel for destination (x, y), per the EXIF definition.
+            // source pixel for destination (x, y), per the exif definition.
             let (sx, sy) = match orientation {
                 2 => (w - 1 - x, y),
                 3 => (w - 1 - x, h - 1 - y),
@@ -202,7 +200,7 @@ mod tests {
 
     #[test]
     fn parses_exif_orientation_both_endians() {
-        // TIFF header, IFD at 8 with one entry: tag 0x0112, SHORT, count 1, value 6.
+        // tiff header, ifd at 8 with one entry: tag 0x0112, short, count 1, value 6.
         let le = [b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0];
         let be = [b'M', b'M', 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0];
         assert_eq!(exif_orientation(&le), 6);

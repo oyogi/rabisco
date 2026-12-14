@@ -1,12 +1,12 @@
-//! Encoders: photos, sketches and text in, unit embeddings out.
+//! encoders: photos, sketches and text in, unit embeddings out.
 //!
-//! A model is a directory holding `model.json` (see [`Spec`]) and the files it
-//! names. Graphs run on ONNX Runtime, loaded at run time (`ORT_DYLIB_PATH`,
+//! a model is a directory holding `model.json` (see [`Spec`]) and the files it
+//! names. graphs run on onnx runtime, loaded at run time (`ORT_DYLIB_PATH`,
 //! else the system's `libonnxruntime.so.1`), so one binary works with whichever
-//! runtime the platform ships. Sessions are created on first use and can be
+//! runtime the platform ships. sessions are created on first use and can be
 //! dropped with [`Model::unload`] to give the memory back.
 //!
-//! Sketches and descriptions are centred on their modality's mean before
+//! sketches and descriptions are centred on their modality's mean before
 //! comparison with photos; see `rabisco_core::semantic`.
 
 mod preprocess;
@@ -28,10 +28,9 @@ use serde::Deserialize;
 pub use preprocess::{Interpolation, ResizeMode};
 pub use tokenizer::canonicalize;
 
-/// Contents of `model.json`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Spec {
-    /// Stable identifier, stored in indexes to detect model changes.
+    /// stable identifier, stored in indexes to detect model changes.
     pub id: String,
     pub dim: usize,
     pub image: ImageSpec,
@@ -51,16 +50,16 @@ pub struct ImageSpec {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct TextSpec {
-    /// Graph from token embeddings to the pooled, normalised embedding.
+    /// graph from token embeddings to the pooled, normalised embedding.
     pub file: String,
-    /// Token embedding table (`RBTOKENS`, int8 rows).
+    /// token embedding table (`RBTOKENS`, int8 rows).
     pub tokens: String,
-    /// Tokenizer tables (`RBTOKENZ`).
+    /// tokenizer tables (`RBTOKENZ`).
     pub tokenizer: String,
     pub context: usize,
 }
 
-/// Mean raw embedding of each query modality.
+/// mean raw embedding of each query modality.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Means {
     pub sketch: Vec<f32>,
@@ -91,7 +90,7 @@ struct Text {
     table: Table,
 }
 
-/// A loaded model. Cheap to create: graphs load on first use.
+/// a loaded model. cheap to create: graphs load on first use.
 pub struct Model {
     spec: Spec,
     dir: PathBuf,
@@ -107,7 +106,7 @@ impl std::fmt::Debug for Model {
 }
 
 impl Model {
-    /// Reads `dir/model.json`. `threads` caps the runtime's intra-op threads.
+    /// reads `dir/model.json`. `threads` caps the runtime's intra-op threads.
     pub fn open(dir: impl AsRef<Path>, threads: usize) -> Result<Self> {
         let dir = dir.as_ref().to_path_buf();
         let spec: Spec = serde_json::from_slice(&std::fs::read(dir.join("model.json"))?)?;
@@ -127,7 +126,7 @@ impl Model {
         self.spec.text.is_some()
     }
 
-    /// Drops the inference sessions; the next call reloads them.
+    /// drops the inference sessions; the next call reloads them.
     pub fn unload(&self) {
         self.image.lock().expect("lock").take();
         self.text.lock().expect("lock").take();
@@ -142,13 +141,13 @@ impl Model {
             .commit_from_file(self.dir.join(file))?)
     }
 
-    /// Embeds photographs (batched). Photos are the reference modality and
+    /// embeds photographs (batched). photos are the reference modality and
     /// are not centred.
     pub fn embed_photos(&self, photos: &[&RgbImage]) -> Result<Vec<Vec<f32>>> {
         self.embed_images(photos)
     }
 
-    /// Embeds a drawing rendered on white paper, centred with the sketch mean.
+    /// embeds a drawing rendered on white paper, centred with the sketch mean.
     pub fn embed_sketch(&self, sketch: &RgbImage) -> Result<Vec<f32>> {
         let raw = self.embed_images(&[sketch])?;
         Ok(rabisco_core::semantic::center(&raw[0], &self.spec.means.sketch))
@@ -194,13 +193,12 @@ impl Model {
         Ok(text)
     }
 
-    /// Token ids of `text` as the text encoder sees them.
     pub fn tokenize(&self, text: &str) -> Result<Vec<i64>> {
         let context = self.spec.text.as_ref().ok_or(ModelError::NoText)?.context;
         Ok(self.text_encoder()?.tokenizer.encode(text, context))
     }
 
-    /// Embeds a description (any language), centred with the text mean.
+    /// embeds a description (any language), centred with the text mean.
     pub fn embed_text(&self, text: &str) -> Result<Vec<f32>> {
         let encoder = self.text_encoder()?;
         let context = self.spec.text.as_ref().ok_or(ModelError::NoText)?.context;
@@ -218,7 +216,7 @@ impl Model {
     }
 }
 
-/// The token embedding table, int8 rows with one scale each, memory-mapped so
+/// the token embedding table, int8 rows with one scale each, memory-mapped so
 /// only the rows of the words actually typed are ever read.
 struct Table {
     map: Mmap,
@@ -254,11 +252,10 @@ impl Table {
     }
 }
 
-/// Runtime libraries tried when `ORT_DYLIB_PATH` is unset: the name runtime
+/// runtime libraries tried when `ORT_DYLIB_PATH` is unset: the name runtime
 /// packages install, then the symlink development packages add.
 const RUNTIME_NAMES: [&str; 2] = ["libonnxruntime.so.1", "libonnxruntime.so"];
 
-/// Loads the runtime library and starts an environment on it.
 fn bind() -> Result<Environment, String> {
     let names: Vec<OsString> = match std::env::var_os("ORT_DYLIB_PATH") {
         Some(path) if !path.is_empty() => vec![path],
@@ -274,7 +271,7 @@ fn bind() -> Result<Environment, String> {
     Err(errors.join("; "))
 }
 
-/// The process-wide runtime, bound on first use. Every other `ort` call must
+/// the process-wide runtime, bound on first use. every other `ort` call must
 /// come after it: unbound, `ort` loads `libonnxruntime.so` by itself, and
 /// runtime packages do not install that name.
 fn environment() -> Result<&'static Environment> {
@@ -284,7 +281,7 @@ fn environment() -> Result<&'static Environment> {
         .map_err(|e| ModelError::NoRuntime(e.clone()))
 }
 
-/// An input tensor, created once the runtime is bound.
+/// an input tensor, created once the runtime is bound.
 fn tensor<const N: usize>(shape: [usize; N], data: Vec<f32>) -> Result<Tensor<f32>> {
     environment()?;
     Ok(Tensor::from_array((shape, data))?)

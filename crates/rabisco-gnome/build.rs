@@ -1,4 +1,4 @@
-//! Compiles the Blueprint UI files and bundles them with the other resources.
+//! compiles the blueprint ui files and bundles them with the other resources.
 
 use std::path::PathBuf;
 use std::process::Command;

@@ -1,6 +1,6 @@
-//! Byte-fallback BPE over the Gemma vocabulary, as used by SigLIP 2.
+//! byte-fallback bpe over the gemma vocabulary, as used by SigLIP 2.
 //!
-//! The 256k-token vocabulary would cost ~40 MB as hash maps. Instead the
+//! the 256k-token vocabulary would cost ~40 mb as hash maps. instead the
 //! export step writes two sorted tables (`tokenizer.bin`) that are searched
 //! in place through a memory map, so loading is instant and nearly free.
 
@@ -47,7 +47,6 @@ impl Tokenizer {
         self.u32_at(8 + 4 * (5 + usize::from(b)))
     }
 
-    /// Token id of a single character, if it is in the vocabulary.
     fn char_id(&self, c: char) -> Option<u32> {
         let key = u32::from(c);
         let (mut lo, mut hi) = (0, self.chars);
@@ -79,7 +78,7 @@ impl Tokenizer {
         None
     }
 
-    /// Token ids followed by `<eos>`, truncated and padded to `context`.
+    /// token ids followed by `<eos>`, truncated and padded to `context`.
     pub fn encode(&self, text: &str, context: usize) -> Vec<i64> {
         let text = canonicalize(text).replace(' ', "\u{2581}");
         let mut symbols: Vec<u32> = Vec::with_capacity(text.len());
@@ -91,7 +90,7 @@ impl Tokenizer {
                 symbols.extend(c.encode_utf8(&mut buf).bytes().map(|b| self.byte_id(b)));
             }
         }
-        // Repeatedly apply the best-ranked merge (leftmost on ties).
+        // repeatedly apply the best-ranked merge (leftmost on ties).
         loop {
             let best = symbols
                 .windows(2)
@@ -110,7 +109,7 @@ impl Tokenizer {
     }
 }
 
-/// Lowercases, drops ASCII punctuation and collapses whitespace, like the
+/// lowercases, drops ascii punctuation and collapses whitespace, like the
 /// `canonicalize` step SigLIP was trained with.
 #[must_use]
 pub fn canonicalize(text: &str) -> String {
@@ -123,7 +122,7 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    /// A toy vocabulary: chars a=10 b=11 ▁=12, merges (a,b)->20 rank 0,
+    /// a toy vocabulary: chars a=10 b=11 ▁=12, merges (a,b)->20 rank 0,
     /// (20,▁)->21 rank 1, (12,a)->22 rank 2.
     fn toy() -> (tempfile::NamedTempFile, Tokenizer) {
         let mut chars = [(u32::from('a'), 10), (u32::from('b'), 11), (0x2581, 12)];
@@ -148,7 +147,7 @@ mod tests {
         let (_f, t) = toy();
         // "ab ab" -> a b ▁ a b -> (ab) ▁ (ab) -> (ab▁) (ab)
         assert_eq!(t.encode("ab ab", 6), [21, 20, 1, 0, 0, 0]);
-        // 'é' is not in the vocabulary: two UTF-8 byte tokens.
+        // 'é' is not in the vocabulary: two utf-8 byte tokens.
         assert_eq!(t.encode("é", 4), [100 + 0xC3, 100 + 0xA9, 1, 0]);
     }
 

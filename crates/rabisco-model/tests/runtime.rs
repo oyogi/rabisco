@@ -1,6 +1,6 @@
-//! ONNX Runtime is found where distributions install it (`libonnxruntime.so.1`),
-//! whichever encoder runs first. This file is its own process, so no other test
-//! binds the runtime earlier. Run with `RABISCO_MODEL_DIR=… cargo test -- --ignored`.
+//! onnx runtime is found where distributions install it (`libonnxruntime.so.1`),
+//! whichever encoder runs first. this file is its own process, so no other test
+//! binds the runtime earlier. run with `RABISCO_MODEL_DIR=… cargo test -- --ignored`.
 
 use std::path::PathBuf;
 

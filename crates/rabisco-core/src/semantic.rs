@@ -1,11 +1,10 @@
-//! Semantic embeddings: *what* a picture shows.
+//! semantic embeddings: *what* a picture shows.
 //!
-//! Sketches, photos and text land in different regions of a CLIP-like
-//! embedding space (the "modality gap"). Subtracting each modality's mean
-//! before comparing removes most of that offset; on the Sketchy benchmark it
+//! sketches, photos and text land in different regions of a clip-like
+//! embedding space (the "modality gap"). subtracting each modality's mean
+//! before comparing removes most of that offset; on the sketchy benchmark it
 //! roughly triples sketch-to-photo recall.
 
-/// Normalises `v - mean` to unit length.
 #[must_use]
 pub fn center(v: &[f32], mean: &[f32]) -> Vec<f32> {
     assert_eq!(v.len(), mean.len(), "embedding size mismatch");
@@ -14,7 +13,6 @@ pub fn center(v: &[f32], mean: &[f32]) -> Vec<f32> {
     out
 }
 
-/// Scales `v` to unit length (no-op for the zero vector).
 pub fn normalize(v: &mut [f32]) {
     let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt();
     if norm > 0.0 {
@@ -24,10 +22,10 @@ pub fn normalize(v: &mut [f32]) {
     }
 }
 
-/// Symmetric `i8` quantisation with a single scale, returned.
+/// symmetric `i8` quantisation with a single scale, returned.
 ///
-/// For unit vectors the cosine error stays below 1e-3, while the index
-/// shrinks 4x and comparisons run on integer SIMD.
+/// for unit vectors the cosine error stays below 1e-3, while the index
+/// shrinks 4x and comparisons run on integer simd.
 pub fn quantize(v: &[f32], out: &mut [i8]) -> f32 {
     assert_eq!(v.len(), out.len());
     let max = v.iter().fold(0.0f32, |m, x| m.max(x.abs()));

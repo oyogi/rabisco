@@ -1,6 +1,6 @@
-//! Minimal raster types shared by every descriptor.
+//! minimal raster types shared by every descriptor.
 
-/// Packed 8-bit sRGB image, row-major, without padding.
+/// packed 8-bit sRGB image, row-major, without padding.
 #[derive(Clone, PartialEq, Eq)]
 pub struct RgbImage {
     width: u32,
@@ -8,7 +8,7 @@ pub struct RgbImage {
     data: Vec<u8>,
 }
 
-/// Packed 8-bit sRGB image with straight (non-premultiplied) alpha.
+/// packed 8-bit sRGB image with straight (non-premultiplied) alpha.
 #[derive(Clone, PartialEq, Eq)]
 pub struct RgbaImage {
     width: u32,
@@ -29,14 +29,12 @@ impl std::fmt::Debug for RgbaImage {
 }
 
 impl RgbImage {
-    /// Wraps `data` (`width * height * 3` bytes). Returns `None` on a size mismatch.
     #[must_use]
     pub fn from_raw(width: u32, height: u32, data: Vec<u8>) -> Option<Self> {
         let ok = width > 0 && height > 0 && data.len() == width as usize * height as usize * 3;
         ok.then_some(Self { width, height, data })
     }
 
-    /// An image of a single colour.
     #[must_use]
     pub fn filled(width: u32, height: u32, rgb: [u8; 3]) -> Self {
         let data = rgb.repeat(width as usize * height as usize);
@@ -69,7 +67,7 @@ impl RgbImage {
         [self.data[i], self.data[i + 1], self.data[i + 2]]
     }
 
-    /// Luma (ITU-R BT.601, as most image libraries) in `0.0..=1.0`, resampled
+    /// luma (itu-r bt.601, as most image libraries) in `0.0..=1.0`, resampled
     /// to `w x h` by area averaging.
     #[must_use]
     pub fn gray(&self, w: u32, h: u32) -> Vec<f32> {
@@ -83,8 +81,8 @@ impl RgbImage {
         resample_area(&luma, self.width, self.height, 1, w, h)
     }
 
-    /// Resamples to `w x h` by area averaging (a box filter that is exact for
-    /// any scale factor). Values stay in `0.0..=255.0`, interleaved RGB.
+    /// resamples to `w x h` by area averaging (a box filter that is exact for
+    /// any scale factor). values stay in `0.0..=255.0`, interleaved rgb.
     #[must_use]
     pub fn resample(&self, w: u32, h: u32) -> Vec<f32> {
         let src: Vec<f32> = self.data.iter().map(|&v| f32::from(v)).collect();
@@ -93,14 +91,13 @@ impl RgbImage {
 }
 
 impl RgbaImage {
-    /// Wraps `data` (`width * height * 4` bytes). Returns `None` on a size mismatch.
     #[must_use]
     pub fn from_raw(width: u32, height: u32, data: Vec<u8>) -> Option<Self> {
         let ok = width > 0 && height > 0 && data.len() == width as usize * height as usize * 4;
         ok.then_some(Self { width, height, data })
     }
 
-    /// Treats near-white pixels of an opaque drawing as unpainted paper.
+    /// treats near-white pixels of an opaque drawing as unpainted paper.
     #[must_use]
     pub fn from_paper(image: &RgbImage) -> Self {
         let data = image
@@ -110,7 +107,7 @@ impl RgbaImage {
             .iter()
             .flat_map(|p| {
                 let ink = 255 - p[0].min(p[1]).min(p[2]);
-                // Fully transparent above ~94% brightness, ramping up below.
+                // fully transparent above ~94% brightness, ramping up below.
                 let alpha = (u16::from(ink).saturating_sub(15) * 255 / 60).min(255) as u8;
                 [p[0], p[1], p[2], alpha]
             })
@@ -133,7 +130,6 @@ impl RgbaImage {
         &self.data
     }
 
-    /// Composites over a white sheet of paper.
     #[must_use]
     pub fn on_paper(&self) -> RgbImage {
         let data = self
@@ -151,9 +147,9 @@ impl RgbaImage {
     }
 }
 
-/// Area-averaging resampler for interleaved `channels`-plane images.
+/// area-averaging resampler for interleaved `channels`-plane images.
 ///
-/// Each output pixel is the exact mean of the source area it covers, so
+/// each output pixel is the exact mean of the source area it covers, so
 /// downscaling never aliases and integer factors are lossless averages.
 #[must_use]
 pub fn resample_area(src: &[f32], sw: u32, sh: u32, channels: usize, dw: u32, dh: u32) -> Vec<f32> {
@@ -162,7 +158,6 @@ pub fn resample_area(src: &[f32], sw: u32, sh: u32, channels: usize, dw: u32, dh
     let yw = weights(sh, dh);
     let (sw, dw, dh) = (sw as usize, dw as usize, dh as usize);
 
-    // Horizontal pass: sh rows x dw columns.
     let mut tmp = vec![0.0f32; sh as usize * dw * channels];
     for (row, out) in src.chunks_exact(sw * channels).zip(tmp.chunks_exact_mut(dw * channels)) {
         for (x, taps) in xw.iter().enumerate() {
@@ -173,7 +168,6 @@ pub fn resample_area(src: &[f32], sw: u32, sh: u32, channels: usize, dw: u32, dh
             }
         }
     }
-    // Vertical pass.
     let mut dst = vec![0.0f32; dw * dh * channels];
     for (y, taps) in yw.iter().enumerate() {
         let out = &mut dst[y * dw * channels..(y + 1) * dw * channels];
@@ -187,7 +181,7 @@ pub fn resample_area(src: &[f32], sw: u32, sh: u32, channels: usize, dw: u32, dh
     dst
 }
 
-/// For each destination index, the source indices it overlaps and the
+/// for each destination index, the source indices it overlaps and the
 /// normalised overlap weights.
 fn weights(src: u32, dst: u32) -> Vec<Vec<(usize, f32)>> {
     let scale = f64::from(src) / f64::from(dst);
@@ -195,7 +189,7 @@ fn weights(src: u32, dst: u32) -> Vec<Vec<(usize, f32)>> {
         .map(|d| {
             let (a, b) = (f64::from(d) * scale, f64::from(d + 1) * scale);
             if scale <= 1.0 {
-                // Upsampling: nearest source pixel.
+                // upsampling: nearest source pixel.
                 let s = f64::midpoint(a, b).floor().min(f64::from(src - 1)) as usize;
                 return vec![(s, 1.0)];
             }
@@ -213,7 +207,7 @@ fn weights(src: u32, dst: u32) -> Vec<Vec<(usize, f32)>> {
         .collect()
 }
 
-/// Converts 8-bit sRGB to CIE L\*a\*b\* (D65).
+/// converts 8-bit sRGB to cie l\*a\*b\* (d65).
 #[must_use]
 pub fn srgb_to_lab(rgb: [f32; 3]) -> [f32; 3] {
     fn linear(c: f32) -> f32 {

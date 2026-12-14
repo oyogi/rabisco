@@ -1,7 +1,7 @@
-//! Reuses the thumbnails the desktop already made (freedesktop.org spec).
+//! reuses the thumbnails the desktop already made (freedesktop.org spec).
 //!
-//! GNOME Files writes a 256 px PNG for every picture it shows. Decoding that
-//! instead of a 24 MP JPEG is ~50x faster, which makes indexing a library the
+//! gnome files writes a 256 px png for every picture it shows. decoding that
+//! instead of a 24 mp jpeg is ~50x faster, which makes indexing a library the
 //! user has browsed nearly free.
 
 use std::fs::File;
@@ -10,10 +10,10 @@ use std::path::{Path, PathBuf};
 
 use rabisco_core::RgbImage;
 
-/// Sizes to try, best first (≥ 224 px is what the encoder wants).
+/// sizes to try, best first (the encoder wants ≥ 256 px).
 const FLAVOURS: [&str; 4] = ["x-large", "large", "xx-large", "normal"];
 
-/// `file://` URI of an absolute path, escaped exactly like GLib does.
+/// `file://` uri of an absolute path, escaped exactly like glib does.
 #[must_use]
 pub fn file_uri(path: &Path) -> String {
     use std::fmt::Write;
@@ -30,20 +30,19 @@ pub fn file_uri(path: &Path) -> String {
     uri
 }
 
-/// The thumbnail's file stem: the MD5 of the picture's URI, in hex.
+/// the thumbnail's file stem: the md5 of the picture's uri, in hex.
 #[must_use]
 pub fn digest(path: &Path) -> String {
     format!("{:x}", md5::compute(file_uri(path)))
 }
 
-/// Thumbnail candidates for `path` under `cache` (`$XDG_CACHE_HOME/thumbnails`).
 fn candidates(cache: &Path, path: &Path) -> impl Iterator<Item = PathBuf> {
     let name = format!("{}.png", digest(path));
     let cache = cache.to_path_buf();
     FLAVOURS.into_iter().map(move |f| cache.join(f).join(&name))
 }
 
-/// Loads a fresh thumbnail of `path` (modified at `mtime`), if one exists.
+/// loads a fresh thumbnail of `path` (modified at `mtime`), if one exists.
 #[must_use]
 pub fn load(cache: &Path, path: &Path, mtime: i64) -> Option<RgbImage> {
     candidates(cache, path).find_map(|thumb| decode(&thumb, mtime))
@@ -96,7 +95,7 @@ mod tests {
 
     #[test]
     fn thumbnail_name_is_md5_of_uri() {
-        // Matches what GNOME Files wrote for this picture.
+        // matches what gnome files wrote for this picture.
         let p = Path::new("/home/yogi/Imagens/Imagem colada.png");
         let first = candidates(Path::new("/c"), p).next().unwrap();
         assert_eq!(first, Path::new("/c/x-large/89cc3c76d0f82f7d5f713861019f6e09.png"));

@@ -1,4 +1,4 @@
-# Files with translatable strings.
+# files with translatable strings.
 data/io.github.oyogi.Rabisco.desktop.in
 data/io.github.oyogi.Rabisco.metainfo.xml.in
 data/io.github.oyogi.Rabisco.gschema.xml

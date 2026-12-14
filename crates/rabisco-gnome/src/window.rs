@@ -1,4 +1,4 @@
-//! The main window: paper on one side, live results on the other.
+//! the main window: the query (a sketch or a picture) on one side, live results on the other.
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -16,14 +16,12 @@ use crate::canvas::{INK, SketchCanvas, Tool};
 use crate::engine::{Engine, Indexing, on_events};
 use crate::results::{self, ResultObject, Thumbnails};
 
-/// Results shown per search.
 const RESULTS: usize = 120;
-/// Quiet time after the last stroke or keystroke before searching.
+/// quiet time after the last stroke or keystroke before searching.
 const DEBOUNCE: Duration = Duration::from_millis(120);
-/// Idle time after which the encoder's memory is given back.
+/// idle time after which the encoders' memory goes back to the system.
 const UNLOAD_AFTER: Duration = Duration::from_secs(90);
 
-/// The palette: GNOME's colours plus ink.
 const PALETTE: [(&str, [u8; 3]); 9] = [
     ("ink", INK),
     ("blue", [0x35, 0x84, 0xe4]),
@@ -176,8 +174,6 @@ impl Window {
         self.imp().results.borrow().as_ref()?.item(position).and_downcast()
     }
 
-    // ----- actions -----------------------------------------------------------
-
     fn setup_actions(&self) {
         let canvas = self.imp().canvas.get();
         let tool = gio::ActionEntry::builder("tool")
@@ -208,7 +204,7 @@ impl Window {
                     if let Some((_, rgb)) = PALETTE.iter().find(|(n, _)| *n == name) {
                         canvas.set_color(*rgb);
                         action.set_state(&name.to_variant());
-                        // Picking a colour while erasing means "draw again".
+                        // picking a colour while erasing means "draw again"
                         if win.action_state("tool").and_then(|s| s.get::<String>()).as_deref() == Some("eraser") {
                             gio::prelude::ActionGroupExt::activate_action(win, "tool", Some(&"pen".to_variant()));
                         }
@@ -278,7 +274,7 @@ impl Window {
     }
 
     fn setup_palette(&self) {
-        // The same swatches inline (wide windows) and in a popover (narrow ones).
+        // the same swatches inline on wide paper, in a popover on narrow paper
         for palette in [&*self.imp().palette, &*self.imp().compact_palette] {
             Self::fill_palette(palette);
         }
@@ -323,7 +319,7 @@ impl Window {
             move |_| win.schedule_search()
         ));
 
-        // Single-key tool shortcuts, unless the user is typing.
+        // single-key tools, unless the user is typing
         let keys = gtk::EventControllerKey::new();
         keys.connect_key_pressed(glib::clone!(
             #[weak(rename_to = win)]
@@ -379,7 +375,7 @@ impl Window {
             scope: imp.scope.borrow().clone(),
             ..Request::default()
         };
-        // Newer searches supersede older ones still running.
+        // newer searches supersede older ones still running
         let generation = imp.generation.get() + 1;
         imp.generation.set(generation);
         if request.sketch.is_none() && request.example.is_none() && request.text.is_none() {
@@ -427,7 +423,6 @@ impl Window {
         imp.results_stack.set_visible_child_name("error");
     }
 
-    /// Gives the encoder's memory back after a quiet period.
     fn schedule_unload(&self) {
         let imp = self.imp();
         if let Some(id) = imp.unload.take() {
@@ -457,7 +452,6 @@ impl Window {
         self.imp().toasts.add_toast(adw::Toast::new(message));
     }
 
-    /// Replaces the drawing (used for scripted screenshots).
     #[cfg_attr(not(feature = "screenshots"), allow(dead_code))]
     pub fn load_sketch(&self, sketch: rabisco_core::Sketch) {
         self.imp().canvas.load(sketch.strokes);
@@ -466,8 +460,6 @@ impl Window {
     pub fn set_description(&self, text: &str) {
         self.imp().description.set_text(text);
     }
-
-    // ----- example pictures ("more like this") -------------------------------
 
     pub fn set_example(&self, path: PathBuf) {
         let Some(engine) = self.engine() else { return };
@@ -568,9 +560,7 @@ impl Window {
         );
     }
 
-    // ----- indexing ----------------------------------------------------------
-
-    /// Updates the index with the configured folders (and the current scope).
+    /// brings the index up to date with the configured folders and the scope.
     pub fn refresh_index(&self) {
         let Some(engine) = self.engine() else { return };
         let mut roots = crate::config::folders();
@@ -620,8 +610,6 @@ impl Window {
         }
     }
 
-    // ----- window state ------------------------------------------------------
-
     fn restore_size(&self) {
         let Some(settings) = crate::config::settings() else { return };
         self.set_default_size(settings.int("window-width"), settings.int("window-height"));
@@ -638,3 +626,4 @@ impl Window {
         let _ = settings.set_boolean("window-maximized", self.is_maximized());
     }
 }
+    /// shows `scope` (or every indexed folder) and searches it.

@@ -1,4 +1,4 @@
-//! Build-time configuration (set by Meson; development defaults otherwise).
+//! build-time configuration (set by meson; development defaults otherwise).
 
 use std::path::PathBuf;
 
@@ -15,16 +15,15 @@ pub const LOCALEDIR: &str = match option_env!("RABISCO_LOCALEDIR") {
     Some(dir) => dir,
     None => "/usr/share/locale",
 };
-/// Resource base path shared by every UI file.
 pub const RESOURCES: &str = "/io/github/oyogi/Rabisco";
 
-/// `GSettings`, when the schema is installed. Development builds run without it.
+/// `GSettings`, when the schema is installed. development builds run without it.
 pub fn settings() -> Option<gio::Settings> {
     let source = gio::SettingsSchemaSource::default()?;
     source.lookup(APP_ID, true).map(|_| gio::Settings::new(APP_ID))
 }
 
-/// Folders to index: from settings, else the Pictures folder.
+/// folders to index: from settings, else the pictures folder.
 pub fn folders() -> Vec<PathBuf> {
     let saved: Vec<PathBuf> =
         settings().map(|s| s.strv("folders").iter().map(|f| PathBuf::from(f.as_str())).collect()).unwrap_or_default();

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Called by Meson: cargo-build.sh SOURCE TARGET_DIR OUTPUT_DIR PROFILE
+# called by meson: cargo-build.sh <source> <target-dir> <output-dir> <profile>
 set -eu
 source=$1 target=$2 output=$3 profile=$4
 export CARGO_TARGET_DIR="$target"

@@ -1,7 +1,7 @@
-"""The Sketchy database (Sangkloy et al., SIGGRAPH 2016) as a memory-recall benchmark.
+"""the sketchy database (sangkloy et al., siggraph 2016) as a memory-recall benchmark.
 
-Every sketch was drawn *from memory* right after its photo was hidden, which is
-exactly Rabisco's use case. File names pair them: ``cat/n0212_42-3.png`` is the
+every sketch was drawn *from memory* right after its photo was hidden, which is
+exactly rabisco's use case. file names pair them: ``cat/n0212_42-3.png`` is the
 third sketch of ``cat/n0212_42.jpg``.
 """
 
@@ -30,9 +30,9 @@ class Sketchy:
 
 
 def load(root: Path = DEFAULT_ROOT, split: str = "test", per_photo: int = 99) -> Sketchy:
-    """Load the whole gallery plus the sketches of one deterministic split.
+    """load the whole gallery plus the sketches of one deterministic split.
 
-    Photos are sorted per category; index ``i % 10 == 0`` is *test* and
+    photos are sorted per category; index ``i % 10 == 0`` is *test* and
     ``i % 10 == 1`` is *val*, so the two never overlap.
     """
     remainder = {"test": 0, "val": 1}[split]

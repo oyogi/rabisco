@@ -1,17 +1,17 @@
-"""Build Rabisco's model bundle from the upstream SigLIP 2 weights.
+"""build rabisco's model bundle from the upstream SigLIP 2 weights.
 
     uv run python -m rabisco_ml.export ../models/siglip2-b32
 
-Writes, into the output directory:
+writes, into the output directory:
 
     model.json      spec read by `rabisco-model`
-    image.onnx      pixels [B,3,256,256] -> unit embedding [B,768]
-    text.onnx       token embeddings [B,64,768] -> unit embedding [B,768]
+    image.onnx      pixels [b,3,256,256] -> unit embedding [b,768]
+    text.onnx       token embeddings [b,64,768] -> unit embedding [b,768]
     tokens.bin      token embedding table, int8 rows (memory-mapped at run time)
-    tokenizer.bin   compact Gemma BPE tables
-    reference.json  probes and expected outputs for the Rust parity tests
+    tokenizer.bin   compact gemma bpe tables
+    reference.json  probes and expected outputs for the rust parity tests
 
-Both graphs keep 8-bit weights and float activations: SigLIP has activation
+both graphs keep 8-bit weights and float activations: SigLIP has activation
 outliers that ruin activation quantisation (cos 0.77 vs 0.9997 here).
 """
 
@@ -65,7 +65,7 @@ class _Image(torch.nn.Module):
 
 
 class _Text(torch.nn.Module):
-    """The text tower minus its embedding lookup, which Rust does from a mmap."""
+    """the text tower minus its embedding lookup, which rust does from a mmap."""
 
     def __init__(self, text: torch.nn.Module) -> None:
         super().__init__()
@@ -117,7 +117,7 @@ def _int8_rows(table: np.ndarray, path: Path) -> None:
 def _tokenizer(hf_json: dict, path: Path) -> None:
     """``RBTOKENZ`` | counts | byte ids | chars (char, id) | merges (l, r, rank, id).
 
-    Chars and merges are sorted so Rust can binary-search them in place.
+    chars and merges are sorted so rust can binary-search them in place.
     """
     model = hf_json["model"]
     vocab: dict[str, int] = model["vocab"]
@@ -129,7 +129,7 @@ def _tokenizer(hf_json: dict, path: Path) -> None:
         if left in vocab and right in vocab and merged is not None:
             merges.append((vocab[left], vocab[right], rank, merged))
     merges.sort()
-    # Byte tokens for every byte but TAB, which canonicalisation removes anyway.
+    # byte tokens for every byte but tab, which canonicalisation removes anyway.
     byte_ids = [vocab.get(f"<0x{b:02X}>", vocab["<unk>"]) for b in range(256)]
     special = [vocab["<pad>"], vocab["<eos>"], vocab["<unk>"]]
     with path.open("wb") as f:
@@ -186,7 +186,7 @@ def build(out: Path) -> None:
         ]
     ).mean(0)
 
-    # Parity probes: a gradient image, a doodle, and texts in two languages.
+    # parity probes: a gradient image, a doodle, and texts in two languages.
     gradient = Image.fromarray(
         np.stack(
             [*np.meshgrid(np.arange(SIZE), np.arange(SIZE)), np.full((SIZE, SIZE), 128)], -1

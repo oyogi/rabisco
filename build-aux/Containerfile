@@ -1,5 +1,5 @@
-# Reproducible build environment: Fedora with the GNOME stack and Rust.
-#   docker build -t rabisco-dev -f build-aux/Containerfile build-aux
+# reproducible build environment: fedora with the gnome stack and rust.
+#   docker build -t rabisco-dev -f build-aux/containerfile build-aux
 FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y install --setopt=install_weak_deps=False \
       gcc pkgconf-pkg-config meson ninja-build git rust cargo clippy rustfmt \

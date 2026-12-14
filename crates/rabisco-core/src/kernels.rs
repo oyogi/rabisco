@@ -1,13 +1,12 @@
-//! Hot loops, compiled for several CPU levels and picked at run time.
+//! hot loops, compiled for several cpu levels and picked at run time.
 
 use multiversion::multiversion;
 
-/// Dot product of two `i8` vectors.
 #[multiversion(targets("x86_64+avx2+fma", "x86_64+sse4.2", "aarch64+neon"))]
 #[must_use]
 pub fn dot_i8(a: &[i8], b: &[i8]) -> i32 {
     assert_eq!(a.len(), b.len());
-    // Fixed-width lanes let LLVM emit widening multiply-adds (vpmaddwd).
+    // fixed-width lanes let llvm emit widening multiply-adds (vpmaddwd).
     let mut lanes = [0i32; 32];
     let (ca, ra) = a.as_chunks::<32>();
     let (cb, rb) = b.as_chunks::<32>();
@@ -20,14 +19,12 @@ pub fn dot_i8(a: &[i8], b: &[i8]) -> i32 {
     lanes.iter().sum::<i32>() + tail
 }
 
-/// Number of bits set in `a & b`.
 #[multiversion(targets("x86_64+avx2+popcnt", "x86_64+popcnt", "aarch64+neon"))]
 #[must_use]
 pub fn and_popcount(a: &[u64], b: &[u64]) -> u32 {
     a.iter().zip(b).map(|(x, y)| (x & y).count_ones()).sum()
 }
 
-/// Number of bits set in `a`.
 #[multiversion(targets("x86_64+avx2+popcnt", "x86_64+popcnt", "aarch64+neon"))]
 #[must_use]
 pub fn popcount(a: &[u64]) -> u32 {

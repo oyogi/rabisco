@@ -1,7 +1,7 @@
-//! The on-disk index: one flat, versioned, memory-mappable file.
+//! the on-disk index: one flat, versioned, memory-mappable file.
 //!
-//! Every column lives in its own 64-byte aligned section, so a reader maps the
-//! file and scans columns in place, with no parsing and no allocation. Writers
+//! every column lives in its own 64-byte aligned section, so a reader maps the
+//! file and scans columns in place, with no parsing and no allocation. writers
 //! never modify a file: they build a new one and atomically rename it over the
 //! old, so concurrent readers keep a consistent snapshot.
 //!
@@ -20,23 +20,21 @@ const VERSION: u32 = 1;
 const ALIGN: usize = 64;
 const SECTIONS: usize = 7;
 
-/// Per-picture facts used to detect changes on disk.
+/// per-picture facts used to detect changes on disk.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Pod, Zeroable)]
 pub struct Meta {
-    /// Modification time, seconds since the Unix epoch.
+    /// modification time, seconds since the unix epoch.
     pub mtime: i64,
-    /// File size in bytes.
     pub size: u64,
-    /// Pixel dimensions of the original picture.
+    /// pixel dimensions of the original picture.
     pub width: u32,
     pub height: u32,
 }
 
-/// Everything the index stores about one picture.
 #[derive(Clone, Debug)]
 pub struct Signature {
-    /// Unit-length (centred) semantic embedding.
+    /// unit length; photos are not centred, queries are.
     pub semantic: Vec<f32>,
     pub shape: shape::ShapeMap,
     pub color: color::ColorGrid,
@@ -76,7 +74,7 @@ pub enum IndexError {
     Misaligned,
 }
 
-/// A read-only view over an index held in any byte buffer (a memory map, a
+/// a read-only view over an index held in any byte buffer (a memory map, a
 /// `Vec`, or bytes fetched by a web page).
 pub struct Index<B> {
     buf: B,
@@ -107,7 +105,7 @@ enum Col {
 }
 
 impl<B: AsRef<[u8]>> Index<B> {
-    /// Validates the header and every section bound, then wraps `buf`.
+    /// validates the header and every section bound, then wraps `buf`.
     pub fn open(buf: B) -> Result<Self, IndexError> {
         let bytes = buf.as_ref();
         if bytes.as_ptr().align_offset(8) != 0 {
@@ -147,7 +145,7 @@ impl<B: AsRef<[u8]>> Index<B> {
         let end = header.model.iter().position(|&b| b == 0).unwrap_or(32);
         let model = String::from_utf8_lossy(&header.model[..end]).into_owned();
         let index = Self { buf, dim, count, model, sections: header.sections };
-        // Id offsets must be monotonic and inside the id section.
+        // id offsets must be monotonic and inside the id section.
         let offsets = index.id_offsets();
         let ids_len = index.sections[Col::Ids as usize].len;
         if offsets.first() != Some(&0) || offsets.windows(2).any(|w| w[0] > w[1]) || offsets[count] != ids_len {
@@ -175,19 +173,17 @@ impl<B: AsRef<[u8]>> Index<B> {
         self.count == 0
     }
 
-    /// Embedding dimensions.
     #[must_use]
     pub fn dim(&self) -> usize {
         self.dim
     }
 
-    /// Identifier of the model that produced the embeddings.
     #[must_use]
     pub fn model(&self) -> &str {
         &self.model
     }
 
-    /// Opaque key of entry `i` (a file path on desktop, a URL on the web).
+    /// opaque key of entry `i` (a file path on desktop, a url on the web).
     #[must_use]
     pub fn id(&self, i: usize) -> &[u8] {
         let o = self.id_offsets();
@@ -199,7 +195,6 @@ impl<B: AsRef<[u8]>> Index<B> {
         bytemuck::cast_slice::<u8, Meta>(self.col(Col::Meta))[i]
     }
 
-    /// Quantised embedding and its scale.
     #[must_use]
     pub fn semantic(&self, i: usize) -> (&[i8], f32) {
         let v: &[i8] = bytemuck::cast_slice(self.col(Col::Semantic));
@@ -217,7 +212,7 @@ impl<B: AsRef<[u8]>> Index<B> {
         &self.col(Col::Color)[i * color::BYTES..(i + 1) * color::BYTES]
     }
 
-    /// Position of `id`, by binary search (ids are stored sorted).
+    /// position of `id`, by binary search (ids are stored sorted).
     #[must_use]
     pub fn find(&self, id: &[u8]) -> Option<usize> {
         let (mut lo, mut hi) = (0, self.count);
@@ -233,7 +228,6 @@ impl<B: AsRef<[u8]>> Index<B> {
     }
 }
 
-/// Accumulates rows, then writes a complete index file.
 #[derive(Debug)]
 pub struct IndexBuilder {
     dim: usize,
@@ -278,7 +272,6 @@ impl IndexBuilder {
         self.dim
     }
 
-    /// Adds a freshly described picture.
     pub fn push(&mut self, id: &[u8], meta: Meta, sig: &Signature) {
         assert_eq!(sig.semantic.len(), self.dim, "embedding size mismatch");
         let mut semantic = vec![0; self.dim];
@@ -286,7 +279,7 @@ impl IndexBuilder {
         self.rows.push(Row { id: id.to_vec(), meta, semantic, scale, shape: sig.shape.0, color: sig.color.0 });
     }
 
-    /// Copies entry `i` of an existing index without re-describing it.
+    /// copies entry `i` of an existing index without re-describing it.
     pub fn push_existing<B: AsRef<[u8]>>(&mut self, index: &Index<B>, i: usize) {
         assert_eq!(index.dim(), self.dim, "embedding size mismatch");
         let (semantic, scale) = index.semantic(i);
@@ -300,7 +293,7 @@ impl IndexBuilder {
         });
     }
 
-    /// Sorts by id, drops duplicates (last one wins) and serialises.
+    /// sorts by id, drops duplicates (last one wins) and serialises.
     pub fn write(mut self, out: &mut impl Write) -> io::Result<()> {
         self.rows.reverse();
         self.rows.sort_by(|a, b| a.id.cmp(&b.id)); // stable: newest first
@@ -363,7 +356,7 @@ impl IndexBuilder {
     }
 }
 
-/// An owned, 8-byte aligned copy of index bytes (for buffers that cannot be
+/// an owned, 8-byte aligned copy of index bytes (for buffers that cannot be
 /// memory-mapped, such as a download in a browser).
 #[derive(Debug, Clone)]
 pub struct AlignedBytes {

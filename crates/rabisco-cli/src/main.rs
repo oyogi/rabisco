@@ -145,7 +145,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// A sketch from a vector `.json` file or a drawing on white paper.
+/// a sketch from a vector `.json` file or a drawing on white paper.
 fn load_sketch(path: &Path) -> Result<RgbaImage> {
     if path.extension().is_some_and(|e| e == "json") {
         let sketch: Sketch = serde_json::from_slice(&std::fs::read(path)?)?;
@@ -161,7 +161,6 @@ fn absolute(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
     paths.iter().map(|p| std::fs::canonicalize(p).with_context(|| format!("{} not found", p.display()))).collect()
 }
 
-/// A one-line progress meter on stderr.
 fn report(started: Instant) -> impl Fn(Progress) + Sync {
     move |p: Progress| {
         if p.total == 0 {

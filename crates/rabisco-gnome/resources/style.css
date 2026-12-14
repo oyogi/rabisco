@@ -1,4 +1,3 @@
-/* Floating tool palette over the paper. */
 .sketch-toolbar {
   border-radius: 999px;
   padding: 6px;
@@ -8,7 +7,7 @@
   margin: 6px 4px;
 }
 
-/* Colour swatches: round, with a ring when selected. */
+/* swatches sit on the dark osd toolbar in both styles */
 .swatch {
   min-width: 22px;
   min-height: 22px;
@@ -32,7 +31,6 @@
 .swatch.brown { background: #986a44; }
 .swatch.white { background: #ffffff; }
 
-/* Result thumbnails. */
 gridview.results > child {
   padding: 6px;
   border-radius: 14px;

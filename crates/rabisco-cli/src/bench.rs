@@ -1,8 +1,8 @@
-//! The Sketchy memory-recall benchmark, run through the shipped engine.
+//! the sketchy memory-recall benchmark, run through the shipped engine.
 //!
-//! Sketchy (Sangkloy et al., SIGGRAPH 2016) asked people to draw a photo
-//! *from memory* right after it was hidden: exactly what Rabisco users do.
-//! Each query is one such drawing; success means finding its photo.
+//! sketchy (sangkloy et al., siggraph 2016) asked people to draw a photo
+//! *from memory* right after it was hidden: exactly what rabisco users do.
+//! each query is one such drawing; success means finding its photo.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -208,7 +208,7 @@ pub fn run(args: &Args, model: &Model) -> Result<()> {
     Ok(())
 }
 
-/// The palette of the GNOME app.
+/// the palette of the gnome app.
 const PALETTE: [[u8; 3]; 9] = [
     [0, 0, 0],
     [0x35, 0x84, 0xe4],
@@ -221,7 +221,7 @@ const PALETTE: [[u8; 3]; 9] = [
     [0xff, 0xff, 0xff],
 ];
 
-/// A crude painting of `photo`, as someone might make from memory: a 4x4
+/// a crude painting of `photo`, as someone might make from memory: a 4x4
 /// grid of blobs, each in the palette colour nearest to that region,
 /// slightly misplaced and with paper showing between them.
 fn paint(photo: &rabisco_core::RgbImage, seed: u64) -> RgbaImage {

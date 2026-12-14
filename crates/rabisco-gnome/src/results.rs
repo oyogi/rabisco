@@ -1,4 +1,4 @@
-//! The results grid: lazy thumbnails, drag and drop, and a context menu.
+//! the results grid: lazy thumbnails, drag and drop, a context menu, similarity.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -12,7 +12,7 @@ use rabisco_core::RgbImage;
 
 use crate::engine::Engine;
 
-/// Thumbnails kept in memory (each is at most ~320 px on its longest side).
+/// thumbnails kept in memory, each at most ~320 px.
 const CACHE: usize = 120;
 const TILE: (i32, i32) = (176, 132);
 
@@ -34,7 +34,6 @@ mod imp {
 }
 
 glib::wrapper! {
-    /// One search result in the grid's model.
     pub struct ResultObject(ObjectSubclass<imp::ResultObject>);
 }
 
@@ -54,7 +53,6 @@ impl ResultObject {
     }
 }
 
-/// A small least-recently-inserted cache of thumbnail textures.
 #[derive(Default)]
 pub struct Thumbnails {
     textures: RefCell<HashMap<PathBuf, gdk::Texture>>,
@@ -80,7 +78,6 @@ impl Thumbnails {
     }
 }
 
-/// An RGB image as a GPU-ready texture, shrunk for display.
 pub fn texture(image: &RgbImage) -> gdk::Texture {
     let image = shrink(image, 320);
     let (w, h) = (image.width(), image.height());
@@ -98,7 +95,6 @@ fn shrink(image: &RgbImage, longest: u32) -> RgbImage {
     RgbImage::from_raw(nw, nh, data).expect("resample size")
 }
 
-/// Builds the grid's item factory.
 pub fn factory(engine: Engine, thumbnails: Rc<Thumbnails>) -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
     factory.connect_setup(|_, item| {
@@ -134,7 +130,7 @@ pub fn factory(engine: Engine, thumbnails: Rc<Thumbnails>) -> gtk::SignalListIte
             let Some(image) = engine.preview(path.clone()).await else { return };
             let texture = texture(&image);
             thumbnails.insert(path, texture.clone());
-            // The widget may have been recycled for another result meanwhile.
+            // the widget may have been recycled for another result meanwhile
             let Some(item) = item.upgrade() else { return };
             if item.item().as_ref() == Some(result.upcast_ref()) {
                 picture.set_paintable(Some(&texture));

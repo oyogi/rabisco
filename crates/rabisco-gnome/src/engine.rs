@@ -1,4 +1,4 @@
-//! The search engine behind the UI: one library, one query model, and
+//! the search engine behind the ui: one library, one query model, and
 //! background indexing that never blocks the main loop.
 
 use std::path::{Path, PathBuf};
@@ -10,7 +10,6 @@ use rabisco_core::RgbImage;
 use rabisco_library::{Found, Library, Progress, Request, Stats, xdg};
 use rabisco_model::Model;
 
-/// Events from a background refresh.
 #[derive(Debug)]
 pub enum Indexing {
     Progress(Progress),
@@ -24,7 +23,7 @@ struct Inner {
     indexing: AtomicBool,
 }
 
-/// Cheap to clone; all clones share the same library and model.
+/// cheap to clone; all clones share the same library and model.
 #[derive(Clone)]
 pub struct Engine(Arc<Inner>);
 
@@ -42,7 +41,7 @@ impl Engine {
     pub fn open() -> Result<Self, String> {
         let model_dir = xdg::model_dir(rabisco_library::DEFAULT_MODEL)
             .ok_or_else(|| "The image model is not installed.".to_owned())?;
-        // Interactive queries use a few threads; indexing gets its own model.
+        // interactive queries use a few threads; indexing gets its own model.
         let model = Model::open(&model_dir, threads().min(4)).map_err(|e| e.to_string())?;
         let library = Library::open(xdg::cache_dir(), Some(xdg::thumbnails_dir())).map_err(|e| e.to_string())?;
         Ok(Self(Arc::new(Inner { library, model, model_dir, indexing: AtomicBool::new(false) })))
@@ -64,7 +63,6 @@ impl Engine {
         self.0.indexing.load(Ordering::Relaxed)
     }
 
-    /// Searches on a worker thread.
     pub async fn search(&self, request: Request, k: usize) -> Result<Vec<Found>, String> {
         let me = self.clone();
         gio::spawn_blocking(move || me.0.library.search(&me.0.model, &request, k).map_err(|e| e.to_string()))
@@ -72,13 +70,12 @@ impl Engine {
             .unwrap_or_else(|_| Err("search thread panicked".to_owned()))
     }
 
-    /// A small upright copy of a picture, decoded on a worker thread.
     pub async fn preview(&self, path: PathBuf) -> Option<RgbImage> {
         let me = self.clone();
         gio::spawn_blocking(move || me.0.library.preview(&path).ok()).await.ok().flatten()
     }
 
-    /// Releases the inference sessions (they reload on the next search) and
+    /// releases the inference sessions (they reload on the next search) and
     /// hands the freed memory back to the system.
     pub fn unload(&self) {
         self.0.model.unload();
@@ -91,7 +88,7 @@ impl Engine {
         tracing::debug!("encoders unloaded");
     }
 
-    /// Brings the index up to date with `roots` in the background. Returns
+    /// brings the index up to date with `roots` in the background. returns
     /// `None` if a refresh is already running.
     pub fn refresh(&self, roots: Vec<PathBuf>) -> Option<async_channel::Receiver<Indexing>> {
         if self.0.indexing.swap(true, Ordering::SeqCst) {
@@ -103,7 +100,7 @@ impl Engine {
             .name("rabisco-index".into())
             .spawn(move || {
                 let result = (|| {
-                    // A separate model, dropped when done, so indexing never
+                    // a separate model, dropped when done, so indexing never
                     // queues behind interactive searches (and vice versa).
                     let model = Model::open(&me.0.model_dir, threads()).map_err(|e| e.to_string())?;
                     let progress = |p: Progress| {
@@ -118,13 +115,12 @@ impl Engine {
         Some(rx)
     }
 
-    /// Whether `path` is inside one of `roots`.
     pub fn covers(roots: &[PathBuf], path: &Path) -> bool {
         roots.iter().any(|r| path.starts_with(r))
     }
 }
 
-/// Runs `f` on the main loop once `rx` yields, for each event.
+/// runs `f` on the main loop once `rx` yields, for each event.
 pub fn on_events<T: 'static>(rx: async_channel::Receiver<T>, f: impl Fn(T) + 'static) {
     glib::spawn_future_local(async move {
         while let Ok(event) = rx.recv().await {

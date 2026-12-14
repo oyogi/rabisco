@@ -1,1 +1,1 @@
-"""Offline tooling for Rabisco: model export, benchmarks and calibration."""
+"""offline tooling for rabisco: model export, benchmarks and calibration."""

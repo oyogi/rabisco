@@ -1,21 +1,18 @@
-//! Multi-cue ranking.
+//! multi-cue ranking.
 //!
-//! Each cue (a semantic probe, the shape of the strokes, the painted colours)
-//! scores every candidate. Raw scores live on unrelated scales, so each cue is
-//! standardised over the candidate set (z-scores) before a weighted sum; the
-//! fused ranking stays meaningful whichever cues a query happens to carry.
+//! each cue (a semantic probe, the shape of the strokes, the painted colours)
+//! scores every candidate on its own scale, so scores become z-scores over the
+//! candidate set before the weighted sum.
 
 use crate::{color::ColorQuery, index::Index, kernels, semantic, shape::ShapeQuery};
 
-/// A semantic probe: an embedding from a sketch, an example picture or text.
 #[derive(Clone, Debug)]
 pub struct Probe {
-    /// Unit-length, centred embedding.
+    /// unit length; centred unless it comes from a photo.
     pub embedding: Vec<f32>,
     pub weight: f32,
 }
 
-/// Everything known about what the user is looking for.
 #[derive(Clone, Debug, Default)]
 pub struct Query {
     pub probes: Vec<Probe>,
@@ -23,12 +20,10 @@ pub struct Query {
     pub color: Option<(ColorQuery, f32)>,
 }
 
-/// One ranked result.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hit {
-    /// Position in the index.
     pub index: usize,
-    /// Fused score; only meaningful relative to other hits of the same query.
+    /// only comparable with hits of the same query.
     pub score: f32,
 }
 
@@ -38,7 +33,7 @@ impl Query {
         self.probes.is_empty() && self.shape.is_none() && self.color.is_none()
     }
 
-    /// Ranks `candidates` (all entries when `None`) and returns the best `k`.
+    /// ranks `candidates` (every entry when `None`) and returns the best `k`.
     #[must_use]
     pub fn run<B: AsRef<[u8]> + Sync>(&self, index: &Index<B>, candidates: Option<&[u32]>, k: usize) -> Vec<Hit> {
         let all: Vec<u32>;

@@ -1,29 +1,27 @@
-//! Vector sketches and their rasterisation.
+//! vector sketches and their rasterisation.
 
 use serde::{Deserialize, Serialize};
 use tiny_skia::{LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke as SkStroke, Transform};
 
 use crate::image::RgbaImage;
 
-/// A drawing on a canvas of any aspect ratio.
+/// a drawing on a canvas of any aspect ratio.
 ///
-/// Coordinates are normalised to `0.0..=1.0` on both axes, so the same sketch
+/// coordinates are normalised to `0.0..=1.0` on both axes, so the same sketch
 /// can be rendered at any resolution.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sketch {
-    /// Canvas width divided by height.
+    /// canvas width divided by height.
     pub aspect: f32,
     pub strokes: Vec<Stroke>,
 }
 
-/// One continuous pen or brush movement.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Stroke {
     /// sRGB colour.
     pub color: [u8; 3],
-    /// Line width as a fraction of the canvas width.
+    /// line width as a fraction of the canvas width.
     pub width: f32,
-    /// Polyline vertices as `[x, y]` pairs.
     pub points: Vec<[f32; 2]>,
 }
 
@@ -33,9 +31,9 @@ impl Sketch {
         self.strokes.iter().all(|s| s.points.is_empty())
     }
 
-    /// Renders onto a transparent `width x height` canvas.
+    /// renders onto a transparent `width x height` canvas.
     ///
-    /// Lines never get thinner than `min_width` pixels, so a hairline drawn on
+    /// lines never get thinner than `min_width` pixels, so a hairline drawn on
     /// a big canvas survives being rendered small.
     #[must_use]
     pub fn render(&self, width: u32, height: u32, min_width: f32) -> RgbaImage {
@@ -55,7 +53,7 @@ impl Sketch {
             };
             pixmap.stroke_path(&path, &paint, &line, Transform::identity(), None);
         }
-        // tiny-skia stores premultiplied RGBA; un-premultiply for the caller.
+        // tiny-skia stores premultiplied rgba; un-premultiply for the caller.
         let data = pixmap
             .pixels()
             .iter()
@@ -68,7 +66,7 @@ impl Sketch {
     }
 }
 
-/// Quadratic smoothing through segment midpoints (Chaikin-like), which turns
+/// quadratic smoothing through segment midpoints (chaikin-like), which turns
 /// jittery pointer samples into the strokes the user meant to draw.
 fn smooth_path(points: &[[f32; 2]], w: f32, h: f32) -> Option<tiny_skia::Path> {
     let p = |i: usize| (points[i][0] * w, points[i][1] * h);
@@ -76,7 +74,7 @@ fn smooth_path(points: &[[f32; 2]], w: f32, h: f32) -> Option<tiny_skia::Path> {
     match points.len() {
         0 => return None,
         1 => {
-            // A dot: a zero-length segment rendered with round caps.
+            // a dot: a zero-length segment rendered with round caps.
             let (x, y) = p(0);
             pb.move_to(x, y);
             pb.line_to(x + 0.01, y);

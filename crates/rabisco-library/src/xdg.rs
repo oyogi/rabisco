@@ -1,4 +1,4 @@
-//! Standard locations (XDG Base Directory and user-dirs specifications).
+//! standard locations (xdg base directory and user-dirs specifications).
 
 use std::path::{Path, PathBuf};
 
@@ -22,7 +22,7 @@ pub fn thumbnails_dir() -> PathBuf {
     env_dir("XDG_CACHE_HOME", ".cache").join("thumbnails")
 }
 
-/// The user's Pictures folder, localised (e.g. `~/Imagens`).
+/// the user's pictures folder, localised (e.g. `~/Imagens`).
 #[must_use]
 pub fn pictures_dir() -> PathBuf {
     let config = env_dir("XDG_CONFIG_HOME", ".config").join("user-dirs.dirs");
@@ -42,7 +42,7 @@ fn parse_user_dir(text: &str, key: &str, home: &Path) -> Option<PathBuf> {
     (path.is_absolute() && path != home).then_some(path)
 }
 
-/// Where the encoder lives: `$RABISCO_MODEL_DIR`, then the user's and the
+/// where the encoder lives: `$RABISCO_MODEL_DIR`, then the user's and the
 /// system's data directories.
 #[must_use]
 pub fn model_dir(id: &str) -> Option<PathBuf> {

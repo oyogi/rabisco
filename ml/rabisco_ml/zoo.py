@@ -1,4 +1,4 @@
-"""Candidate image encoders, behind one tiny interface."""
+"""candidate image encoders, behind one tiny interface."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from PIL import Image
 
 CACHE = Path(os.environ.get("RABISCO_DEV_CACHE", "~/.cache/rabisco-dev")).expanduser()
 
-# name -> (loader, args). Licenses are all permissive (MIT / Apache-2.0).
+# name -> (loader, args). licenses are all permissive (mit / apache-2.0).
 CANDIDATES: dict[str, tuple[str, tuple[str, str]]] = {
     "openai-b32": ("open_clip", ("ViT-B-32-quickgelu", "openai")),
     "laion-b32": ("open_clip", ("ViT-B-32", "laion2b_s34b_b79k")),
@@ -96,7 +96,7 @@ def cached_embeddings(
     transform: Callable[[Image.Image], Image.Image] | None = None,
     tag: str = "raw",
 ) -> np.ndarray:
-    """Embed ``paths`` once and memoise the result on disk."""
+    """embed ``paths`` once and memoise the result on disk."""
     key = hashlib.sha1("\n".join(map(str, paths)).encode()).hexdigest()[:12]
     file = CACHE / "emb" / encoder_name / f"{tag}-{key}.npy"
     if file.exists():

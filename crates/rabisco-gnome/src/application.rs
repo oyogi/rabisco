@@ -1,5 +1,5 @@
-//! The application: windows, actions, files opened from GNOME Files, and the
-//! GNOME Shell search provider.
+//! the application: windows, actions, files opened from gnome files, and the
+//! gnome shell search provider.
 
 use std::cell::OnceCell;
 
@@ -34,7 +34,7 @@ mod imp {
             self.parent_startup();
             let obj = self.obj();
             obj.setup_actions();
-            // Searches from the Shell keep the process alive only briefly.
+            // searches from the shell keep the process alive only briefly
             obj.set_inactivity_timeout(60_000);
         }
 
@@ -46,8 +46,7 @@ mod imp {
             window.present();
         }
 
-        /// Files from GNOME Files or "Open With": folders set where to
-        /// search, pictures start a "find similar" search.
+        /// folders set where to search; pictures start a "more like this" search.
         fn open(&self, files: &[gio::File], _hint: &str) {
             let window = self.obj().main_window();
             for file in files {
@@ -93,7 +92,7 @@ impl Application {
             .build()
     }
 
-    /// The engine, opened on first use and shared by windows and the Shell.
+    /// opened on first use and shared by the windows and the shell.
     pub fn engine(&self) -> Result<Engine, String> {
         self.imp().engine.get_or_init(Engine::open).clone()
     }

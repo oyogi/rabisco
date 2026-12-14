@@ -1,4 +1,4 @@
-//! Preferences: which folders to index.
+//! preferences: which folders to index.
 
 use std::path::PathBuf;
 

@@ -1,8 +1,8 @@
-//! Rust inference must match the `PyTorch` reference written by `ml/` at export.
+//! rust inference must match the `PyTorch` reference written by `ml/` at export.
 //!
-//! The expected outputs in `tests/data` were written by the export script.
-//! These tests need the model bundle (~400 MB), so they are ignored by
-//! default. Run them with `RABISCO_MODEL_DIR=… cargo test -- --ignored`.
+//! the expected outputs in `tests/data` were written by the export script.
+//! these tests need the model bundle (~400 mb), so they are ignored by
+//! default. run them with `RABISCO_MODEL_DIR=… cargo test -- --ignored`.
 
 use std::path::PathBuf;
 

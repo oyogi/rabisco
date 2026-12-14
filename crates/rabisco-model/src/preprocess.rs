@@ -1,4 +1,4 @@
-//! Pixel preprocessing that matches the reference (PIL/torchvision) pipeline.
+//! pixel preprocessing that matches the reference (pil/torchvision) pipeline.
 
 use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
@@ -17,13 +17,13 @@ pub enum Interpolation {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ResizeMode {
-    /// Scale the shortest side to `size`, then centre-crop.
+    /// scale the shortest side to `size`, then centre-crop.
     Shortest,
-    /// Scale both sides to `size`, ignoring the aspect ratio.
+    /// scale both sides to `size`, ignoring the aspect ratio.
     Squash,
 }
 
-/// Appends the CHW, normalised tensor of `image` to `out`.
+/// appends the chw, normalised tensor of `image` to `out`.
 pub fn tensor(image: &RgbImage, spec: &ImageSpec, out: &mut Vec<f32>) {
     let s = spec.size;
     let (w, h) = (image.width(), image.height());
@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn shortest_side_crops_the_centre() {
-        // Left third red, middle third green, right third blue.
+        // left third red, middle third green, right third blue.
         let mut data = Vec::new();
         for _ in 0..4 {
             for x in 0..12 {
