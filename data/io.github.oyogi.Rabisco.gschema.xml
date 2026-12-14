@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="rabisco">
+  <schema id="io.github.oyogi.Rabisco" path="/io/github/oyogi/Rabisco/">
+    <key name="folders" type="as">
+      <default>[]</default>
+      <summary>Folders to index</summary>
+      <description>Absolute paths. When empty, the user's Pictures folder is used.</description>
+    </key>
+    <key name="window-width" type="i">
+      <default>1120</default>
+      <summary>Window width</summary>
+    </key>
+    <key name="window-height" type="i">
+      <default>720</default>
+      <summary>Window height</summary>
+    </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Window maximized</summary>
+    </key>
+  </schema>
+</schemalist>
