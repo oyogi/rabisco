@@ -56,6 +56,11 @@
     <binary>rabisco-cli</binary>
   </provides>
   <releases>
+    <release version="0.4.0" date="2026-12-14">
+      <description>
+        <p>The GNOME Files menu items now come in their own package, rabisco-nautilus, and work with the Flatpak too: right-click a picture to find similar ones, or a folder to search it by sketch.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-14">
       <description>
         <p>Choose the drawing paper: it follows the light or dark style, or stays light or dark.</p>

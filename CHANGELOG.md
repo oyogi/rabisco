@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/oyogi/rabisco/releases/tag/v0.4.0) (2026-12-14)
+
+### Features
+
+* **nautilus:** lend folders to a Flatpak'ed app through the document portal
+* **gnome:** show where folders shared by the document portal really are
+* **build:** ship the GNOME Files extension as `rabisco-nautilus`, for the RPM or the Flatpak
+
 ## [0.3.0](https://github.com/oyogi/rabisco/releases/tag/v0.3.0) (2026-12-14)
 
 ### Features
