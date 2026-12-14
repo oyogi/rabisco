@@ -79,6 +79,8 @@ pub struct Request {
 pub struct Found {
     pub path: PathBuf,
     pub score: f32,
+    /// how close to the example picture, `0..=1`; only for "more like this".
+    pub similarity: Option<f32>,
     pub meta: Meta,
 }
 
@@ -325,6 +327,7 @@ impl Library {
             .map(|h| Found {
                 path: PathBuf::from(std::ffi::OsStr::from_bytes(index.id(h.index))),
                 score: h.score,
+                similarity: h.similarity,
                 meta: index.meta(h.index),
             })
             .collect()
@@ -352,15 +355,19 @@ pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
             (c, weight)
         });
     }
+    let text = request.text.as_deref().map(str::trim).filter(|t| !t.is_empty() && model.has_text());
     if let Some(example) = &request.example {
         let embedding = model.embed_photos(&[example])?.remove(0);
-        query.probes.push(Probe { embedding, weight: w.semantic * 2.0 });
-        query.shape.get_or_insert((ShapeQuery::new(ShapeMap::of_photo(example)), w.shape * 0.5));
+        let shape = ShapeMap::of_photo(example);
+        query.probes.push(Probe { embedding: embedding.clone(), weight: w.semantic * 2.0 });
+        query.shape.get_or_insert((ShapeQuery::new(shape), w.shape * 0.5));
         query.color.get_or_insert((ColorQuery::of_photo(example), w.color * 0.5));
+        // a percentage only means something when the picture is the whole query
+        if request.sketch.is_none() && text.is_none() {
+            query.reference = Some(Signature { semantic: embedding, shape, color: ColorGrid::of(example) });
+        }
     }
-    if let Some(text) = request.text.as_deref().map(str::trim).filter(|t| !t.is_empty())
-        && model.has_text()
-    {
+    if let Some(text) = text {
         query.probes.push(Probe { embedding: model.embed_text(text)?, weight: w.text });
     }
     Ok(query)

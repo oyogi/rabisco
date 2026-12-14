@@ -123,8 +123,10 @@ fn main() -> Result<()> {
             let mut out = std::io::stdout().lock();
             for f in &found {
                 if json {
-                    let line = serde_json::json!({ "path": f.path, "score": f.score });
+                    let line = serde_json::json!({ "path": f.path, "score": f.score, "similarity": f.similarity });
                     writeln!(out, "{line}")?;
+                } else if let Some(s) = f.similarity {
+                    writeln!(out, "{:>5.0}%  {}", s * 100.0, f.path.display())?;
                 } else {
                     writeln!(out, "{:>6.2}  {}", f.score, f.path.display())?;
                 }
