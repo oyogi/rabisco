@@ -1,0 +1,8 @@
+/target
+/build
+/_build
+/models
+/po/*.pot
+ml/.venv
+__pycache__/
+*.pyc
