@@ -10,6 +10,7 @@ use gtk::{gio, glib};
 
 use crate::config::{APP_ID, RESOURCES, VERSION};
 use crate::engine::Engine;
+use crate::welcome::Welcome;
 use crate::window::Window;
 
 mod imp {
@@ -44,6 +45,7 @@ mod imp {
             #[cfg(feature = "screenshots")]
             crate::demo::start(&window);
             window.present();
+            first_launch(&window);
         }
 
         /// folders set where to search; pictures start a "more like this" search.
@@ -67,6 +69,13 @@ mod imp {
 
     impl GtkApplicationImpl for Application {}
     impl AdwApplicationImpl for Application {}
+
+    fn first_launch(window: &Window) {
+        let Some(settings) = crate::config::settings() else { return };
+        if settings.boolean("show-welcome") && settings.set_boolean("show-welcome", false).is_ok() {
+            Welcome::default().present(Some(window));
+        }
+    }
 }
 
 glib::wrapper! {
@@ -117,7 +126,10 @@ impl Application {
                 }
             })
             .build();
-        self.add_action_entries([quit, about, preferences, shortcuts]);
+        let welcome = gio::ActionEntry::builder("welcome")
+            .activate(|app: &Self, _, _| Welcome::default().present(app.active_window().as_ref()))
+            .build();
+        self.add_action_entries([quit, about, preferences, shortcuts, welcome]);
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
         self.set_accels_for_action("app.preferences", &["<Control>comma"]);

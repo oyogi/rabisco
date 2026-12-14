@@ -1,0 +1,162 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $RabiscoWelcome: Adw.Dialog {
+  content-width: 480;
+  content-height: 520;
+  title: _("Getting Started");
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-title: false;
+    }
+
+    content: Box {
+      orientation: vertical;
+      spacing: 18;
+      margin-bottom: 24;
+
+      Adw.Carousel carousel {
+        vexpand: true;
+        hexpand: true;
+
+        Box {
+          orientation: vertical;
+          spacing: 12;
+          valign: center;
+          hexpand: true;
+          margin-start: 36;
+          margin-end: 36;
+
+          Image draw_art {
+            pixel-size: 200;
+            accessible-role: presentation;
+          }
+
+          Label {
+            label: _("Draw What You Remember");
+            wrap: true;
+            justify: center;
+
+            styles [
+              "title-2",
+            ]
+          }
+
+          Label {
+            label: _("Sketch the outlines and paint the colours where they were. Results update as you draw.");
+            wrap: true;
+            justify: center;
+          }
+        }
+
+        Box {
+          orientation: vertical;
+          spacing: 12;
+          valign: center;
+          hexpand: true;
+          margin-start: 36;
+          margin-end: 36;
+
+          Image words_art {
+            pixel-size: 200;
+            accessible-role: presentation;
+          }
+
+          Label {
+            label: _("Add Words or a Picture");
+            wrap: true;
+            justify: center;
+
+            styles [
+              "title-2",
+            ]
+          }
+
+          Label {
+            label: _("Describe it in any language, or search with a picture: open, drop or paste one to find others like it.");
+            wrap: true;
+            justify: center;
+          }
+        }
+
+        Box {
+          orientation: vertical;
+          spacing: 12;
+          valign: center;
+          hexpand: true;
+          margin-start: 36;
+          margin-end: 36;
+
+          Image files_art {
+            pixel-size: 200;
+            accessible-role: presentation;
+          }
+
+          Label {
+            label: _("Right From Files");
+            wrap: true;
+            justify: center;
+
+            styles [
+              "title-2",
+            ]
+          }
+
+          Label {
+            label: _("Right-click a picture and choose “Find Similar Pictures”, or a folder and choose “Search by Sketch…”.");
+            wrap: true;
+            justify: center;
+          }
+        }
+
+        Box {
+          orientation: vertical;
+          spacing: 12;
+          valign: center;
+          hexpand: true;
+          margin-start: 36;
+          margin-end: 36;
+
+          Image activities_art {
+            pixel-size: 200;
+            accessible-role: presentation;
+          }
+
+          Label {
+            label: _("From the Activities Overview");
+            wrap: true;
+            justify: center;
+
+            styles [
+              "title-2",
+            ]
+          }
+
+          Label {
+            label: _("Press the Super key and type what you are looking for. Matching pictures appear next to your apps.");
+            wrap: true;
+            justify: center;
+          }
+        }
+      }
+
+      Adw.CarouselIndicatorDots {
+        carousel: carousel;
+      }
+
+      Button next_button {
+        halign: center;
+        label: _("_Next");
+        use-underline: true;
+        action-name: "welcome.next";
+
+        styles [
+          "pill",
+          "suggested-action",
+        ]
+      }
+    };
+  };
+}

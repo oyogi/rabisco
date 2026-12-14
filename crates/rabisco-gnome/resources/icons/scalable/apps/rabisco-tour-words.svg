@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#62a0ea"/><stop offset="1" stop-color="#c4dcf7"/>
+  </linearGradient>
+  <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f66151"/><stop offset="1" stop-color="#ffbe6f"/>
+  </linearGradient>
+  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#99c1f1"/><stop offset="1" stop-color="#1c71d8"/>
+  </linearGradient>
+  <filter id="soft" x="-20%" y="-20%" width="140%" height="160%">
+    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.16"/>
+  </filter>
+</defs>
+<rect x="20" y="40" width="216" height="38" rx="19" fill="#ffffff" filter="url(#soft)"/>
+<circle cx="44" cy="57" r="7" stroke="#c0bfbc" stroke-width="3" fill="none"/>
+<path d="M49 62L54 67" stroke="#c0bfbc" stroke-width="3" stroke-linecap="round"/>
+<rect x="66" y="53" width="44" height="8" rx="4" fill="#c0bfbc"/>
+<rect x="116" y="53" width="30" height="8" rx="4" fill="#c0bfbc"/>
+<rect x="152" y="53" width="38" height="8" rx="4" fill="#c0bfbc"/>
+<rect x="44" y="104" width="168" height="124" rx="16" fill="none" stroke="#3584e4" stroke-width="3" stroke-dasharray="9 7"/>
+<g filter="url(#soft)" transform="rotate(-8 128 160)"><clipPath id="w1"><rect x="84" y="122" width="92" height="70" rx="6"/></clipPath>
+<g clip-path="url(#w1)">
+  <rect x="84" y="122" width="92" height="70" fill="url(#dusk)"/>
+  <circle cx="130.0" cy="165.4" r="14.0" fill="#f9f06b"/>
+  <path d="M84 171.0H176V192H84Z" fill="#c64600"/>
+</g></g>
+<path d="M170 176L170 206L177 199L183 212L189 209L183 196L193 196Z" fill="#241f31" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>

@@ -18,5 +18,10 @@
       <default>false</default>
       <summary>Window maximized</summary>
     </key>
+    <key name="show-welcome" type="b">
+      <default>true</default>
+      <summary>Show the getting started tour</summary>
+      <description>Set once the tour has been shown on the first launch.</description>
+    </key>
   </schema>
 </schemalist>

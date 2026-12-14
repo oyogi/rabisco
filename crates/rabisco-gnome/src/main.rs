@@ -10,6 +10,7 @@ mod engine;
 mod preferences;
 mod results;
 mod search_provider;
+mod welcome;
 mod window;
 
 use gettextrs::{LocaleCategory, bind_textdomain_codeset, bindtextdomain, setlocale, textdomain};

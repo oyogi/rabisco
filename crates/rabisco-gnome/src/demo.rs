@@ -10,7 +10,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use gtk::{glib, graphene, gsk, prelude::*};
+use adw::prelude::*;
+use gtk::{glib, graphene, gsk};
 
 use crate::window::Window;
 
@@ -37,6 +38,9 @@ pub fn start(window: &Window) {
     }
     if let Ok(text) = std::env::var("RABISCO_DEMO_TEXT") {
         window.set_description(&text);
+    }
+    if std::env::var_os("RABISCO_DEMO_WELCOME").is_some() {
+        crate::welcome::Welcome::default().present(Some(window));
     }
     let Some(out) = std::env::var_os("RABISCO_SCREENSHOT").map(PathBuf::from) else { return };
     glib::timeout_add_local_once(
