@@ -20,7 +20,7 @@ its name. File managers search names; Rabisco searches the pictures.
 | FR-1 | Search by a free-hand sketch | Must | `rabisco-cli bench`, `search` tests |
 | FR-2 | Paint colours where they were | Must | `color` tests, painting benchmark |
 | FR-3 | Refine with a description in any language | Should | parity tests |
-| FR-4 | Find pictures similar to a given one | Should | `build_query` path, manual |
+| FR-4 | Find pictures similar to a given one (open, drop, paste or right-click it), with a similarity percentage | Should | `search` tests, CLI `--like` |
 | FR-5 | Update results while drawing | Must | NFR-1 |
 | FR-6 | Index folders incrementally, reusing desktop thumbnails | Must | `library`, `thumbnails` tests |
 | FR-7 | Restrict a search to one folder | Should | `scope_range` |
@@ -28,6 +28,7 @@ its name. File managers search names; Rabisco searches the pictures.
 | FR-9 | Search from the Activities overview | Could | D-Bus, manual |
 | FR-10 | Open, show in folder, copy and drag results | Should | manual |
 | FR-11 | Command-line interface | Should | CLI |
+| FR-12 | First-run tour of drawing, GNOME Files and Activities | Could | manual |
 
 ## Quality requirements
 
@@ -41,7 +42,8 @@ its name. File managers search names; Rabisco searches the pictures.
 | NFR-6 | Privacy | no network access at run time | by design |
 | NFR-7 | Portability | core builds for `wasm32` and Android | CI |
 | NFR-8 | Robustness | corrupt or truncated index never trusted | `index` tests |
-| NFR-9 | Accessibility, i18n | keyboard shortcuts, labels, translations | pt-BR |
+| NFR-9 | Accessibility | every control named for screen readers; menus from keyboard and touch | `build-aux/a11y-check.py` |
+| NFR-10 | Translations | every string translatable | pt-BR 100 % |
 
 ## Priorities
 
@@ -57,7 +59,8 @@ quadrantChart
     FR-1 sketch: [0.85, 0.95]
     FR-2 colour: [0.45, 0.80]
     FR-3 text: [0.70, 0.65]
-    FR-4 similar: [0.20, 0.70]
+    FR-4 similar: [0.30, 0.75]
+    FR-12 tour: [0.25, 0.35]
     FR-5 live: [0.35, 0.90]
     FR-6 incremental: [0.55, 0.85]
     FR-7 scope: [0.15, 0.55]

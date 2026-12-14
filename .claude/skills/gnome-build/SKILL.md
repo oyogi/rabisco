@@ -15,11 +15,19 @@ docker run --rm -v "$PWD":/src -w /src -e CARGO_TARGET_DIR=/src/target/container
 
 On a Fedora host (same libraries) run `target/container/release/rabisco`.
 Without a system ONNX Runtime, set `ORT_DYLIB_PATH` to a `libonnxruntime.so`.
+Build with `RABISCO_APP_ID=io.github.oyogi.Rabisco.Devel` to run beside an
+installed copy without touching its settings. Unset `GTK_THEME`: it replaces
+libadwaita's stylesheet and status pages, dialogs and icons render wrong.
 
 **Screenshots** (README, AppStream): build with `--features screenshots`, run
-with `RABISCO_DEMO_SKETCH=sketch.json RABISCO_DEMO_SCHEME=light|dark
-RABISCO_SCREENSHOT=out.png`, and point `XDG_CACHE_HOME` and `XDG_CONFIG_HOME`
-at a demo gallery. Never publish personal pictures.
+with `RABISCO_DEMO_SKETCH=sketch.json` or `RABISCO_DEMO_EXAMPLE=picture.jpg`,
+`RABISCO_DEMO_SCHEME=light|dark` and `RABISCO_SCREENSHOT=out.png`
+(`RABISCO_DEMO_WELCOME=1` opens the tour), with `XDG_CACHE_HOME` and
+`XDG_CONFIG_HOME` pointing at a demo gallery. Index that gallery with an
+explicit folder argument: never publish personal pictures.
+
+**Accessibility**: with the app running on a real display,
+`build-aux/a11y-check.py` lists controls without a screen-reader name.
 
 **Integration** needs a system install (`sudo meson install -C build`): GNOME
 Files loads extensions from its system directory and GNOME Shell reads search

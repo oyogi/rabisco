@@ -18,9 +18,10 @@
 </div>
 
 Forgot the file name but remember the picture? Draw it: outlines where they
-were, colours where they were and, if you like, a few words in any language.
-Rabisco ranks the pictures in your folders while you draw. Nothing leaves your
-computer.
+were, colours where they were and, if you like, a few words in any language. Or
+start from a picture you have and get the ones like it, with how similar each
+is. Rabisco ranks the pictures in your folders while you draw. Nothing leaves
+your computer.
 
 ## Why Rabisco
 
@@ -39,7 +40,8 @@ computer.
   people drew from memory ([Sketchy](docs/benchmarks.md)): top-1 accuracy
   **2.6×** a plain CLIP-style search.
 - **Native on GNOME.** GTK 4 and libadwaita, adaptive layout, dark mode,
-  GNOME Files menu items, Activities search, Brazilian Portuguese.
+  GNOME Files menu items, Activities search, a first-run tour, screen reader
+  labels, Brazilian Portuguese.
 - **Light.** 2 KB per picture, 130 ms per query on a 15 W laptop CPU, no
   daemon: zero memory when you are not searching.
 
@@ -75,6 +77,8 @@ meson compile -C build && sudo meson install -C build
 
 - **Draw.** Pen (<kbd>P</kbd>) for outlines, brush (<kbd>B</kbd>) for colours,
   eraser (<kbd>E</kbd>) removes whole strokes. Results follow every stroke.
+- **Start from a picture.** Open (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drop or paste
+  (<kbd>Ctrl</kbd>+<kbd>V</kbd>) one; each result shows how similar it is.
 - **GNOME Files.** Right-click a picture → *Find Similar Pictures*; right-click
   a folder → *Search by Sketch…*
 - **Activities.** Type a description, in any language.
@@ -83,6 +87,7 @@ meson compile -C build && sudo meson install -C build
   ```sh
   rabisco-cli index ~/Pictures
   rabisco-cli search --sketch drawing.png --text "at the beach"
+  rabisco-cli search --like photo.jpg
   ```
 
 ## How it works
