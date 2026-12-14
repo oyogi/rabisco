@@ -2,7 +2,7 @@
 //!
 //! A model is a directory holding `model.json` (see [`Spec`]) and the files it
 //! names. Graphs run on ONNX Runtime, loaded at run time (`ORT_DYLIB_PATH`,
-//! else the system `libonnxruntime`), so one binary works with whichever
+//! else the system's `libonnxruntime.so.1`), so one binary works with whichever
 //! runtime the platform ships. Sessions are created on first use and can be
 //! dropped with [`Model::unload`] to give the memory back.
 //!
@@ -12,6 +12,7 @@
 mod preprocess;
 mod tokenizer;
 
+use std::ffi::OsString;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -163,7 +164,7 @@ impl Model {
         for image in images {
             preprocess::tensor(image, spec, &mut pixels);
         }
-        let input = Tensor::from_array(([images.len(), 3, s, s], pixels))?;
+        let input = tensor([images.len(), 3, s, s], pixels)?;
         let mut guard = self.image.lock().expect("lock");
         if guard.is_none() {
             *guard = Some(self.session(&spec.file)?);
@@ -209,7 +210,7 @@ impl Model {
         for (row, &id) in embeddings.chunks_exact_mut(dim).zip(&ids) {
             encoder.table.row(id as usize, row);
         }
-        let input = Tensor::from_array(([1, context, dim], embeddings))?;
+        let input = tensor([1, context, dim], embeddings)?;
         let mut session = encoder.session.lock().expect("lock");
         let outputs = session.run(ort::inputs!["embeddings" => input])?;
         let (_, values) = outputs["embedding"].try_extract_tensor::<f32>()?;
@@ -253,18 +254,38 @@ impl Table {
     }
 }
 
-/// Binds ONNX Runtime once per process, honouring `ORT_DYLIB_PATH`.
+/// Runtime libraries tried when `ORT_DYLIB_PATH` is unset: the name runtime
+/// packages install, then the symlink development packages add.
+const RUNTIME_NAMES: [&str; 2] = ["libonnxruntime.so.1", "libonnxruntime.so"];
+
+/// Loads the runtime library and starts an environment on it.
+fn bind() -> Result<Environment, String> {
+    let names: Vec<OsString> = match std::env::var_os("ORT_DYLIB_PATH") {
+        Some(path) if !path.is_empty() => vec![path],
+        _ => RUNTIME_NAMES.into_iter().map(OsString::from).collect(),
+    };
+    let mut errors = Vec::new();
+    for name in &names {
+        match ort::init_from(name) {
+            Ok(builder) => return builder.with_name("rabisco").build().map_err(|e| e.to_string()),
+            Err(e) => errors.push(format!("{}: {e}", Path::new(name).display())),
+        }
+    }
+    Err(errors.join("; "))
+}
+
+/// The process-wide runtime, bound on first use. Every other `ort` call must
+/// come after it: unbound, `ort` loads `libonnxruntime.so` by itself, and
+/// runtime packages do not install that name.
 fn environment() -> Result<&'static Environment> {
     static ENV: OnceLock<Result<Environment, String>> = OnceLock::new();
-    ENV.get_or_init(|| {
-        let path = std::env::var_os("ORT_DYLIB_PATH").unwrap_or_else(|| "libonnxruntime.so.1".into());
-        let env =
-            ort::init_from(&path).map_err(|e| e.to_string())?.with_name("rabisco").build().map_err(|e| e.to_string());
-        if let Err(e) = &env {
-            tracing::error!("cannot load ONNX Runtime from {}: {e}", Path::new(&path).display());
-        }
-        env
-    })
-    .as_ref()
-    .map_err(|e| ModelError::NoRuntime(e.clone()))
+    ENV.get_or_init(|| bind().inspect_err(|e| tracing::error!("cannot load ONNX Runtime: {e}")))
+        .as_ref()
+        .map_err(|e| ModelError::NoRuntime(e.clone()))
+}
+
+/// An input tensor, created once the runtime is bound.
+fn tensor<const N: usize>(shape: [usize; N], data: Vec<f32>) -> Result<Tensor<f32>> {
+    environment()?;
+    Ok(Tensor::from_array((shape, data))?)
 }

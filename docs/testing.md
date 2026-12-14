@@ -7,6 +7,7 @@
 | Robustness | Truncated, foreign or future-version indexes are rejected | `index::tests` | every push |
 | Integration | Real JPEG/PNG decoding, thumbnails, folder scans | `rabisco-library` tests (temp dirs) | every push |
 | Parity | Rust encoders match PyTorch (cos ≥ 0.995 image, ≥ 0.99 text); tokenizer matches token for token | `rabisco-model/tests/parity.rs` | CI with the model bundle |
+| Runtime | ONNX Runtime loads as distributions install it (`libonnxruntime.so.1` only), whichever encoder runs first | `rabisco-model/tests/runtime.rs` | CI with the model bundle |
 | Desktop data | `.desktop`, AppStream and GSettings files are valid | `meson test` | every push |
 | Accuracy | Sketchy memory recall; colour paintings | `rabisco-cli bench` | before changing descriptors or weights |
 
@@ -25,7 +26,7 @@
 cargo test --workspace --exclude rabisco-gnome           # unit, property, integration
 meson setup build && meson test -C build                 # desktop data (needs GTK headers)
 RABISCO_MODEL_DIR=~/.local/share/rabisco/models/siglip2-b32-256-w8 \
-  cargo test -p rabisco-model --test parity -- --ignored # parity (needs the model)
+  cargo test -p rabisco-model -- --ignored               # parity, runtime (need the model)
 rabisco-cli bench --split val --sweep                    # tune on validation
 rabisco-cli bench --split test                           # report on test
 ```

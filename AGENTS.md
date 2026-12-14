@@ -23,7 +23,7 @@ for GNOME Files, and Python tooling that builds the model bundle.
 cargo test --workspace --exclude rabisco-gnome
 cargo clippy --workspace --exclude rabisco-gnome --all-targets -- -D warnings
 build-aux/fetch-model.sh ~/.local/share/rabisco/models
-RABISCO_MODEL_DIR=~/.local/share/rabisco/models/siglip2-b32-256-w8 cargo test -p rabisco-model --test parity -- --ignored
+RABISCO_MODEL_DIR=~/.local/share/rabisco/models/siglip2-b32-256-w8 cargo test -p rabisco-model -- --ignored
 rabisco-cli bench --split val --sweep
 ```
 
