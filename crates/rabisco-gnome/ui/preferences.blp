@@ -1,0 +1,39 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $RabiscoPreferences: Adw.PreferencesDialog {
+  Adw.PreferencesPage {
+    Adw.PreferencesGroup folders_group {
+      title: _("Folders");
+      description: _("Pictures in these folders are indexed and searched.");
+
+      header-suffix: Button {
+        valign: center;
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Folder");
+        action-name: "prefs.add-folder";
+        styles ["flat"]
+      };
+
+      ListBox folders_list {
+        selection-mode: none;
+        styles ["boxed-list"]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Index");
+
+      Adw.ActionRow index_row {
+        title: _("Indexed Pictures");
+        styles ["property"]
+      }
+
+      Adw.ButtonRow {
+        title: _("Update Now");
+        start-icon-name: "view-refresh-symbolic";
+        action-name: "prefs.update";
+      }
+    }
+  }
+}

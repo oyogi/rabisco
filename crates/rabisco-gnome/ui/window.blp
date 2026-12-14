@@ -1,0 +1,304 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $RabiscoWindow: Adw.ApplicationWindow {
+  default-width: 1120;
+  default-height: 720;
+  width-request: 360;
+  height-request: 560;
+  title: _("Rabisco");
+
+  Adw.Breakpoint {
+    condition ("max-width: 900sp")
+
+    setters {
+      palette.visible: false;
+      palette_button.visible: true;
+    }
+  }
+
+  Adw.Breakpoint {
+    condition ("max-width: 720sp")
+
+    setters {
+      layout.orientation: vertical;
+      results_pane.width-request: -1;
+      palette.visible: false;
+      palette_button.visible: true;
+    }
+  }
+
+  content: Adw.ToastOverlay toasts {
+    Adw.ToolbarView {
+      [top]
+      Adw.HeaderBar {
+        [start]
+        MenuButton scope_button {
+          tooltip-text: _("Where to Search");
+          always-show-arrow: true;
+          popover: Popover scope_popover {
+            styles ["menu"]
+
+            child: Box {
+              orientation: vertical;
+              spacing: 6;
+              margin-top: 6;
+              margin-bottom: 6;
+              margin-start: 6;
+              margin-end: 6;
+
+              ListBox scope_list {
+                selection-mode: none;
+                styles ["navigation-sidebar"]
+              }
+
+              Button {
+                label: _("Choose Folder…");
+                action-name: "win.choose-scope";
+                styles ["flat"]
+              }
+            };
+          };
+
+          child: Adw.ButtonContent scope_content {
+            icon-name: "folder-pictures-symbolic";
+            label: _("Pictures");
+          };
+        }
+
+        title-widget: Adw.WindowTitle title_widget {
+          title: _("Rabisco");
+        };
+
+        [end]
+        MenuButton {
+          primary: true;
+          icon-name: "open-menu-symbolic";
+          tooltip-text: _("Main Menu");
+          menu-model: primary_menu;
+        }
+      }
+
+      [top]
+      Revealer progress_revealer {
+        transition-type: crossfade;
+
+        child: ProgressBar progress {
+          styles ["osd"]
+        };
+      }
+
+      content: Box layout {
+        orientation: horizontal;
+        homogeneous: true;
+
+        Overlay {
+          hexpand: true;
+          vexpand: true;
+
+          child: $RabiscoSketchCanvas canvas {
+            margin-top: 6;
+            margin-bottom: 18;
+            margin-start: 18;
+            margin-end: 9;
+          };
+
+          [overlay]
+          Box toolbar {
+            halign: center;
+            valign: end;
+            margin-bottom: 30;
+            spacing: 2;
+
+            styles ["toolbar", "osd", "sketch-toolbar"]
+
+            ToggleButton {
+              icon-name: "rabisco-pen-symbolic";
+              tooltip-text: _("Pen (P)");
+              action-name: "win.tool";
+              action-target: "'pen'";
+            }
+
+            ToggleButton {
+              icon-name: "rabisco-brush-symbolic";
+              tooltip-text: _("Brush (B)");
+              action-name: "win.tool";
+              action-target: "'brush'";
+            }
+
+            ToggleButton {
+              icon-name: "rabisco-eraser-symbolic";
+              tooltip-text: _("Eraser (E)");
+              action-name: "win.tool";
+              action-target: "'eraser'";
+            }
+
+            Separator {}
+
+            Box palette {}
+
+            MenuButton palette_button {
+              visible: false;
+              icon-name: "color-select-symbolic";
+              tooltip-text: _("Colours");
+
+              popover: Popover {
+                child: Box compact_palette {
+                  margin-top: 6;
+                  margin-bottom: 6;
+                  margin-start: 6;
+                  margin-end: 6;
+                };
+              };
+            }
+
+            Separator {}
+
+            Button {
+              icon-name: "edit-undo-symbolic";
+              tooltip-text: _("Undo");
+              action-name: "win.undo";
+            }
+
+            Button {
+              icon-name: "edit-redo-symbolic";
+              tooltip-text: _("Redo");
+              action-name: "win.redo";
+            }
+
+            Button {
+              icon-name: "edit-clear-all-symbolic";
+              tooltip-text: _("Clear");
+              action-name: "win.clear";
+            }
+          }
+        }
+
+        Box results_pane {
+          orientation: vertical;
+          width-request: 340;
+          hexpand: true;
+          spacing: 6;
+          margin-top: 6;
+          margin-end: 12;
+          margin-start: 9;
+
+          Box {
+            spacing: 6;
+
+            SearchEntry description {
+              hexpand: true;
+              placeholder-text: _("Describe it, in any language (optional)");
+            }
+          }
+
+          Revealer example_revealer {
+            transition-type: slide_down;
+
+            child: Box {
+              halign: start;
+              spacing: 6;
+              styles ["card", "example-chip"]
+
+              Picture example_picture {
+                width-request: 28;
+                height-request: 28;
+                content-fit: cover;
+              }
+
+              Label example_label {
+                ellipsize: middle;
+                max-width-chars: 32;
+              }
+
+              Button {
+                icon-name: "window-close-symbolic";
+                tooltip-text: _("Stop Looking for Similar Pictures");
+                action-name: "win.clear-example";
+                styles ["flat", "circular"]
+              }
+            };
+          }
+
+          Stack results_stack {
+            vexpand: true;
+            transition-type: crossfade;
+
+            StackPage {
+              name: "hint";
+
+              child: Adw.StatusPage {
+                icon-name: "rabisco-sketch-symbolic";
+                title: _("Draw What You Remember");
+                description: _("Outlines where they were, colours where they were, or a few words. Results update as you draw.");
+              };
+            }
+
+            StackPage {
+              name: "results";
+
+              child: ScrolledWindow {
+                hscrollbar-policy: never;
+
+                child: GridView grid {
+                  max-columns: 6;
+                  min-columns: 2;
+                  single-click-activate: true;
+                  styles ["results"]
+                };
+              };
+            }
+
+            StackPage {
+              name: "empty";
+
+              child: Adw.StatusPage {
+                icon-name: "edit-find-symbolic";
+                title: _("No Matches");
+                description: _("Try another folder, or add more pictures in Preferences.");
+              };
+            }
+
+            StackPage {
+              name: "first-run";
+
+              child: Adw.StatusPage first_run_page {
+                icon-name: "folder-pictures-symbolic";
+                title: _("Getting to Know Your Pictures");
+                description: _("Rabisco looks at each picture once. Afterwards, searching is instant and works offline.");
+              };
+            }
+
+            StackPage {
+              name: "error";
+
+              child: Adw.StatusPage error_page {
+                icon-name: "dialog-error-symbolic";
+                title: _("Search Is Unavailable");
+              };
+            }
+          }
+        }
+      };
+    }
+  };
+}
+
+menu primary_menu {
+  section {
+    item {
+      label: _("_Preferences");
+      action: "app.preferences";
+    }
+
+    item {
+      label: _("_Keyboard Shortcuts");
+      action: "app.shortcuts";
+    }
+
+    item {
+      label: _("_About Rabisco");
+      action: "app.about";
+    }
+  }
+}

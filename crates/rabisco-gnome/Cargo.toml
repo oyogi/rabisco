@@ -1,0 +1,35 @@
+[package]
+name = "rabisco-gnome"
+description = "Rabisco for GNOME: find pictures by sketching what you remember"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "rabisco"
+path = "src/main.rs"
+
+[dependencies]
+rabisco-core.workspace = true
+rabisco-model.workspace = true
+rabisco-library.workspace = true
+adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
+async-channel = "2.5"
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
+serde_json = { workspace = true, optional = true }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[features]
+# Scripted screenshots for the README and AppStream (see src/demo.rs).
+screenshots = ["dep:serde_json"]
+
+[build-dependencies]
+glib-build-tools = "0.22"
+
+[lints]
+workspace = true

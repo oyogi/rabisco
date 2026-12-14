@@ -1,0 +1,127 @@
+//! Preferences: which folders to index.
+
+use std::path::PathBuf;
+
+use adw::prelude::*;
+use adw::subclass::prelude::*;
+use gettextrs::{gettext, ngettext};
+use gtk::{gio, glib};
+
+use crate::window::Window;
+
+mod imp {
+    use super::*;
+
+    #[derive(Default, gtk::CompositeTemplate)]
+    #[template(resource = "/io/github/oyogi/Rabisco/preferences.ui")]
+    pub struct Preferences {
+        #[template_child]
+        pub folders_list: TemplateChild<gtk::ListBox>,
+        #[template_child]
+        pub index_row: TemplateChild<adw::ActionRow>,
+        pub window: glib::WeakRef<Window>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Preferences {
+        const NAME: &'static str = "RabiscoPreferences";
+        type Type = super::Preferences;
+        type ParentType = adw::PreferencesDialog;
+
+        fn class_init(klass: &mut Self::Class) {
+            klass.bind_template();
+            klass.install_action("prefs.add-folder", None, |prefs, _, _| prefs.add_folder());
+            klass.install_action("prefs.update", None, |prefs, _, _| {
+                if let Some(window) = prefs.imp().window.upgrade() {
+                    window.refresh_index();
+                }
+                prefs.close();
+            });
+        }
+
+        fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
+            obj.init_template();
+        }
+    }
+
+    impl ObjectImpl for Preferences {}
+    impl WidgetImpl for Preferences {}
+    impl AdwDialogImpl for Preferences {}
+    impl PreferencesDialogImpl for Preferences {}
+}
+
+glib::wrapper! {
+    pub struct Preferences(ObjectSubclass<imp::Preferences>)
+        @extends gtk::Widget, adw::Dialog, adw::PreferencesDialog,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::ShortcutManager;
+}
+
+impl Preferences {
+    pub fn new(window: &Window, pictures: usize) -> Self {
+        let prefs: Self = glib::Object::new();
+        prefs.imp().window.set(Some(window));
+        let count = ngettext("%d picture", "%d pictures", pictures as u32).replace("%d", &pictures.to_string());
+        prefs.imp().index_row.set_subtitle(&count);
+        prefs.rebuild();
+        prefs
+    }
+
+    fn rebuild(&self) {
+        let list = &self.imp().folders_list;
+        list.remove_all();
+        let folders = crate::config::folders();
+        for folder in &folders {
+            let name =
+                folder.file_name().map_or_else(|| folder.display().to_string(), |n| n.to_string_lossy().into_owned());
+            let row = adw::ActionRow::builder()
+                .title(glib::markup_escape_text(&name))
+                .subtitle(glib::markup_escape_text(&folder.display().to_string()))
+                .build();
+            row.add_prefix(&gtk::Image::from_icon_name("folder-symbolic"));
+            let remove = gtk::Button::builder()
+                .icon_name("user-trash-symbolic")
+                .tooltip_text(gettext("Stop Indexing This Folder"))
+                .valign(gtk::Align::Center)
+                .css_classes(["flat"])
+                .sensitive(folders.len() > 1)
+                .build();
+            let target = folder.clone();
+            remove.connect_clicked(glib::clone!(
+                #[weak(rename_to = prefs)]
+                self,
+                move |_| {
+                    let kept: Vec<PathBuf> = crate::config::folders().into_iter().filter(|f| *f != target).collect();
+                    crate::config::set_folders(&kept);
+                    prefs.rebuild();
+                }
+            ));
+            row.add_suffix(&remove);
+            list.append(&row);
+        }
+    }
+
+    fn add_folder(&self) {
+        let dialog = gtk::FileDialog::builder().title(gettext("Add Folder")).modal(true).build();
+        let parent = self.root().and_downcast::<gtk::Window>();
+        dialog.select_folder(
+            parent.as_ref(),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[weak(rename_to = prefs)]
+                self,
+                move |result| {
+                    let Some(path) = result.ok().and_then(|f| f.path()) else { return };
+                    let mut folders = crate::config::folders();
+                    if !folders.contains(&path) {
+                        folders.push(path);
+                        crate::config::set_folders(&folders);
+                        prefs.rebuild();
+                        if let Some(window) = prefs.imp().window.upgrade() {
+                            window.refresh_index();
+                        }
+                    }
+                }
+            ),
+        );
+    }
+}
