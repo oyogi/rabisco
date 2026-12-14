@@ -16,7 +16,11 @@ def main():
     for package in lock["package"]:
         if not package.get("source", "").startswith("registry+"):
             continue
-        name, version, checksum = package["name"], package["version"], package["checksum"]
+        name, version, checksum = (
+            package["name"],
+            package["version"],
+            package["checksum"],
+        )
         dest = f"cargo/vendor/{name}-{version}"
         sources.append(
             {
