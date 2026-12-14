@@ -9,6 +9,7 @@
 | Parity | Rust encoders match PyTorch (cos ≥ 0.995 image, ≥ 0.99 text); tokenizer matches token for token | `rabisco-model/tests/parity.rs` | CI with the model bundle |
 | Runtime | ONNX Runtime loads as distributions install it (`libonnxruntime.so.1` only), whichever encoder runs first | `rabisco-model/tests/runtime.rs` | CI with the model bundle |
 | Desktop data | `.desktop`, AppStream and GSettings files are valid | `meson test` | every push |
+| Accessibility | every visible control has a screen-reader name | `build-aux/a11y-check.py` (AT-SPI, running app) | before releases |
 | Accuracy | Sketchy memory recall; colour paintings | `rabisco-cli bench` | before changing descriptors or weights |
 
 ```text

@@ -85,5 +85,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: uvx ruff check ml
-      - run: uvx ruff format --check ml
+      - run: uvx ruff check ml build-aux
+      - run: uvx ruff format --check ml build-aux
