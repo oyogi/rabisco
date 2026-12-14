@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 13:19+0000\n"
+"POT-Creation-Date: 2026-12-14 18:15+0000\n"
 "PO-Revision-Date: 2026-12-14 02:00-0300\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -27,7 +27,6 @@ msgid "Picture Search"
 msgstr "Busca de imagens"
 
 #: data/io.github.oyogi.Rabisco.desktop.in:4
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:7
 msgid "Find pictures by sketching what you remember"
 msgstr "Encontre imagens desenhando o que você lembra"
 
@@ -35,6 +34,10 @@ msgstr "Encontre imagens desenhando o que você lembra"
 #: data/io.github.oyogi.Rabisco.desktop.in:6
 msgid "sketch;draw;doodle;search;find;similar;photo;picture;image;"
 msgstr "esboço;desenho;desenhar;rabisco;buscar;procurar;encontrar;semelhante;foto;imagem;sketch;draw;search;"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:7
+msgid "Find pictures by sketching"
+msgstr "Encontre imagens rabiscando"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:9
 msgid ""
@@ -52,26 +55,95 @@ msgid "Results update while you draw"
 msgstr "Os resultados se atualizam enquanto você desenha"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:12
-msgid "Find similar pictures straight from GNOME Files"
-msgstr "Encontre imagens semelhantes direto do Arquivos"
+msgid "Start from a picture you have and see how similar each result is"
+msgstr ""
+"Comece de uma imagem que você tem e veja o quanto cada resultado se parece "
+"com ela"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:13
+msgid "Open a picture with Rabisco from GNOME Files to find similar ones"
+msgstr ""
+"Abra uma imagem com o Rabisco pelo Arquivos para achar outras parecidas"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:14
 msgid "Search by description from the Activities overview"
 msgstr "Busque por descrição no panorama de Atividades"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:14
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:15
 msgid "Works offline: your pictures never leave your computer"
 msgstr "Funciona offline: suas imagens nunca saem do seu computador"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:19
-msgid "Yogi"
-msgstr "Yogi"
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:20
+msgid "Yogi Nam"
+msgstr "Yogi Nam"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:28
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:29
 msgid "A sketch and the pictures it found"
 msgstr "Um esboço e as imagens que ele encontrou"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:52
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:33
+msgid "Pictures like one you have, and how similar each is"
+msgstr "Imagens parecidas com uma que você tem, e o quanto cada uma se parece"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:37
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:73
+msgid "A short tour on the first launch"
+msgstr "Um guia rápido na primeira execução"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:61
+msgid ""
+"Choose the drawing paper: it follows the light or dark style, or stays light "
+"or dark."
+msgstr ""
+"Escolha o papel de desenho: ele segue o estilo claro ou escuro, ou fica "
+"sempre claro ou escuro."
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:63
+msgid "Searches from a picture leave out pictures that are not like it at all"
+msgstr ""
+"Buscas a partir de uma imagem deixam de fora imagens que não se parecem nada "
+"com ela"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:64
+msgid "No blinking cursor in the legal notice"
+msgstr "Sem cursor piscando no aviso legal"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:65
+msgid "Ready for Flathub"
+msgstr "Pronto para o Flathub"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
+msgid ""
+"Start from a picture: open, drop or paste one, and see how similar each "
+"result is."
+msgstr ""
+"Comece de uma imagem: abra, solte ou cole uma e veja o quanto cada resultado "
+"se parece com ela."
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:74
+msgid "A new icon, and paper that looks the same in light and dark styles"
+msgstr "Um ícone novo e um papel igual nos estilos claro e escuro"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
+msgid ""
+"Every control has a screen reader name; result menus open from the keyboard "
+"and by touch"
+msgstr ""
+"Todo controle tem nome para leitores de tela; os menus dos resultados abrem "
+"pelo teclado e pelo toque"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:76
+msgid "GNOME Files brings an open Rabisco window to the front"
+msgstr "O Arquivos traz para a frente uma janela do Rabisco já aberta"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:77
+msgid ""
+"Fixes a crash when ONNX Runtime is installed without its development files"
+msgstr ""
+"Corrige uma falha quando o ONNX Runtime está instalado sem os arquivos de "
+"desenvolvimento"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:83
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."
@@ -99,11 +171,20 @@ msgstr "Altura da janela"
 msgid "Window maximized"
 msgstr "Janela maximizada"
 
-#: data/io.github.oyogi.Rabisco.gschema.xml:23
+#: data/io.github.oyogi.Rabisco.gschema.xml:28
+#: crates/rabisco-gnome/ui/preferences.blp:28
+msgid "Paper"
+msgstr "Papel"
+
+#: data/io.github.oyogi.Rabisco.gschema.xml:29
+msgid "The colour of the drawing paper: auto follows the light or dark style."
+msgstr "A cor do papel de desenho: auto segue o estilo claro ou escuro."
+
+#: data/io.github.oyogi.Rabisco.gschema.xml:33
 msgid "Show the getting started tour"
 msgstr "Mostrar o guia de primeiros passos"
 
-#: data/io.github.oyogi.Rabisco.gschema.xml:24
+#: data/io.github.oyogi.Rabisco.gschema.xml:34
 msgid "Set once the tour has been shown on the first launch."
 msgstr "Desativado depois que o guia aparece na primeira execução."
 
@@ -240,25 +321,38 @@ msgid "Pictures in these folders are indexed and searched."
 msgstr "As imagens destas pastas são indexadas e pesquisadas."
 
 #: crates/rabisco-gnome/ui/preferences.blp:13
-#: crates/rabisco-gnome/src/preferences.rs:104
+#: crates/rabisco-gnome/src/preferences.rs:123
 msgid "Add Folder"
 msgstr "Adicionar pasta"
 
 #: crates/rabisco-gnome/ui/preferences.blp:25
-msgid "Index"
-msgstr "Índice"
-
-#: crates/rabisco-gnome/ui/preferences.blp:28
-msgid "Indexed Pictures"
-msgstr "Imagens indexadas"
-
-#: crates/rabisco-gnome/ui/preferences.blp:33
-msgid "Update Now"
-msgstr "Atualizar agora"
-
 #: crates/rabisco-gnome/ui/shortcuts-dialog.blp:6
 msgid "Drawing"
 msgstr "Desenho"
+
+#: crates/rabisco-gnome/ui/preferences.blp:32
+msgid "Follow Style"
+msgstr "Seguir o estilo"
+
+#: crates/rabisco-gnome/ui/preferences.blp:33
+msgid "Light"
+msgstr "Claro"
+
+#: crates/rabisco-gnome/ui/preferences.blp:34
+msgid "Dark"
+msgstr "Escuro"
+
+#: crates/rabisco-gnome/ui/preferences.blp:41
+msgid "Index"
+msgstr "Índice"
+
+#: crates/rabisco-gnome/ui/preferences.blp:44
+msgid "Indexed Pictures"
+msgstr "Imagens indexadas"
+
+#: crates/rabisco-gnome/ui/preferences.blp:49
+msgid "Update Now"
+msgstr "Atualizar agora"
 
 #: crates/rabisco-gnome/ui/shortcuts-dialog.blp:9
 msgid "Pen"
@@ -281,7 +375,7 @@ msgid "General"
 msgstr "Geral"
 
 #: crates/rabisco-gnome/ui/shortcuts-dialog.blp:48
-#: crates/rabisco-gnome/src/window.rs:593
+#: crates/rabisco-gnome/src/window.rs:594
 msgid "Search With a Picture"
 msgstr "Buscar com uma imagem"
 
@@ -313,7 +407,9 @@ msgstr "Primeiros passos"
 msgid ""
 "Sketch the outlines and paint the colours where they were. Results update as "
 "you draw."
-msgstr "Rabisque os contornos e pinte as cores onde estavam. Os resultados se atualizam enquanto você desenha."
+msgstr ""
+"Rabisque os contornos e pinte as cores onde estavam. Os resultados se "
+"atualizam enquanto você desenha."
 
 #: crates/rabisco-gnome/ui/welcome-dialog.blp:68
 msgid "Add Words or a Picture"
@@ -323,7 +419,9 @@ msgstr "Use palavras ou uma imagem"
 msgid ""
 "Describe it in any language, or search with a picture: open, drop or paste "
 "one to find others like it."
-msgstr "Descreva em qualquer idioma ou busque com uma imagem: abra, solte ou cole uma para achar outras parecidas."
+msgstr ""
+"Descreva em qualquer idioma ou busque com uma imagem: abra, solte ou cole "
+"uma para achar outras parecidas."
 
 #: crates/rabisco-gnome/ui/welcome-dialog.blp:98
 msgid "Right From Files"
@@ -333,7 +431,9 @@ msgstr "Direto do Arquivos"
 msgid ""
 "Right-click a picture and choose “Find Similar Pictures”, or a folder and "
 "choose “Search by Sketch…”."
-msgstr "Clique com o botão direito numa imagem e escolha “Buscar imagens semelhantes”, ou numa pasta e escolha “Buscar por esboço…”."
+msgstr ""
+"Clique com o botão direito numa imagem e escolha “Buscar imagens "
+"semelhantes”, ou numa pasta e escolha “Buscar por esboço…”."
 
 #: crates/rabisco-gnome/ui/welcome-dialog.blp:128
 msgid "From the Activities Overview"
@@ -343,7 +443,9 @@ msgstr "No panorama de Atividades"
 msgid ""
 "Press the Super key and type what you are looking for. Matching pictures "
 "appear next to your apps."
-msgstr "Tecle Super e digite o que procura. As imagens que combinam aparecem junto dos seus aplicativos."
+msgstr ""
+"Tecle Super e digite o que procura. As imagens que combinam aparecem junto "
+"dos seus aplicativos."
 
 #: crates/rabisco-gnome/ui/welcome-dialog.blp:151
 #: crates/rabisco-gnome/src/welcome.rs:95
@@ -358,27 +460,27 @@ msgstr "Encontre imagens desenhando o que você lembra."
 msgid "translator-credits"
 msgstr "Yogi"
 
-#: crates/rabisco-gnome/src/application.rs:162
+#: crates/rabisco-gnome/src/application.rs:163
 msgid "Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights."
 msgstr ""
 "Codificador de imagem e texto (ViT-B/32, 256 px), com pesos quantizados em 8 "
 "bits."
 
-#: crates/rabisco-gnome/src/application.rs:165
+#: crates/rabisco-gnome/src/application.rs:166
 msgid "Data"
 msgstr "Dados"
 
-#: crates/rabisco-gnome/src/canvas.rs:70
+#: crates/rabisco-gnome/src/canvas.rs:72
 msgid "Drawing paper"
 msgstr "Papel de desenho"
 
-#: crates/rabisco-gnome/src/preferences.rs:63
+#: crates/rabisco-gnome/src/preferences.rs:65
 msgid "%d picture"
 msgid_plural "%d pictures"
 msgstr[0] "%d imagem"
 msgstr[1] "%d imagens"
 
-#: crates/rabisco-gnome/src/preferences.rs:83
+#: crates/rabisco-gnome/src/preferences.rs:102
 msgid "Stop Indexing This Folder"
 msgstr "Parar de indexar esta pasta"
 
@@ -450,48 +552,48 @@ msgstr "Marrom"
 msgid "White"
 msgstr "Branco"
 
-#: crates/rabisco-gnome/src/window.rs:531
+#: crates/rabisco-gnome/src/window.rs:532
 msgid "This picture cannot be opened"
 msgstr "Não foi possível abrir esta imagem"
 
 #. / a picture without a file: pasted or dragged from another app.
-#: crates/rabisco-gnome/src/window.rs:554
+#: crates/rabisco-gnome/src/window.rs:555
 msgid "Pasted picture"
 msgstr "Imagem colada"
 
-#: crates/rabisco-gnome/src/window.rs:588
+#: crates/rabisco-gnome/src/window.rs:589
 msgid "Pictures"
 msgstr "Imagens"
 
-#: crates/rabisco-gnome/src/window.rs:594
+#: crates/rabisco-gnome/src/window.rs:595
 msgid "_Search"
 msgstr "_Buscar"
 
-#: crates/rabisco-gnome/src/window.rs:621
+#: crates/rabisco-gnome/src/window.rs:622
 msgid "The clipboard holds no picture"
 msgstr "Não há imagem na área de transferência"
 
-#: crates/rabisco-gnome/src/window.rs:668
+#: crates/rabisco-gnome/src/window.rs:669
 msgid "All Folders"
 msgstr "Todas as pastas"
 
-#: crates/rabisco-gnome/src/window.rs:696
+#: crates/rabisco-gnome/src/window.rs:697
 msgid "Search in Folder"
 msgstr "Buscar na pasta"
 
-#: crates/rabisco-gnome/src/window.rs:739
+#: crates/rabisco-gnome/src/window.rs:740
 msgid "Indexing %d new picture…"
 msgid_plural "Indexing %d new pictures…"
 msgstr[0] "Indexando %d imagem nova…"
 msgstr[1] "Indexando %d imagens novas…"
 
-#: crates/rabisco-gnome/src/window.rs:750
+#: crates/rabisco-gnome/src/window.rs:751
 msgid "%d picture ready to search"
 msgid_plural "%d pictures ready to search"
 msgstr[0] "%d imagem pronta para busca"
 msgstr[1] "%d imagens prontas para busca"
 
-#: crates/rabisco-gnome/src/window.rs:756
+#: crates/rabisco-gnome/src/window.rs:757
 msgid "Indexing failed: %s"
 msgstr "Falha ao indexar: %s"
 
