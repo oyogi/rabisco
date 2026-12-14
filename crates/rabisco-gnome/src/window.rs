@@ -460,11 +460,12 @@ impl Window {
     fn show_results(&self, found: Vec<Found>) {
         let imp = self.imp();
         let Some(store) = imp.results.borrow().clone() else { return };
-        // the picture itself is not a result of "more like this"
+        // the picture itself is not a result of "more like this", nor are pictures
+        // no closer to it than an average one (0%)
         let own = imp.example.borrow().as_ref().and_then(|e| e.path.clone());
         let items: Vec<ResultObject> = found
             .into_iter()
-            .filter(|f| own.as_ref() != Some(&f.path))
+            .filter(|f| own.as_ref() != Some(&f.path) && f.similarity.is_none_or(|s| s >= 0.005))
             .take(RESULTS)
             .map(|f| ResultObject::new(f.path, f.similarity))
             .collect();
