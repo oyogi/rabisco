@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@app_id@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Rabisco</name>
+  <summary>Find pictures by sketching what you remember</summary>
+  <description>
+    <p>Forgot the file name but remember the picture? Draw it. Rabisco finds the pictures in your folders that match a rough sketch: outlines where they were, colours where they were and, optionally, a few words in any language.</p>
+    <ul>
+      <li>Results update while you draw</li>
+      <li>Find similar pictures straight from GNOME Files</li>
+      <li>Search by description from the Activities overview</li>
+      <li>Works offline: your pictures never leave your computer</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">@app_id@.desktop</launchable>
+  <developer id="io.github.oyogi">
+    <name>Yogi</name>
+  </developer>
+  <url type="homepage">https://github.com/oyogi/rabisco</url>
+  <url type="bugtracker">https://github.com/oyogi/rabisco/issues</url>
+  <url type="vcs-browser">https://github.com/oyogi/rabisco</url>
+  <url type="contribute">https://github.com/oyogi/rabisco/blob/main/CONTRIBUTING.md</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/oyogi/rabisco/main/data/screenshots/main.png</image>
+      <caption>A sketch and the pictures it found</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <branding>
+    <color type="primary" scheme_preference="light">#f9f06b</color>
+    <color type="primary" scheme_preference="dark">#5e5c64</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+    <control>tablet</control>
+  </supports>
+  <provides>
+    <binary>rabisco</binary>
+    <binary>rabisco-cli</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-14">
+      <description>
+        <p>First release: sketch, colour and text search with live results, GNOME Files and Activities integration.</p>
+      </description>
+    </release>
+  </releases>
+</component>
