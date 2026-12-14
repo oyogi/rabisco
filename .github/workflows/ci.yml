@@ -74,13 +74,13 @@ jobs:
           echo "ORT_DYLIB_PATH=$(python3 -c 'import onnxruntime, glob, os; print(glob.glob(os.path.join(os.path.dirname(onnxruntime.__file__), "capi", "libonnxruntime.so*"))[0])')" >> "$GITHUB_ENV"
       - run: cargo test --release -p rabisco-model --test parity -- --ignored
         env:
-          RABISCO_MODEL_DIR: models/siglip2-b32-256-w8
+          RABISCO_MODEL_DIR: ${{ github.workspace }}/models/siglip2-b32-256-w8
 
   ml:
     name: Python tooling (lint)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: uvx ruff check ml
       - run: uvx ruff format --check ml
