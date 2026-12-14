@@ -16,7 +16,7 @@ never touches the network.
 | `rabisco-core` | Descriptors, index format, ranking | — | anywhere, incl. `wasm32`, Android |
 | `rabisco-model` | SigLIP 2 encoders, Gemma tokenizer | core, ONNX Runtime | anywhere ONNX Runtime runs |
 | `rabisco-library` | Folders, desktop thumbnails, incremental index | core, model | Linux / Unix |
-| `rabisco-cli` | `index`, `search`, `bench` | library | Linux / Unix |
+| `rabisco-cli` | `index`, `search`, `bench`; `mcp`, a server for AI agents | library | Linux / Unix |
 | `rabisco-gnome` | GTK 4 + libadwaita app, Shell search provider | library | GNOME |
 | `nautilus/` | GNOME Files menu items (C) | — (D-Bus only) | GNOME Files |
 
@@ -69,6 +69,21 @@ picture also scores that picture as if it were in the index: its fused score is
 
 *Figure 5. Deployment on a GNOME desktop (UML 2.5). Source: Yogi Nam (2026).*
 
+## Agents
+
+`rabisco-cli mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io)
+to an agent that starts it, one JSON-RPC message per line on stdin and stdout.
+It answers each request on its own, remembering only the revision an older
+client chose with `initialize`, and loads the model at the first search.
+
+| Method | Answer |
+|--------|--------|
+| `server/discover`, `initialize` | Revisions 2026-07-28 to 2024-11-05; tools only |
+| `tools/list` | `search_pictures`: `text`, `example`, `folder`, `n` (1–100); read-only, closed world |
+| `tools/call` | `results`: `path`, `score` and, with an example, `similarity`; a bad argument or empty index returns `isError` and a hint |
+
+*Table 3. The MCP server. Source: Yogi Nam (2026).*
+
 ## Index file
 
 One file, columns aligned to 64 bytes, read through a memory map and replaced
@@ -83,7 +98,7 @@ atomically.
 | shape | `u64` × 96 | 768 |
 | colour | `u8` × 432 | 432 |
 
-*Table 3. Index file layout. Source: Yogi Nam (2026).*
+*Table 4. Index file layout. Source: Yogi Nam (2026).*
 
 Readers validate every bound before use; a truncated or foreign file is
 rejected, never trusted.
@@ -98,6 +113,7 @@ rejected, never trusted.
 | Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles; photo embeddings never change |
 | One memory-mapped, immutable index file | Append-mostly data that fits in memory; no database needed | Instant opening, no locks, atomic updates |
 | No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused; D-Bus activation for the Shell |
+| Agents reach the engine over MCP on stdio, from the CLI | Agents start local tools as child processes; no port, no daemon | Read-only and offline; the Flatpak serves it with `flatpak run --command=rabisco-cli` |
 | GNOME Files extension in C, packaged apart | Extensions load into GNOME Files itself, outside any sandbox | No interpreter in the file manager; one `rabisco-nautilus` serves the RPM and the Flatpak, lending folders through the document portal |
 
-*Table 4. Architecture decisions. Source: Yogi Nam (2026).*
+*Table 5. Architecture decisions. Source: Yogi Nam (2026).*

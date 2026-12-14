@@ -1,6 +1,7 @@
 //! `rabisco-cli`: index folders and search them from a terminal or a script.
 
 mod bench;
+mod mcp;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -62,6 +63,8 @@ enum Command {
     },
     /// Show what is indexed.
     Info,
+    /// Serve the Model Context Protocol on stdin and stdout, so agents can search.
+    Mcp,
     /// Run the Sketchy memory-recall benchmark (see docs/benchmarks.md).
     Bench(bench::Args),
 }
@@ -143,6 +146,10 @@ fn main() -> Result<()> {
             println!("model:    {}", model_dir.display());
         }
         Command::Bench(args) => bench::run(&args, &open_model()?)?,
+        Command::Mcp => {
+            let searcher = mcp::LibrarySearcher { cache, model_dir, threads, model: None };
+            mcp::Server::new(searcher).serve(std::io::stdin().lock(), std::io::stdout().lock())?;
+        }
     }
     Ok(())
 }

@@ -1,0 +1,587 @@
+//! `rabisco-cli mcp`: a Model Context Protocol server on stdin/stdout, so that
+//! agents can search the index. Read-only; speaks 2026-07-28 (stateless, a
+//! version in every request's `_meta`) and the earlier `initialize` revisions.
+
+use std::io::{BufRead, Write};
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, bail};
+use rabisco_library::{Library, Request, Weights, xdg};
+use rabisco_model::Model;
+use serde_json::{Map, Value, json};
+
+/// the stateless revision, answered without a handshake.
+const MODERN: &str = "2026-07-28";
+/// revisions negotiated with `initialize`, newest first.
+const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
+const META_SERVER: &str = "io.modelcontextprotocol/serverInfo";
+
+const TOOL: &str = "search_pictures";
+const DEFAULT_RESULTS: usize = 10;
+const MAX_RESULTS: usize = 100;
+const INSTRUCTIONS: &str = "Searches the pictures Rabisco has indexed on this computer, offline. \
+    Describe a picture in words, give an example picture, or both; results are file paths, best first.";
+
+const PARSE_ERROR: i64 = -32700;
+const INVALID_REQUEST: i64 = -32600;
+const METHOD_NOT_FOUND: i64 = -32601;
+const INVALID_PARAMS: i64 = -32602;
+const UNSUPPORTED_VERSION: i64 = -32022;
+
+/// what an agent asked for, checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Query {
+    pub text: Option<String>,
+    pub example: Option<PathBuf>,
+    pub folder: Option<PathBuf>,
+    pub n: usize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hit {
+    pub path: PathBuf,
+    pub score: f32,
+    pub similarity: Option<f32>,
+}
+
+pub trait Searcher {
+    /// the best `query.n` pictures, or a message for the agent.
+    fn search(&mut self, query: &Query) -> Result<Vec<Hit>, String>;
+}
+
+#[derive(Debug)]
+pub struct Server<S> {
+    searcher: S,
+    /// the revision an `initialize` chose; requests without `_meta` follow it.
+    legacy: Option<&'static str>,
+}
+
+#[derive(Debug)]
+struct Error {
+    code: i64,
+    message: String,
+    data: Option<Value>,
+}
+
+impl Error {
+    fn new(code: i64, message: impl Into<String>) -> Self {
+        Self { code, message: message.into(), data: None }
+    }
+}
+
+impl<S: Searcher> Server<S> {
+    pub fn new(searcher: S) -> Self {
+        Self { searcher, legacy: None }
+    }
+
+    /// answers one message per line until the input ends.
+    pub fn serve(&mut self, input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
+        for line in input.lines() {
+            let line = line?;
+            if line.trim().is_empty() {
+                continue;
+            }
+            if let Some(reply) = self.handle(&line) {
+                writeln!(output, "{reply}")?;
+                output.flush()?;
+            }
+        }
+        Ok(())
+    }
+
+    /// the reply to one message, if it needs one.
+    pub fn handle(&mut self, line: &str) -> Option<String> {
+        let message: Value = match serde_json::from_str(line) {
+            Ok(message) => message,
+            Err(e) => return Some(reply(&Value::Null, Err(Error::new(PARSE_ERROR, format!("Parse error: {e}"))))),
+        };
+        let Some(object) = message.as_object() else {
+            return Some(reply(&Value::Null, Err(Error::new(INVALID_REQUEST, "Expected one JSON-RPC message object"))));
+        };
+        let id = object.get("id").filter(|id| id.is_string() || id.is_number());
+        match (object.get("method").and_then(Value::as_str), id) {
+            // notifications (initialized, cancelled) need nothing from a synchronous server.
+            (Some(_), None) if !object.contains_key("id") => None,
+            // replies: this server never sends requests.
+            (None, _) if object.contains_key("result") || object.contains_key("error") => None,
+            (Some(method), Some(id)) if object.get("jsonrpc").and_then(Value::as_str) == Some("2.0") => {
+                Some(reply(id, self.request(method, object.get("params"))))
+            }
+            (_, id) => Some(reply(id.unwrap_or(&Value::Null), Err(Error::new(INVALID_REQUEST, "Invalid Request")))),
+        }
+    }
+
+    fn request(&mut self, method: &str, params: Option<&Value>) -> Result<Value, Error> {
+        let empty = Map::new();
+        let params = match params {
+            None => &empty,
+            Some(Value::Object(params)) => params,
+            Some(_) => return Err(Error::new(INVALID_PARAMS, "params must be an object")),
+        };
+        match method {
+            "initialize" => Ok(self.initialize(params)),
+            "ping" => Ok(json!({})),
+            "server/discover" => self.check_version(params).map(|()| discover()),
+            "tools/list" => {
+                self.check_version(params)?;
+                if params.contains_key("cursor") {
+                    return Err(Error::new(INVALID_PARAMS, "Invalid cursor"));
+                }
+                Ok(json!({ "tools": [tool()], "ttlMs": 3_600_000, "cacheScope": "public" }))
+            }
+            "tools/call" => {
+                self.check_version(params)?;
+                self.call(params)
+            }
+            _ => Err(Error::new(METHOD_NOT_FOUND, format!("Method not found: {method}"))),
+        }
+    }
+
+    /// the handshake of revisions before 2026-07-28.
+    fn initialize(&mut self, params: &Map<String, Value>) -> Value {
+        let requested = params.get("protocolVersion").and_then(Value::as_str);
+        let version = LEGACY.iter().copied().find(|v| Some(*v) == requested).unwrap_or(LEGACY[0]);
+        self.legacy = Some(version);
+        json!({
+            "protocolVersion": version,
+            "capabilities": { "tools": {} },
+            "serverInfo": server_info(),
+            "instructions": INSTRUCTIONS,
+        })
+    }
+
+    fn check_version(&self, params: &Map<String, Value>) -> Result<(), Error> {
+        let meta = params.get("_meta").and_then(Value::as_object);
+        match meta.and_then(|m| m.get(META_VERSION)) {
+            Some(Value::String(v)) if v == MODERN => {
+                if meta.is_some_and(|m| m.get(META_CAPABILITIES).is_some_and(Value::is_object)) {
+                    Ok(())
+                } else {
+                    Err(Error::new(INVALID_PARAMS, format!("_meta lacks {META_CAPABILITIES}")))
+                }
+            }
+            Some(requested) => Err(Error {
+                code: UNSUPPORTED_VERSION,
+                message: "Unsupported protocol version".into(),
+                data: Some(json!({ "supported": supported(), "requested": requested })),
+            }),
+            None if self.legacy.is_some() => Ok(()),
+            None => {
+                Err(Error::new(INVALID_PARAMS, format!("_meta lacks {META_VERSION}; send it, or initialize first")))
+            }
+        }
+    }
+
+    fn call(&mut self, params: &Map<String, Value>) -> Result<Value, Error> {
+        let name = params.get("name").and_then(Value::as_str).unwrap_or_default();
+        if name != TOOL {
+            return Err(Error::new(INVALID_PARAMS, format!("Unknown tool: {name}")));
+        }
+        let hits = match params.get("arguments").map_or(Ok(Query::default()), parse_query) {
+            Ok(query) => self.searcher.search(&query),
+            Err(message) => Err(message),
+        };
+        Ok(match hits {
+            Ok(hits) => {
+                let results: Vec<Value> = hits.iter().map(hit_json).collect();
+                let structured = json!({ "results": results });
+                json!({
+                    "content": [{ "type": "text", "text": structured.to_string() }],
+                    "structuredContent": structured,
+                    "isError": false,
+                })
+            }
+            Err(message) => json!({ "content": [{ "type": "text", "text": message }], "isError": true }),
+        })
+    }
+}
+
+impl Default for Query {
+    fn default() -> Self {
+        Self { text: None, example: None, folder: None, n: DEFAULT_RESULTS }
+    }
+}
+
+fn parse_query(arguments: &Value) -> Result<Query, String> {
+    let Some(arguments) = arguments.as_object() else { return Err("arguments must be an object".into()) };
+    let mut query = Query::default();
+    for (key, value) in arguments {
+        match key.as_str() {
+            "text" => {
+                let text = value.as_str().ok_or("text must be a string")?.trim();
+                query.text = (!text.is_empty()).then(|| text.to_owned());
+            }
+            "example" => query.example = Some(absolute_path(key, value)?),
+            "folder" => query.folder = Some(absolute_path(key, value)?),
+            "n" => {
+                query.n = value
+                    .as_u64()
+                    .and_then(|n| usize::try_from(n).ok())
+                    .filter(|n| (1..=MAX_RESULTS).contains(n))
+                    .ok_or(format!("n must be a whole number from 1 to {MAX_RESULTS}"))?;
+            }
+            _ => return Err(format!("unknown argument {key:?}; use text, example, folder and n")),
+        }
+    }
+    if query.text.is_none() && query.example.is_none() {
+        return Err("give text, example or both".into());
+    }
+    Ok(query)
+}
+
+fn absolute_path(key: &str, value: &Value) -> Result<PathBuf, String> {
+    match value.as_str().map(Path::new) {
+        Some(path) if path.is_absolute() => Ok(path.to_owned()),
+        _ => Err(format!("{key} must be an absolute path")),
+    }
+}
+
+fn hit_json(hit: &Hit) -> Value {
+    let mut value = json!({ "path": hit.path, "score": hit.score });
+    if let Some(similarity) = hit.similarity {
+        value["similarity"] = json!(similarity);
+    }
+    value
+}
+
+fn reply(id: &Value, result: Result<Value, Error>) -> String {
+    let message = match result {
+        Ok(mut result) => {
+            if let Some(result) = result.as_object_mut() {
+                result.insert("resultType".into(), "complete".into());
+                result.insert("_meta".into(), json!({ META_SERVER: server_info() }));
+            }
+            json!({ "jsonrpc": "2.0", "id": id, "result": result })
+        }
+        Err(Error { code, message, data }) => {
+            let mut error = json!({ "code": code, "message": message });
+            if let Some(data) = data {
+                error["data"] = data;
+            }
+            json!({ "jsonrpc": "2.0", "id": id, "error": error })
+        }
+    };
+    message.to_string()
+}
+
+fn supported() -> Vec<&'static str> {
+    std::iter::once(MODERN).chain(LEGACY).collect()
+}
+
+fn server_info() -> Value {
+    json!({ "name": "rabisco", "title": "Rabisco", "version": env!("CARGO_PKG_VERSION") })
+}
+
+fn discover() -> Value {
+    json!({
+        "supportedVersions": supported(),
+        "capabilities": { "tools": {} },
+        "instructions": INSTRUCTIONS,
+        "ttlMs": 3_600_000,
+        "cacheScope": "public",
+    })
+}
+
+fn tool() -> Value {
+    json!({
+        "name": TOOL,
+        "title": "Search pictures",
+        "description": "Find pictures on this computer by what they show, described in any language, \
+            or by their likeness to an example picture, or both. Searches Rabisco's local index offline \
+            and returns file paths, best match first.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "text": { "type": "string", "description": "What the picture shows, e.g. \"a red bicycle by the sea\"." },
+                "example": { "type": "string", "description": "Absolute path of a picture to find similar ones to." },
+                "folder": { "type": "string", "description": "Only search under this absolute folder path." },
+                "n": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": MAX_RESULTS,
+                    "default": DEFAULT_RESULTS,
+                    "description": "How many results to return.",
+                },
+            },
+            "additionalProperties": false,
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "path": { "type": "string" },
+                            "score": { "type": "number", "description": "Higher is better; compare within one search only." },
+                            "similarity": {
+                                "type": "number",
+                                "description": "0 to 1, likeness to the example; only when one was given.",
+                            },
+                        },
+                        "required": ["path", "score"],
+                    },
+                },
+            },
+            "required": ["results"],
+        },
+        "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+    })
+}
+
+/// searches the index in `cache`; the model loads on the first search.
+#[derive(Debug)]
+pub struct LibrarySearcher {
+    pub cache: PathBuf,
+    pub model_dir: PathBuf,
+    pub threads: usize,
+    pub model: Option<Model>,
+}
+
+impl LibrarySearcher {
+    fn run(&mut self, query: &Query) -> anyhow::Result<Vec<Hit>> {
+        // reopened per search, so pictures indexed meanwhile are found.
+        let library = Library::open(&self.cache, Some(xdg::thumbnails_dir()))?;
+        if library.is_empty() {
+            bail!("no pictures are indexed yet: open Rabisco, or run `rabisco-cli index <folder>`");
+        }
+        let example = match &query.example {
+            Some(path) => Some(library.preview(path).with_context(|| format!("cannot read {}", path.display()))?),
+            None => None,
+        };
+        let scope = match &query.folder {
+            Some(folder) => {
+                Some(std::fs::canonicalize(folder).with_context(|| format!("{} not found", folder.display()))?)
+            }
+            None => None,
+        };
+        let model = match &mut self.model {
+            Some(model) => model,
+            slot @ None => slot.insert(
+                Model::open(&self.model_dir, self.threads)
+                    .with_context(|| format!("loading {}", self.model_dir.display()))?,
+            ),
+        };
+        let request = Request { sketch: None, example, text: query.text.clone(), scope, weights: Weights::default() };
+        let found = library.search(model, &request, query.n)?;
+        Ok(found.into_iter().map(|f| Hit { path: f.path, score: f.score, similarity: f.similarity }).collect())
+    }
+}
+
+impl Searcher for LibrarySearcher {
+    fn search(&mut self, query: &Query) -> Result<Vec<Hit>, String> {
+        self.run(query).map_err(|e| format!("{e:#}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// remembers queries and answers with fixed hits, or fails.
+    #[derive(Default)]
+    struct Fake {
+        queries: Vec<Query>,
+        fail: bool,
+    }
+
+    impl Searcher for Fake {
+        fn search(&mut self, query: &Query) -> Result<Vec<Hit>, String> {
+            self.queries.push(query.clone());
+            if self.fail {
+                return Err("no pictures are indexed yet".into());
+            }
+            Ok(vec![
+                Hit { path: "/p/beach.jpg".into(), score: 2.5, similarity: Some(0.75) },
+                Hit { path: "/p/cat.png".into(), score: 1.0, similarity: None },
+            ])
+        }
+    }
+
+    fn meta() -> Value {
+        json!({ META_VERSION: MODERN, META_CAPABILITIES: {}, "io.modelcontextprotocol/clientInfo": { "name": "t", "version": "1" } })
+    }
+
+    fn send(server: &mut Server<Fake>, message: &Value) -> Value {
+        let line = server.handle(&message.to_string()).expect("a reply");
+        assert!(!line.contains('\n'), "stdio messages are single lines");
+        serde_json::from_str(&line).unwrap()
+    }
+
+    fn call(server: &mut Server<Fake>, arguments: &Value) -> Value {
+        let request = json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+            "params": { "name": TOOL, "arguments": arguments, "_meta": meta() } });
+        send(server, &request)["result"].take()
+    }
+
+    #[test]
+    fn discovers_without_a_handshake() {
+        let mut server = Server::new(Fake::default());
+        let reply = send(
+            &mut server,
+            &json!({ "jsonrpc": "2.0", "id": "d", "method": "server/discover", "params": { "_meta": meta() } }),
+        );
+        assert_eq!(reply["id"], "d");
+        let result = &reply["result"];
+        assert_eq!(result["resultType"], "complete");
+        assert_eq!(result["supportedVersions"][0], MODERN);
+        assert!(result["capabilities"]["tools"].is_object());
+        assert_eq!(result["_meta"][META_SERVER]["name"], "rabisco");
+    }
+
+    #[test]
+    fn lists_one_read_only_tool() {
+        let mut server = Server::new(Fake::default());
+        let reply = send(
+            &mut server,
+            &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": { "_meta": meta() } }),
+        );
+        let result = &reply["result"];
+        assert_eq!(result["tools"].as_array().unwrap().len(), 1);
+        let tool = &result["tools"][0];
+        assert_eq!(tool["name"], TOOL);
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        assert_eq!(tool["annotations"]["openWorldHint"], false);
+        assert_eq!(tool["inputSchema"]["type"], "object");
+        assert!(result["ttlMs"].is_u64());
+        assert_eq!(result["cacheScope"], "public");
+    }
+
+    #[test]
+    fn requires_a_version_without_a_handshake() {
+        let mut server = Server::new(Fake::default());
+        let reply = send(&mut server, &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }));
+        assert_eq!(reply["error"]["code"], INVALID_PARAMS);
+        let no_capabilities = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list",
+            "params": { "_meta": { META_VERSION: MODERN } } });
+        assert_eq!(send(&mut server, &no_capabilities)["error"]["code"], INVALID_PARAMS);
+    }
+
+    #[test]
+    fn rejects_unknown_versions_naming_the_supported_ones() {
+        let mut server = Server::new(Fake::default());
+        let reply = send(
+            &mut server,
+            &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list",
+            "params": { "_meta": { META_VERSION: "1900-01-01", META_CAPABILITIES: {} } } }),
+        );
+        assert_eq!(reply["error"]["code"], UNSUPPORTED_VERSION);
+        assert_eq!(reply["error"]["data"]["requested"], "1900-01-01");
+        assert_eq!(reply["error"]["data"]["supported"][0], MODERN);
+    }
+
+    #[test]
+    fn serves_older_clients_after_initialize() {
+        let mut server = Server::new(Fake::default());
+        let init = |version: &str| {
+            json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
+                "protocolVersion": version, "capabilities": {}, "clientInfo": { "name": "t", "version": "1" } } })
+        };
+        assert_eq!(send(&mut server, &init("2025-06-18"))["result"]["protocolVersion"], "2025-06-18");
+        let reply = send(&mut server, &init("2099-01-01"));
+        assert_eq!(reply["result"]["protocolVersion"], LEGACY[0]);
+        assert!(reply["result"]["capabilities"]["tools"].is_object());
+        assert_eq!(reply["result"]["serverInfo"]["name"], "rabisco");
+        assert_eq!(server.handle(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#), None);
+        let listed = send(&mut server, &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }));
+        assert_eq!(listed["result"]["tools"][0]["name"], TOOL);
+        assert_eq!(send(&mut server, &json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" }))["id"], 2);
+    }
+
+    #[test]
+    fn searches_and_returns_structured_results() {
+        let mut server = Server::new(Fake::default());
+        let result = call(&mut server, &json!({ "text": " at the beach ", "folder": "/p", "n": 2 }));
+        assert_eq!(result["isError"], false);
+        let structured = &result["structuredContent"];
+        assert_eq!(structured["results"][0]["path"], "/p/beach.jpg");
+        assert_eq!(structured["results"][0]["similarity"], 0.75);
+        assert!(structured["results"][1].get("similarity").is_none());
+        let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(&text, structured);
+        let expected = Query { text: Some("at the beach".into()), folder: Some("/p".into()), n: 2, ..Query::default() };
+        assert_eq!(server.searcher.queries, [expected]);
+    }
+
+    #[test]
+    fn reports_bad_arguments_to_the_agent() {
+        let mut server = Server::new(Fake::default());
+        for arguments in [
+            json!({}),
+            json!({ "text": "  " }),
+            json!({ "example": "relative.jpg" }),
+            json!({ "text": "cat", "n": 0 }),
+            json!({ "text": "cat", "n": 101 }),
+            json!({ "text": "cat", "n": 2.5 }),
+            json!({ "text": "cat", "limit": 3 }),
+            json!(["cat"]),
+        ] {
+            let result = call(&mut server, &arguments);
+            assert_eq!(result["isError"], true, "{arguments}");
+            assert!(result["content"][0]["text"].as_str().is_some_and(|t| !t.is_empty()));
+        }
+        assert_eq!(server.searcher.queries, []);
+    }
+
+    #[test]
+    fn reports_search_failures_to_the_agent() {
+        let mut server = Server::new(Fake { fail: true, ..Fake::default() });
+        let result = call(&mut server, &json!({ "example": "/p/cat.png" }));
+        assert_eq!(result["isError"], true);
+        assert_eq!(result["content"][0]["text"], "no pictures are indexed yet");
+    }
+
+    #[test]
+    fn answers_protocol_errors() {
+        let mut server = Server::new(Fake::default());
+        let unknown_tool = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": "delete_pictures", "_meta": meta() } });
+        assert_eq!(send(&mut server, &unknown_tool)["error"]["code"], INVALID_PARAMS);
+        let unknown_method =
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "resources/list", "params": { "_meta": meta() } });
+        assert_eq!(send(&mut server, &unknown_method)["error"]["code"], METHOD_NOT_FOUND);
+        let cursor =
+            json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": { "cursor": "x", "_meta": meta() } });
+        assert_eq!(send(&mut server, &cursor)["error"]["code"], INVALID_PARAMS);
+
+        let parse: Value = serde_json::from_str(&server.handle("{not json").unwrap()).unwrap();
+        assert_eq!(parse["error"]["code"], PARSE_ERROR);
+        assert_eq!(parse["id"], Value::Null);
+        let batch = send(&mut server, &json!([{ "jsonrpc": "2.0", "id": 1, "method": "ping" }]));
+        assert_eq!(batch["error"]["code"], INVALID_REQUEST);
+        let old = send(&mut server, &json!({ "jsonrpc": "1.0", "id": 4, "method": "ping" }));
+        assert_eq!((old["id"].as_u64(), old["error"]["code"].as_i64()), (Some(4), Some(INVALID_REQUEST)));
+    }
+
+    #[test]
+    fn stays_silent_for_notifications_and_replies() {
+        let mut server = Server::new(Fake::default());
+        assert_eq!(
+            server.handle(r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}"#),
+            None
+        );
+        assert_eq!(server.handle(r#"{"jsonrpc":"2.0","id":9,"result":{}}"#), None);
+    }
+
+    #[test]
+    fn serves_lines_until_the_input_ends() {
+        let mut server = Server::new(Fake::default());
+        let input = format!(
+            "{}\n\n{}\n{}\n",
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": { "_meta": meta() } }),
+            r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": { "name": TOOL, "arguments": { "text": "cat" }, "_meta": meta() } }),
+        );
+        let mut output = Vec::new();
+        server.serve(input.as_bytes(), &mut output).unwrap();
+        let replies: Vec<Value> =
+            String::from_utf8(output).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        assert_eq!(replies.len(), 2);
+        assert_eq!((replies[0]["id"].as_u64(), replies[1]["id"].as_u64()), (Some(1), Some(2)));
+        assert_eq!(replies[1]["result"]["structuredContent"]["results"][1]["path"], "/p/cat.png");
+    }
+}

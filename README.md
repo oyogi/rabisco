@@ -101,6 +101,19 @@ meson compile -C build && sudo meson install -C build
   rabisco-cli search --sketch drawing.png --text "at the beach"
   rabisco-cli search --like photo.jpg
   ```
+- **AI agents.** `rabisco-cli mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+  server with one read-only tool, `search_pictures`: a description, an example
+  picture, or both; optionally a folder and how many results. Register it with
+  your agent:
+
+  ```json
+  { "mcpServers": { "rabisco": { "command": "rabisco-cli", "args": ["mcp"] } } }
+  ```
+
+  With the Flatpak, the command is `flatpak` and the arguments are
+  `["run", "--command=rabisco-cli", "io.github.oyogi.Rabisco", "mcp"]`; it
+  searches the app's index, and example pictures must be in Pictures. In
+  Claude Code: `claude mcp add rabisco -- rabisco-cli mcp`.
 
 ## How it works
 

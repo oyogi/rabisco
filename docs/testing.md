@@ -2,7 +2,7 @@
 
 | Level | What it proves | Where | Runs |
 |-------|----------------|-------|------|
-| Unit | Descriptors, index format, ranking, tokenizer, decoding, XDG paths | `#[cfg(test)]` in every crate | every push |
+| Unit | Descriptors, index format, ranking, tokenizer, decoding, XDG paths, MCP messages | `#[cfg(test)]` in every crate | every push |
 | Property | SIMD kernels equal naive code; int8 cosine error < 0.02 | `proptest` in `kernels`, `semantic` | every push |
 | Robustness | Truncated, foreign or future-version indexes are rejected | `index::tests` | every push |
 | Integration | Real JPEG/PNG decoding, thumbnails, folder scans | `rabisco-library` tests (temp dirs) | every push |
