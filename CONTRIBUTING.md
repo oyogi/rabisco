@@ -24,8 +24,8 @@ on the validation split and include the table in the pull request.
 
 [Conventional Commits](https://www.conventionalcommits.org): `feat(core): …`,
 `fix(gnome): …`, `docs: …`. Scopes: `core`, `model`, `library`, `cli`, `gnome`,
-`nautilus`, `ml`, `ci`, `build`. Releases and the changelog are generated
-from them by release-please.
+`nautilus`, `ml`, `ci`, `build`. Pushing a `v*` tag publishes the release:
+notes come from the commits (git-cliff) and the RPMs are built in Fedora.
 
 ## Translations
 

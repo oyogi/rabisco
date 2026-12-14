@@ -1,14 +1,19 @@
 ---
 name: release
-description: Cut a Rabisco release with release-please, RPMs and assets. Use when publishing a version.
+description: Cut a Rabisco release: version bump, changelog from Conventional Commits, tag, RPMs. Use when publishing a version.
 ---
 
 # Release
 
-1. Add a `<release>` entry to `data/io.github.oyogi.Rabisco.metainfo.xml.in`
-   in the release-please pull request, then merge it: versions (Cargo, Meson,
-   spec) and `CHANGELOG.md` come from the Conventional Commits.
-2. The `release` workflow builds the RPMs in Fedora and attaches them to the
-   GitHub release. Check that both `rabisco` and `rabisco-model` are there.
+1. Bump the version in `Cargo.toml` (`workspace.package`), `meson.build` and
+   `build-aux/rabisco.spec` (`Version`, plus a `%changelog` entry); run
+   `cargo update --workspace`.
+2. Add a `<release>` entry to `data/io.github.oyogi.Rabisco.metainfo.xml.in`
+   (AppStream validation requires it).
+3. `git cliff --unreleased --tag vX.Y.Z --prepend CHANGELOG.md`, review, and
+   commit as `chore(release): X.Y.Z`.
+4. `git tag vX.Y.Z && git push origin main vX.Y.Z`. The `Release` workflow
+   creates the GitHub release from the same notes and attaches the Fedora
+   RPMs (`rabisco`, `rabisco-model`).
 
 The model ships from its own `model-<id>` release; see `model-bundle`.

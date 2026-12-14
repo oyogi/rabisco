@@ -3,9 +3,7 @@
 %global model_url https://github.com/oyogi/rabisco/releases/download/model-%{model_id}
 
 Name:           rabisco
-# x-release-please-start-version
 Version:        0.1.0
-# x-release-please-end
 Release:        1%{?dist}
 Summary:        Find pictures by sketching what you remember
 License:        MIT

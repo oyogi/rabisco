@@ -18,7 +18,7 @@ jobs:
     name: Engine (fmt, clippy, tests)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -31,7 +31,7 @@ jobs:
     name: Portability (wasm32, Android)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown, aarch64-linux-android
@@ -49,7 +49,7 @@ jobs:
           dnf -y install --setopt=install_weak_deps=False
           gcc meson ninja-build git rust cargo clippy gtk4-devel libadwaita-devel
           nautilus-devel blueprint-compiler desktop-file-utils appstream gettext
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy -p rabisco-gnome --all-targets
       - run: meson setup build -Dprofile=debug
@@ -60,10 +60,10 @@ jobs:
     name: Model parity with PyTorch
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: models
           key: model-${{ hashFiles('build-aux/fetch-model.sh') }}
@@ -80,7 +80,7 @@ jobs:
     name: Python tooling (lint)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
       - run: uvx ruff check ml
       - run: uvx ruff format --check ml
