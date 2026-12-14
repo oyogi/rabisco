@@ -7,6 +7,7 @@
 
 #include <gio/gdesktopappinfo.h>
 #include <glib/gi18n-lib.h>
+#include <gtk/gtk.h>
 #include <nautilus-extension.h>
 
 #define RABISCO_TYPE_MENU_PROVIDER (rabisco_menu_provider_get_type ())
@@ -32,29 +33,29 @@ static void
 launch (NautilusMenuItem *item, gpointer user_data)
 {
   g_autoptr (GDesktopAppInfo) app = rabisco_app ();
+  g_autoptr (GAppLaunchContext) context = NULL;
   g_autoptr (GError) error = NULL;
-  GList *infos = g_object_get_data (G_OBJECT (item), "rabisco-files");
-  GList *files = NULL;
+  NautilusFileInfo *info = g_object_get_data (G_OBJECT (item), "rabisco-file");
+  g_autoptr (GFile) file = nautilus_file_info_get_location (info);
+  GList files = { file, NULL, NULL };
+  GdkDisplay *display = gdk_display_get_default ();
 
   (void) user_data;
   if (app == NULL)
     return;
-  for (GList *l = infos; l != NULL; l = l->next)
-    files = g_list_prepend (files, nautilus_file_info_get_location (NAUTILUS_FILE_INFO (l->data)));
-  files = g_list_reverse (files);
-
-  if (!g_app_info_launch (G_APP_INFO (app), files, NULL, &error))
-    g_warning ("Rabisco: %s", error->message);
-  g_list_free_full (files, g_object_unref);
+  /* carries the activation token, so an open window comes to the front */
+  if (display != NULL)
+    context = G_APP_LAUNCH_CONTEXT (gdk_display_get_app_launch_context (display));
+  if (!g_app_info_launch (G_APP_INFO (app), &files, context, &error))
+    g_warning ("rabisco: %s", error->message);
 }
 
 static NautilusMenuItem *
-menu_item (const char *name, const char *label, const char *tip, GList *files)
+menu_item (const char *name, const char *label, NautilusFileInfo *file)
 {
-  NautilusMenuItem *item = nautilus_menu_item_new (name, label, tip, NULL);
+  NautilusMenuItem *item = nautilus_menu_item_new (name, label, NULL, NULL);
 
-  g_object_set_data_full (G_OBJECT (item), "rabisco-files", nautilus_file_info_list_copy (files),
-                          (GDestroyNotify) nautilus_file_info_list_free);
+  g_object_set_data_full (G_OBJECT (item), "rabisco-file", g_object_ref (file), g_object_unref);
   g_signal_connect (item, "activate", G_CALLBACK (launch), NULL);
   return item;
 }
@@ -72,23 +73,18 @@ static GList *
 get_file_items (NautilusMenuProvider *provider, GList *files)
 {
   g_autoptr (GDesktopAppInfo) app = rabisco_app ();
-  NautilusFileInfo *first;
+  NautilusFileInfo *file;
 
   (void) provider;
-  if (app == NULL || files == NULL)
+  if (app == NULL || files == NULL || files->next != NULL)
     return NULL;
 
-  first = NAUTILUS_FILE_INFO (files->data);
-  if (files->next == NULL && nautilus_file_info_is_directory (first))
-    return g_list_append (NULL, menu_item ("Rabisco::SketchIn", _("Search by Sketch…"),
-                                           _("Find pictures in this folder by drawing them"), files));
-
-  for (GList *l = files; l != NULL; l = l->next)
-    if (!is_local_picture (NAUTILUS_FILE_INFO (l->data)))
-      return NULL;
-
-  return g_list_append (NULL, menu_item ("Rabisco::Similar", _("Find Similar Pictures"),
-                                         _("Search for pictures that look like this one"), files));
+  file = NAUTILUS_FILE_INFO (files->data);
+  if (nautilus_file_info_is_directory (file))
+    return g_list_append (NULL, menu_item ("Rabisco::SketchIn", _("Search by Sketch…"), file));
+  if (is_local_picture (file))
+    return g_list_append (NULL, menu_item ("Rabisco::Similar", _("Find Similar Pictures"), file));
+  return NULL;
 }
 
 static GList *
@@ -96,13 +92,11 @@ get_background_items (NautilusMenuProvider *provider, NautilusFileInfo *folder)
 {
   g_autoptr (GDesktopAppInfo) app = rabisco_app ();
   g_autoptr (GFile) location = nautilus_file_info_get_location (folder);
-  GList one = { folder, NULL, NULL };
 
   (void) provider;
   if (app == NULL || !g_file_is_native (location))
     return NULL;
-  return g_list_append (NULL, menu_item ("Rabisco::SketchHere", _("Search by Sketch…"),
-                                         _("Find pictures in this folder by drawing them"), &one));
+  return g_list_append (NULL, menu_item ("Rabisco::SketchHere", _("Search by Sketch…"), folder));
 }
 
 static void
