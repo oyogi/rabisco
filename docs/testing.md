@@ -10,7 +10,7 @@
 | Runtime | ONNX Runtime loads as distributions install it (`libonnxruntime.so.1` only), whichever encoder runs first | `rabisco-model/tests/runtime.rs` | CI with the model bundle |
 | Desktop data | `.desktop`, AppStream and GSettings files are valid | `meson test` | every push |
 | Accessibility | every visible control has a screen-reader name | `build-aux/a11y-check.py` (AT-SPI, running app) | before releases |
-| Accuracy | Sketchy memory recall; colour paintings | `rabisco-cli bench` | before changing descriptors or weights |
+| Accuracy | Sketchy memory recall; colour paintings; category names as text in five languages | `rabisco-cli bench` | before changing descriptors or weights |
 
 *Table 1. Test levels. Source: Yogi Nam (2026).*
 

@@ -13,6 +13,8 @@ use rabisco_core::{Probe, Query, RgbaImage, ShapeMap, ShapeQuery, semantic};
 use rabisco_library::{Library, Weights};
 use rabisco_model::Model;
 
+mod text;
+
 #[derive(clap::Args)]
 pub struct Args {
     /// Sketchy root, holding `photo/` and `sketch/`.
@@ -20,18 +22,19 @@ pub struct Args {
     root: Option<PathBuf>,
     /// Gallery size: the test and validation photos (2,500) or all 12,500.
     #[arg(long, value_enum, default_value = "small")]
-    gallery: Gallery,
-    /// Which photos' sketches are the queries.
+    gallery: GallerySize,
+    /// Which photos' sketches, or which categories' names, are the queries.
     #[arg(long, value_enum, default_value = "test")]
     split: Split,
     /// Sketches per photo used as queries.
     #[arg(long, default_value_t = 1)]
     per_photo: usize,
-    /// Also report a range of weights (for tuning on `--split val`).
+    /// Also report a range of weights, or of prompts for text (for tuning on `--split val`).
     #[arg(long)]
     sweep: bool,
-    /// Query with the human sketches, or with colour paintings made from the
-    /// photos themselves (a synthetic stand-in for painting from memory).
+    /// Query with the human sketches, with colour paintings made from the
+    /// photos themselves (a synthetic stand-in for painting from memory), or
+    /// with the category names typed in five languages.
     #[arg(long, value_enum, default_value = "sketches")]
     queries: Queries,
 }
@@ -40,10 +43,11 @@ pub struct Args {
 enum Queries {
     Sketches,
     Paintings,
+    Text,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
-enum Gallery {
+enum GallerySize {
     Small,
     Full,
 }
@@ -77,7 +81,7 @@ fn dataset(root: &Path, args: &Args) -> Result<Dataset> {
         let mut files: Vec<PathBuf> = std::fs::read_dir(&category)?.filter_map(|e| e.ok().map(|e| e.path())).collect();
         files.sort();
         for (i, photo) in files.into_iter().enumerate() {
-            if matches!(args.gallery, Gallery::Full) || i % 10 <= 1 {
+            if matches!(args.gallery, GallerySize::Full) || i % 10 <= 1 {
                 gallery.push(photo.clone());
             }
             if i % 10 != wanted {
@@ -112,13 +116,20 @@ impl Score {
     }
 }
 
-pub fn run(args: &Args, model: &Model) -> Result<()> {
+struct Gallery {
+    data: Dataset,
+    library: Library,
+    label: &'static str,
+    per_second: f32,
+}
+
+fn open_gallery(args: &Args, model: &Model) -> Result<Gallery> {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     let root = args.root.clone().unwrap_or_else(|| home.join(".cache/rabisco-dev/datasets/sketchy/sketchy"));
     let data = dataset(&root, args)?;
     let label = match args.gallery {
-        Gallery::Small => "small",
-        Gallery::Full => "full",
+        GallerySize::Small => "small",
+        GallerySize::Full => "full",
     };
     let cache = rabisco_library::xdg::cache_dir().with_file_name("rabisco-bench").join(label);
     let library = Library::open(&cache, None)?;
@@ -127,6 +138,14 @@ pub fn run(args: &Args, model: &Model) -> Result<()> {
     eprintln!();
     let index_secs = started.elapsed().as_secs_f32();
     let per_second = if stats.described > 0 { stats.described as f32 / index_secs } else { f32::NAN };
+    Ok(Gallery { data, library, label, per_second })
+}
+
+pub fn run(args: &Args, model: &Model) -> Result<()> {
+    if args.queries == Queries::Text {
+        return text::run(args, model, &open_gallery(args, model)?);
+    }
+    let Gallery { data, library, label, per_second } = open_gallery(args, model)?;
 
     let gallery_rank = |q: &Query, target: &Path| -> usize {
         let found = library.run(q, None, data.gallery.len());
@@ -143,7 +162,7 @@ pub fn run(args: &Args, model: &Model) -> Result<()> {
     let mut coloured: Vec<Score> = colour_sweep.iter().map(|_| Score::default()).collect();
     for (n, (sketch, photo)) in data.queries.iter().enumerate() {
         let drawing = match args.queries {
-            Queries::Sketches => RgbaImage::from_paper(&rabisco_library::decode::load(sketch)?.image),
+            Queries::Sketches | Queries::Text => RgbaImage::from_paper(&rabisco_library::decode::load(sketch)?.image),
             Queries::Paintings => paint(&rabisco_library::decode::load(photo)?.image, n as u64),
         };
         let t = Instant::now();
