@@ -3,7 +3,7 @@
 %global model_url https://github.com/oyogi/rabisco/releases/download/model-%{model_id}
 
 Name:           rabisco
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
 Summary:        Find pictures by sketching what you remember
 License:        MIT
@@ -84,5 +84,9 @@ cp -p %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} models/%
 %{_datadir}/rabisco/models/%{model_id}/
 
 %changelog
+* Mon Dec 14 2026 Yogi - 0.2.0-1
+- Search with a picture from the app, with similarity on each result
+- Getting started tour, new icon, accessibility and runtime fixes
+
 * Mon Dec 14 2026 Yogi - 0.1.0-1
 - First release

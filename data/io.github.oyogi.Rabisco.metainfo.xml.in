@@ -51,6 +51,18 @@
     <binary>rabisco-cli</binary>
   </provides>
   <releases>
+    <release version="0.2.0" date="2026-12-14">
+      <description>
+        <p>Start from a picture: open, drop or paste one, and see how similar each result is.</p>
+        <ul>
+          <li>A short tour on the first launch</li>
+          <li>A new icon, and paper that looks the same in light and dark styles</li>
+          <li>Every control has a screen reader name; result menus open from the keyboard and by touch</li>
+          <li>GNOME Files brings an open Rabisco window to the front</li>
+          <li>Fixes a crash when ONNX Runtime is installed without its development files</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-14">
       <description>
         <p>First release: sketch, colour and text search with live results, GNOME Files and Activities integration.</p>

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0](https://github.com/oyogi/rabisco/releases/tag/v0.2.0) (2026-12-14)
+
+### Features
+
+* **core:** score results against a reference picture
+* **library:** report how similar each result is to the example picture
+* **gnome:** search with a picture from the app (open, drop or paste it) and show how similar each result is
+* **gnome:** getting started tour
+* **data:** new icon
+* **i18n:** Brazilian Portuguese for the new screens
+
+### Fixes
+
+* **model:** bind ONNX Runtime before the first tensor, so the runtime package alone is enough
+* **gnome:** the paper stays paper in dark mode, white strokes show, and the toolbar fits narrow paper
+* **gnome:** every control has a screen reader name; result menus open from the keyboard and by touch
+* **nautilus:** bring an open window to the front, one picture at a time
+
 ## [0.1.0](https://github.com/oyogi/rabisco/releases/tag/v0.1.0) (2026-12-14)
 
 ### Features
