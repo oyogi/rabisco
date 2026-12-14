@@ -5,10 +5,27 @@
  * SPDX-License-Identifier: MIT
  */
 
+#define _POSIX_C_SOURCE 200809L
+
+#include <fcntl.h>
 #include <gio/gdesktopappinfo.h>
+#include <gio/gunixfdlist.h>
 #include <glib/gi18n-lib.h>
 #include <gtk/gtk.h>
 #include <nautilus-extension.h>
+#include <unistd.h>
+
+#define DOCUMENTS "org.freedesktop.portal.Documents"
+#define DOCUMENTS_PATH "/org/freedesktop/portal/documents"
+
+/* org.freedesktop.portal.Documents.AddFull */
+enum
+{
+  REUSE_EXISTING = 1 << 0,
+  PERSISTENT = 1 << 1,
+  AS_NEEDED_BY_APP = 1 << 2,
+  DIRECTORY = 1 << 3,
+};
 
 #define RABISCO_TYPE_MENU_PROVIDER (rabisco_menu_provider_get_type ())
 G_DECLARE_FINAL_TYPE (RabiscoMenuProvider, rabisco_menu_provider, RABISCO, MENU_PROVIDER, GObject)
@@ -29,6 +46,51 @@ rabisco_app (void)
   return g_desktop_app_info_new (APP_ID ".desktop");
 }
 
+/* gio hands pictures to a flatpak'ed rabisco through the document portal, but
+ * not folders: share those read-only ourselves. gio then passes the uri as is. */
+static char *
+folder_uri (GFile *folder, const char *flatpak_id)
+{
+  g_autoptr (GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
+  g_autoptr (GUnixFDList) fds = g_unix_fd_list_new ();
+  g_autoptr (GVariantBuilder) handles = g_variant_builder_new (G_VARIANT_TYPE ("ah"));
+  g_autoptr (GVariant) mount = NULL;
+  g_autoptr (GVariant) added = NULL;
+  g_autofree char *path = g_file_get_path (folder);
+  g_autofree char *base = g_file_get_basename (folder);
+  g_autofree const char **ids = NULL;
+  const char *read_only[] = { "read", NULL };
+  const char *mountpoint;
+  g_autofree char *shared = NULL;
+  int fd = path != NULL ? open (path, O_RDONLY | O_DIRECTORY | O_CLOEXEC) : -1;
+
+  if (fd < 0 || bus == NULL)
+    {
+      if (fd >= 0)
+        close (fd);
+      return g_file_get_uri (folder);
+    }
+  g_variant_builder_add (handles, "h", g_unix_fd_list_append (fds, fd, NULL));
+  close (fd);
+
+  mount = g_dbus_connection_call_sync (bus, DOCUMENTS, DOCUMENTS_PATH, DOCUMENTS, "GetMountPoint", NULL,
+                                       G_VARIANT_TYPE ("(ay)"), G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL);
+  added = g_dbus_connection_call_with_unix_fd_list_sync (
+      bus, DOCUMENTS, DOCUMENTS_PATH, DOCUMENTS, "AddFull",
+      g_variant_new ("(ahus^as)", handles, REUSE_EXISTING | PERSISTENT | AS_NEEDED_BY_APP | DIRECTORY, flatpak_id,
+                     read_only),
+      G_VARIANT_TYPE ("(asa{sv})"), G_DBUS_CALL_FLAGS_NONE, -1, fds, NULL, NULL, NULL);
+  if (mount == NULL || added == NULL)
+    return g_file_get_uri (folder);
+  g_variant_get (mount, "(^&ay)", &mountpoint);
+  g_variant_get (added, "(^a&s@a{sv})", &ids, NULL);
+  /* an empty id: the app can read the folder already */
+  if (ids[0] == NULL || ids[0][0] == '\0')
+    return g_file_get_uri (folder);
+  shared = g_build_filename (mountpoint, ids[0], base, NULL);
+  return g_filename_to_uri (shared, NULL, NULL);
+}
+
 static void
 launch (NautilusMenuItem *item, gpointer user_data)
 {
@@ -37,16 +99,24 @@ launch (NautilusMenuItem *item, gpointer user_data)
   g_autoptr (GError) error = NULL;
   NautilusFileInfo *info = g_object_get_data (G_OBJECT (item), "rabisco-file");
   g_autoptr (GFile) file = nautilus_file_info_get_location (info);
-  GList files = { file, NULL, NULL };
+  g_autofree char *flatpak_id = NULL;
+  g_autofree char *uri = NULL;
+  GList uris = { NULL, NULL, NULL };
   GdkDisplay *display = gdk_display_get_default ();
 
   (void) user_data;
   if (app == NULL)
     return;
+  flatpak_id = g_desktop_app_info_get_string (app, "X-Flatpak");
+  if (flatpak_id != NULL && nautilus_file_info_is_directory (info))
+    uri = folder_uri (file, flatpak_id);
+  else
+    uri = g_file_get_uri (file);
+  uris.data = uri;
   /* carries the activation token, so an open window comes to the front */
   if (display != NULL)
     context = G_APP_LAUNCH_CONTEXT (gdk_display_get_app_launch_context (display));
-  if (!g_app_info_launch (G_APP_INFO (app), &files, context, &error))
+  if (!g_app_info_launch_uris (G_APP_INFO (app), &uris, context, &error))
     g_warning ("rabisco: %s", error->message);
 }
 

@@ -98,6 +98,6 @@ rejected, never trusted.
 | Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles; photo embeddings never change |
 | One memory-mapped, immutable index file | Append-mostly data that fits in memory; no database needed | Instant opening, no locks, atomic updates |
 | No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused; D-Bus activation for the Shell |
-| GNOME Files extension in C | Extensions load into GNOME Files itself | No interpreter in the file manager; Flatpak builds use "Open With" instead |
+| GNOME Files extension in C, packaged apart | Extensions load into GNOME Files itself, outside any sandbox | No interpreter in the file manager; one `rabisco-nautilus` serves the RPM and the Flatpak, lending folders through the document portal |
 
 *Table 4. Architecture decisions. Source: Yogi Nam (2026).*
