@@ -78,9 +78,17 @@ impl Engine {
         gio::spawn_blocking(move || me.0.library.preview(&path).ok()).await.ok().flatten()
     }
 
-    /// Releases the inference sessions (they reload on the next search).
+    /// Releases the inference sessions (they reload on the next search) and
+    /// hands the freed memory back to the system.
     pub fn unload(&self) {
         self.0.model.unload();
+        // glibc keeps freed blocks in its heap until asked to trim them.
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        // SAFETY: malloc_trim only returns unused pages; it is thread-safe.
+        unsafe {
+            libc::malloc_trim(0);
+        }
+        tracing::debug!("encoders unloaded");
     }
 
     /// Brings the index up to date with `roots` in the background. Returns

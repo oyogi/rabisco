@@ -56,7 +56,9 @@ cosine of 0.9997 to it.
 |-|------:|
 | Query, encode + rank 2,501 pictures | 130 ms median, 176 ms p95 |
 | Index | 2,106 bytes per picture |
-| Peak memory while searching | 238 MB |
+| Peak memory, engine only (CLI) | 238 MB |
+| Peak memory, GNOME app: sketch / sketch + text | 330 MB / 434 MB |
+| GNOME app 90 s after the last search (encoders unloaded) | 149 MB |
 | Indexing, cold (no desktop thumbnails) | 7–11 pictures/s |
 
 ## Reproduce

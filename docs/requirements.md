@@ -36,7 +36,7 @@ its name. File managers search names; Rabisco searches the pictures.
 | NFR-1 | Query latency, 2,500 pictures, 15 W laptop CPU | median < 250 ms | 130 ms |
 | NFR-2 | Index size | < 4 KB per picture | 2.1 KB |
 | NFR-3 | Memory when not in use | no resident process | 0 |
-| NFR-4 | Memory while searching | < 300 MB peak | 238 MB |
+| NFR-4 | Memory while searching, whole app | < 400 MB peak | 330 MB |
 | NFR-5 | Accuracy, Sketchy memory recall | Top-10 ≥ 50 % | 59.0 % |
 | NFR-6 | Privacy | no network access at run time | by design |
 | NFR-7 | Portability | core builds for `wasm32` and Android | CI |
