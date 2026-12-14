@@ -29,7 +29,15 @@ notes come from the commits (git-cliff) and the RPMs are built in Fedora.
 
 ## Translations
 
-Add the language to `po/LINGUAS`, then `meson compile -C build rabisco-update-po`.
+Each language is one file in `po/`. Only Brazilian Portuguese was written by a
+native speaker; the others await one, so corrections are welcome:
+
+1. Edit `po/<language>.po` in Poedit or any text editor. Use the names GNOME's
+   own translation uses for Files, Activities and Preferences.
+2. Check it: `msgfmt --check -o /dev/null po/<language>.po`.
+3. Add your name to `translator-credits` and open a pull request.
+
+A new language goes in `po/LINGUAS`; then run `meson compile -C build rabisco-update-po`.
 
 ## Diagrams
 
