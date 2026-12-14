@@ -190,6 +190,17 @@ impl<B: AsRef<[u8]>> Index<B> {
         &self.col(Col::Ids)[o[i] as usize..o[i + 1] as usize]
     }
 
+    /// entry `i` as it was indexed, semantic vector dequantised.
+    #[must_use]
+    pub fn signature(&self, i: usize) -> Signature {
+        let (v, scale) = self.semantic(i);
+        let mut shape = shape::ShapeMap([0; shape::WORDS]);
+        shape.0.copy_from_slice(self.shape(i));
+        let mut color = color::ColorGrid([0; color::BYTES]);
+        color.0.copy_from_slice(self.color(i));
+        Signature { semantic: v.iter().map(|&x| f32::from(x) * scale).collect(), shape, color }
+    }
+
     #[must_use]
     pub fn meta(&self, i: usize) -> Meta {
         bytemuck::cast_slice::<u8, Meta>(self.col(Col::Meta))[i]

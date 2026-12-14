@@ -424,11 +424,13 @@ impl Window {
         let imp = self.imp();
         let Some(engine) = self.engine() else { return };
         let text = imp.description.text().trim().to_owned();
-        let example = imp.example.borrow().as_ref().map(|e| e.image.clone());
+        let (example, example_path) =
+            imp.example.borrow().as_ref().map_or((None, None), |e| (Some(e.image.clone()), e.path.clone()));
         let request = Request {
             // a picture replaces the drawing; words refine either
             sketch: if example.is_some() { None } else { imp.canvas.render() },
             example,
+            example_path,
             text: (!text.is_empty()).then_some(text),
             scope: imp.scope.borrow().clone(),
             ..Request::default()

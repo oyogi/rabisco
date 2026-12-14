@@ -70,6 +70,8 @@ pub struct Request {
     /// a drawing with transparent paper (straight alpha).
     pub sketch: Option<RgbaImage>,
     pub example: Option<RgbImage>,
+    /// the file `example` came from, when there is one.
+    pub example_path: Option<PathBuf>,
     pub text: Option<String>,
     pub scope: Option<PathBuf>,
     pub weights: Weights,
@@ -314,8 +316,24 @@ impl Library {
     }
 
     pub fn search(&self, model: &Model, request: &Request, k: usize) -> Result<Vec<Found>> {
-        let query = build_query(model, request)?;
+        let mut query = build_query(model, request)?;
+        // an indexed picture is its own 100%, even if a newer thumbnail now
+        // decodes slightly differently from the one it was indexed from
+        if query.reference.is_some()
+            && let Some(own) = request.example_path.as_deref().and_then(|p| self.indexed(p))
+        {
+            query.reference = Some(own);
+        }
         Ok(self.run(&query, request.scope.as_deref(), k))
+    }
+
+    /// `path` as indexed, unless the file changed since.
+    fn indexed(&self, path: &Path) -> Option<Signature> {
+        let index = self.snapshot()?;
+        let i = index.find(path.as_os_str().as_bytes())?;
+        let now = scan::stat(path)?;
+        let then = index.meta(i);
+        (now.mtime == then.mtime && now.size == then.size).then(|| index.signature(i))
     }
 
     #[must_use]

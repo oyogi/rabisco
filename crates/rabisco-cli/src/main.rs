@@ -112,6 +112,7 @@ fn main() -> Result<()> {
             let request = Request {
                 sketch: sketch.as_deref().map(load_sketch).transpose()?,
                 example: like.as_deref().map(|p| library.preview(p)).transpose()?,
+                example_path: like.as_deref().and_then(|p| std::fs::canonicalize(p).ok()),
                 text,
                 scope: scope.map(|s| absolute(&[s])).transpose()?.map(|mut v| v.remove(0)),
                 weights: weights.map_or_else(Weights::default, |w| Weights {

@@ -192,6 +192,18 @@ mod tests {
     }
 
     #[test]
+    fn indexed_reference_scores_itself_exactly() {
+        // the query comes from a slightly different decode of picture 1
+        let idx = index(&[[1.0, 0.0, 0.0], [0.8, 0.6, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        let mut query = probe(&[0.78, 0.62, 0.01]);
+        query.shape = Some((ShapeQuery::new(signature(&[0.0; 3], 60).shape), 0.5));
+        query.reference = Some(idx.signature(1));
+        let hits = query.run(&idx, None, 4);
+        let own = hits.iter().find(|h| h.index == 1).unwrap();
+        assert!((own.similarity.unwrap() - 1.0).abs() < 1e-5, "{own:?}");
+    }
+
+    #[test]
     fn zscore_ignores_flat_cues() {
         let mut total = vec![1.0, 2.0];
         assert_eq!(accumulate(&mut total, &[5.0, 5.0], 3.0, Some(5.0)), 0.0);

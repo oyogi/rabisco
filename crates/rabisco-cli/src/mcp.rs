@@ -6,7 +6,7 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
-use rabisco_library::{Library, Request, Weights, xdg};
+use rabisco_library::{Library, Request, xdg};
 use rabisco_model::Model;
 use serde_json::{Map, Value, json};
 
@@ -365,7 +365,13 @@ impl LibrarySearcher {
                     .with_context(|| format!("loading {}", self.model_dir.display()))?,
             ),
         };
-        let request = Request { sketch: None, example, text: query.text.clone(), scope, weights: Weights::default() };
+        let request = Request {
+            example,
+            example_path: query.example.as_deref().and_then(|p| std::fs::canonicalize(p).ok()),
+            text: query.text.clone(),
+            scope,
+            ..Request::default()
+        };
         let found = library.search(model, &request, query.n)?;
         Ok(found.into_iter().map(|f| Hit { path: f.path, score: f.score, similarity: f.similarity }).collect())
     }
