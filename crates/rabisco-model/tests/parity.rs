@@ -1,6 +1,7 @@
 //! Rust inference must match the `PyTorch` reference written by `ml/` at export.
 //!
-//! These tests need the model bundle (~300 MB), so they are ignored by
+//! The expected outputs in `tests/data` were written by the export script.
+//! These tests need the model bundle (~400 MB), so they are ignored by
 //! default. Run them with `RABISCO_MODEL_DIR=… cargo test -- --ignored`.
 
 use std::path::PathBuf;
@@ -23,12 +24,16 @@ struct Phrase {
     embedding: Vec<f32>,
 }
 
-fn bundle() -> (Model, Reference, PathBuf) {
+fn data(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(name)
+}
+
+fn bundle() -> (Model, Reference) {
     let dir =
         std::env::var_os("RABISCO_MODEL_DIR").map(PathBuf::from).expect("set RABISCO_MODEL_DIR to the model bundle");
     let model = Model::open(&dir, 2).expect("model opens");
-    let reference = serde_json::from_slice(&std::fs::read(dir.join("reference.json")).unwrap()).unwrap();
-    (model, reference, dir)
+    let reference = serde_json::from_slice(&std::fs::read(data("reference.json")).unwrap()).unwrap();
+    (model, reference)
 }
 
 fn cosine(a: &[f32], b: &[f32]) -> f32 {
@@ -45,9 +50,9 @@ fn gradient(size: u32) -> RgbImage {
 #[test]
 #[ignore = "needs the model bundle"]
 fn image_embeddings_match_reference() {
-    let (model, reference, dir) = bundle();
+    let (model, reference) = bundle();
     let size = model.spec().image.size;
-    let doodle = image::open(dir.join("reference-doodle.png")).unwrap().to_rgb8();
+    let doodle = image::open(data("reference-doodle.png")).unwrap().to_rgb8();
     let doodle = RgbImage::from_raw(doodle.width(), doodle.height(), doodle.into_raw()).unwrap();
     let out = model.embed_photos(&[&gradient(size), &doodle]).unwrap();
     // 8-bit weights: expect >= 0.995 agreement with float PyTorch.
@@ -58,7 +63,7 @@ fn image_embeddings_match_reference() {
 #[test]
 #[ignore = "needs the model bundle"]
 fn tokenizer_matches_reference() {
-    let (model, reference, _) = bundle();
+    let (model, reference) = bundle();
     for t in &reference.texts {
         assert_eq!(model.tokenize(&t.text).unwrap(), t.tokens, "{:?}", t.text);
     }
@@ -67,7 +72,7 @@ fn tokenizer_matches_reference() {
 #[test]
 #[ignore = "needs the model bundle"]
 fn text_embeddings_match_reference() {
-    let (model, reference, _) = bundle();
+    let (model, reference) = bundle();
     for t in &reference.texts {
         let expected = rabisco_core::semantic::center(&t.embedding, &model.spec().means.text);
         let got = model.embed_text(&t.text).unwrap();
@@ -78,7 +83,7 @@ fn text_embeddings_match_reference() {
 #[test]
 #[ignore = "needs the model bundle"]
 fn descriptions_find_their_pictures_across_languages() {
-    let (model, _, _) = bundle();
+    let (model, _) = bundle();
     let en = model.embed_text("a red apple").unwrap();
     let pt = model.embed_text("uma maçã vermelha").unwrap();
     let other = model.embed_text("a snowy mountain").unwrap();
