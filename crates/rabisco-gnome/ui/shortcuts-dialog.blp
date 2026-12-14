@@ -1,0 +1,62 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ShortcutsDialog shortcuts_dialog {
+  Adw.ShortcutsSection {
+    title: _("Drawing");
+
+    Adw.ShortcutsItem {
+      title: _("Pen");
+      accelerator: "p";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Brush");
+      accelerator: "b";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Eraser");
+      accelerator: "e";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Undo");
+      accelerator: "<Control>z";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Redo");
+      accelerator: "<Control><Shift>z";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Clear the Paper");
+      accelerator: "<Control>Delete";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("General");
+
+    Adw.ShortcutsItem {
+      title: _("Describe the Picture");
+      accelerator: "<Control>f";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Preferences");
+      accelerator: "<Control>comma";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Keyboard Shortcuts");
+      accelerator: "<Control>question";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Quit");
+      accelerator: "<Control>q";
+    }
+  }
+}

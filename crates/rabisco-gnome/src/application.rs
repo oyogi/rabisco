@@ -1,0 +1,162 @@
+//! The application: windows, actions, files opened from GNOME Files, and the
+//! GNOME Shell search provider.
+
+use std::cell::OnceCell;
+
+use adw::prelude::*;
+use adw::subclass::prelude::*;
+use gettextrs::gettext;
+use gtk::{gio, glib};
+
+use crate::config::{APP_ID, RESOURCES, VERSION};
+use crate::engine::Engine;
+use crate::window::Window;
+
+mod imp {
+    use super::*;
+
+    #[derive(Default)]
+    pub struct Application {
+        pub engine: OnceCell<Result<Engine, String>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Application {
+        const NAME: &'static str = "RabiscoApplication";
+        type Type = super::Application;
+        type ParentType = adw::Application;
+    }
+
+    impl ObjectImpl for Application {}
+
+    impl ApplicationImpl for Application {
+        fn startup(&self) {
+            self.parent_startup();
+            let obj = self.obj();
+            obj.setup_actions();
+            // Searches from the Shell keep the process alive only briefly.
+            obj.set_inactivity_timeout(60_000);
+        }
+
+        fn activate(&self) {
+            self.parent_activate();
+            let window = self.obj().main_window();
+            #[cfg(feature = "screenshots")]
+            crate::demo::start(&window);
+            window.present();
+        }
+
+        /// Files from GNOME Files or "Open With": folders set where to
+        /// search, pictures start a "find similar" search.
+        fn open(&self, files: &[gio::File], _hint: &str) {
+            let window = self.obj().main_window();
+            for file in files {
+                let Some(path) = file.path() else { continue };
+                if path.is_dir() {
+                    window.set_scope(Some(path));
+                } else {
+                    window.set_example(path);
+                }
+            }
+            window.present();
+        }
+
+        fn dbus_register(&self, connection: &gio::DBusConnection, object_path: &str) -> Result<(), glib::Error> {
+            self.parent_dbus_register(connection, object_path)?;
+            crate::search_provider::register(connection, &self.obj())?;
+            Ok(())
+        }
+    }
+
+    impl GtkApplicationImpl for Application {}
+    impl AdwApplicationImpl for Application {}
+}
+
+glib::wrapper! {
+    pub struct Application(ObjectSubclass<imp::Application>)
+        @extends gio::Application, gtk::Application, adw::Application,
+        @implements gio::ActionGroup, gio::ActionMap;
+}
+
+impl Default for Application {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Application {
+    pub fn new() -> Self {
+        glib::Object::builder()
+            .property("application-id", APP_ID)
+            .property("flags", gio::ApplicationFlags::HANDLES_OPEN)
+            .property("resource-base-path", RESOURCES)
+            .build()
+    }
+
+    /// The engine, opened on first use and shared by windows and the Shell.
+    pub fn engine(&self) -> Result<Engine, String> {
+        self.imp().engine.get_or_init(Engine::open).clone()
+    }
+
+    pub fn main_window(&self) -> Window {
+        self.active_window().and_downcast().unwrap_or_else(|| Window::new(self))
+    }
+
+    fn setup_actions(&self) {
+        let quit = gio::ActionEntry::builder("quit").activate(|app: &Self, _, _| app.quit()).build();
+        let about = gio::ActionEntry::builder("about").activate(|app: &Self, _, _| app.show_about()).build();
+        let preferences = gio::ActionEntry::builder("preferences")
+            .activate(|app: &Self, _, _| {
+                let window = app.main_window();
+                let pictures = app.engine().map_or(0, |e| e.len());
+                crate::preferences::Preferences::new(&window, pictures).present(Some(&window));
+            })
+            .build();
+        let shortcuts = gio::ActionEntry::builder("shortcuts")
+            .activate(|app: &Self, _, _| {
+                let builder = gtk::Builder::from_resource(&format!("{RESOURCES}/shortcuts-dialog.ui"));
+                if let Some(dialog) = builder.object::<adw::ShortcutsDialog>("shortcuts_dialog") {
+                    dialog.present(app.active_window().as_ref());
+                }
+            })
+            .build();
+        self.add_action_entries([quit, about, preferences, shortcuts]);
+
+        self.set_accels_for_action("app.quit", &["<Control>q"]);
+        self.set_accels_for_action("app.preferences", &["<Control>comma"]);
+        self.set_accels_for_action("app.shortcuts", &["<Control>question"]);
+        self.set_accels_for_action("window.close", &["<Control>w"]);
+        self.set_accels_for_action("win.undo", &["<Control>z"]);
+        self.set_accels_for_action("win.redo", &["<Control><Shift>z", "<Control>y"]);
+        self.set_accels_for_action("win.clear", &["<Control>Delete"]);
+        self.set_accels_for_action("win.focus-description", &["<Control>f"]);
+    }
+
+    fn show_about(&self) {
+        let about = adw::AboutDialog::builder()
+            .application_name("Rabisco")
+            .application_icon(APP_ID)
+            .developer_name("Yogi")
+            .version(VERSION)
+            .comments(gettext("Find pictures by sketching what you remember."))
+            .website("https://github.com/oyogi/rabisco")
+            .issue_url("https://github.com/oyogi/rabisco/issues")
+            .license_type(gtk::License::MitX11)
+            .translator_credits(gettext("translator-credits"))
+            .build();
+        about.add_legal_section(
+            "SigLIP 2",
+            Some("© Google"),
+            gtk::License::Apache20,
+            Some(&gettext("Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights.")),
+        );
+        about.add_acknowledgement_section(
+            Some(&gettext("Data")),
+            &[
+                "The Sketchy Database (Sangkloy et al., 2016) https://doi.org/10.1145/2897824.2925954",
+                "Quick, Draw! (Google, CC BY 4.0) https://quickdraw.withgoogle.com/data",
+            ],
+        );
+        about.present(self.active_window().as_ref());
+    }
+}
