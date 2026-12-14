@@ -68,11 +68,14 @@ jobs:
           path: models
           key: model-${{ hashFiles('build-aux/fetch-model.sh') }}
       - run: build-aux/fetch-model.sh models
+      # Laid out as distributions install it: only `libonnxruntime.so.1` on the library path.
       - name: ONNX Runtime
         run: |
           python3 -m pip install --quiet onnxruntime==1.32.0
-          echo "ORT_DYLIB_PATH=$(python3 -c 'import onnxruntime, glob, os; print(glob.glob(os.path.join(os.path.dirname(onnxruntime.__file__), "capi", "libonnxruntime.so*"))[0])')" >> "$GITHUB_ENV"
-      - run: cargo test --release -p rabisco-model --test parity -- --ignored
+          lib=$(python3 -c 'import onnxruntime, glob, os; print(glob.glob(os.path.join(os.path.dirname(onnxruntime.__file__), "capi", "libonnxruntime.so.*"))[0])')
+          mkdir -p "$RUNNER_TEMP/ort" && ln -s "$lib" "$RUNNER_TEMP/ort/libonnxruntime.so.1"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/ort" >> "$GITHUB_ENV"
+      - run: cargo test --release -p rabisco-model -- --ignored
         env:
           RABISCO_MODEL_DIR: ${{ github.workspace }}/models/siglip2-b32-256-w8
 
