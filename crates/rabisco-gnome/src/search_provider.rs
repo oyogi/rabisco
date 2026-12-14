@@ -113,7 +113,7 @@ fn search(app: &Application, terms: &[String], invocation: gio::DBusMethodInvoca
 }
 
 fn meta(id: &str) -> Option<glib::Variant> {
-    let path = gio::File::for_uri(id).path()?;
+    let path = crate::portal::host_path(&gio::File::for_uri(id).path()?);
     let name = path.file_name()?.to_string_lossy().into_owned();
     let dict = glib::VariantDict::new(None);
     dict.insert("id", id);

@@ -664,15 +664,15 @@ impl Window {
         let current = imp.scope.borrow().clone();
         let mut entries: Vec<(Option<PathBuf>, String, Option<String>)> = Vec::new();
         if let [only] = folders.as_slice() {
-            entries.push((None, folder_name(only), Some(only.display().to_string())));
+            entries.push((None, folder_name(only), Some(shown(only))));
         } else {
             entries.push((None, gettext("All Folders"), None));
-            entries.extend(folders.iter().map(|f| (Some(f.clone()), folder_name(f), Some(f.display().to_string()))));
+            entries.extend(folders.iter().map(|f| (Some(f.clone()), folder_name(f), Some(shown(f)))));
         }
         if let Some(c) = &current
             && !entries.iter().any(|(p, ..)| p.as_ref() == Some(c))
         {
-            entries.push((Some(c.clone()), folder_name(c), Some(c.display().to_string())));
+            entries.push((Some(c.clone()), folder_name(c), Some(shown(c))));
         }
 
         let list = &imp.scope_list;
@@ -775,6 +775,10 @@ impl Window {
         let _ = settings.set_int("window-height", h);
         let _ = settings.set_boolean("window-maximized", self.is_maximized());
     }
+}
+
+fn shown(path: &Path) -> String {
+    crate::portal::host_path(path).display().to_string()
 }
 
 fn folder_name(path: &Path) -> String {

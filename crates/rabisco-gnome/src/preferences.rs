@@ -94,7 +94,7 @@ impl Preferences {
                 folder.file_name().map_or_else(|| folder.display().to_string(), |n| n.to_string_lossy().into_owned());
             let row = adw::ActionRow::builder()
                 .title(glib::markup_escape_text(&name))
-                .subtitle(glib::markup_escape_text(&folder.display().to_string()))
+                .subtitle(glib::markup_escape_text(&crate::portal::host_path(folder).display().to_string()))
                 .build();
             row.add_prefix(&gtk::Image::from_icon_name("folder-symbolic"));
             let remove = gtk::Button::builder()
