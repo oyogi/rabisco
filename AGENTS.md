@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Rabisco finds pictures from a sketch: a Rust engine, a GTK 4 app, a C extension
+for GNOME Files, and Python tooling that builds the model bundle.
+
+## Map
+
+| Path | Contents |
+|------|----------|
+| `crates/rabisco-core` | Descriptors (`shape.rs`, `color.rs`, `semantic.rs`), index format (`index.rs`), ranking (`search.rs`). No I/O. |
+| `crates/rabisco-model` | ONNX Runtime encoders; Gemma BPE over memory-mapped tables |
+| `crates/rabisco-library` | Folder scans, desktop thumbnails, decoding, incremental refresh, `search` |
+| `crates/rabisco-cli` | `index`, `search`, `bench` |
+| `crates/rabisco-gnome` | GTK 4 / libadwaita app; UI in `ui/*.blp` (Blueprint) |
+| `nautilus/` | GNOME Files extension (C); only launches the app |
+| `data/`, `po/` | Desktop integration files; translations |
+| `ml/` | Model export and sweeps (`uv`) |
+| `docs/` | Requirements, architecture (`.drawio.svg`), ADRs, testing, benchmarks |
+
+## Commands
+
+```sh
+cargo test --workspace --exclude rabisco-gnome
+cargo clippy --workspace --exclude rabisco-gnome --all-targets -- -D warnings
+build-aux/fetch-model.sh ~/.local/share/rabisco/models
+RABISCO_MODEL_DIR=~/.local/share/rabisco/models/siglip2-b32-256-w8 cargo test -p rabisco-model --test parity -- --ignored
+rabisco-cli bench --split val --sweep
+```
+
+The GNOME crate needs GTK headers: see `.claude/skills/gnome-build`.
+
+## Invariants
+
+- `rabisco-core` does no I/O, spawns no threads (except rayon behind `parallel`) and knows no model runtime; it builds for `wasm32-unknown-unknown` with `--no-default-features`.
+- Changing `shape::WORDS`, `color::BYTES` or the file layout bumps `index::VERSION`; readers reject, never misread.
+- Index files are immutable: write a new one and rename it over the old.
+- Weights and thresholds are tuned on the validation split; only test numbers are published.
+- The model bundle is pinned by SHA-256 in `build-aux/fetch-model.sh`.
+- UI strings use gettext; strings inside `glib::clone!` are not extracted, so hoist them.
+- No network access at run time.
+
+## Conventions
+
+- Conventional Commits; scopes `core`, `model`, `library`, `cli`, `gnome`, `nautilus`, `ml`, `build`, `ci`.
+- Zero clippy warnings (pedantic); `rustfmt` with `max_width = 120`.
+- Documentation is short: tables before prose. Edit diagrams in diagrams.net.
+
+## Done means
+
+Tests and clippy pass, `meson test` passes, and if ranking changed the benchmark
+tables in `docs/benchmarks.md` and `README.md` are rerun.
