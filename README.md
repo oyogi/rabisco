@@ -63,13 +63,15 @@ Protocol, model selection and costs: [benchmarks](docs/benchmarks.md).
 
 ## Install
 
-**Fedora:** download both RPMs from the [latest release](https://github.com/oyogi/rabisco/releases/latest), then
+**Fedora:** download the RPMs from the [latest release](https://github.com/oyogi/rabisco/releases/latest), then
 
 ```sh
 sudo dnf install ./rabisco-*.rpm
 ```
 
-**From source** (Rust ≥ 1.92, Meson, GTK 4, libadwaita, ONNX Runtime, `nautilus-devel`):
+With the Flatpak, `rabisco-nautilus` alone adds the GNOME Files menu items.
+
+**From source** (Rust ≥ 1.92, Meson, GTK 4, libadwaita, ONNX Runtime, `nautilus-devel`; `-Dapp=false` builds only the GNOME Files extension):
 
 ```sh
 build-aux/fetch-model.sh models

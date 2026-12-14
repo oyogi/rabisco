@@ -32,6 +32,8 @@ explicit folder argument: never publish personal pictures.
 **Integration** needs a system install (`sudo meson install -C build`): GNOME
 Files loads extensions from its system directory and GNOME Shell reads search
 providers from system data dirs. Restart GNOME Files with `nautilus -q`.
+`meson setup build -Dapp=false` builds only the extension, which also drives a
+Flatpak'ed app: test a folder outside `~/Pictures` against it.
 
 Strings inside `glib::clone!` are invisible to xgettext: hoist them, then run
 `meson compile -C build rabisco-update-po`.

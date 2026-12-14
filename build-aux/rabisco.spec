@@ -30,13 +30,21 @@ BuildRequires:  pkgconfig(libnautilus-extension-4)
 
 Requires:       %{name}-model = %{version}-%{release}
 Requires:       onnxruntime
-Recommends:     nautilus
+Recommends:     %{name}-nautilus
 
 %description
 Rabisco finds the pictures in your folders that match a rough sketch: outlines
 where they were, colours where they were and, optionally, a few words in any
 language. It adds menu items to GNOME Files and searches from the Activities
 overview, entirely offline.
+
+%package        nautilus
+Summary:        GNOME Files menu items for Rabisco
+License:        MIT
+
+%description    nautilus
+Adds "Find Similar Pictures" to pictures and "Search by Sketch…" to folders in
+GNOME Files. It works with Rabisco from this repository or from Flathub.
 
 %package        model
 Summary:        SigLIP 2 encoder used by Rabisco
@@ -59,6 +67,7 @@ cp -p %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} models/%
 %install
 %meson_install
 %find_lang %{name}
+%find_lang %{name}-nautilus
 
 %check
 %meson_test
@@ -68,7 +77,6 @@ cp -p %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} models/%
 %doc README.md
 %{_bindir}/rabisco
 %{_bindir}/rabisco-cli
-%{_libdir}/nautilus/extensions-4/librabisco-nautilus.so
 %{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/metainfo/%{app_id}.metainfo.xml
 %{_datadir}/dbus-1/services/%{app_id}.service
@@ -76,6 +84,10 @@ cp -p %{SOURCE1} %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6} models/%
 %{_datadir}/gnome-shell/search-providers/%{app_id}.search-provider.ini
 %{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
+
+%files nautilus -f %{name}-nautilus.lang
+%license LICENSE
+%{_libdir}/nautilus/extensions-4/librabisco-nautilus.so
 
 %files model
 %license models/%{model_id}/NOTICE

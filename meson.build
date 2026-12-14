@@ -16,11 +16,14 @@ localedir = get_option('prefix') / get_option('localedir')
 gnome = import('gnome')
 i18n = import('i18n')
 
-subdir('data')
 subdir('po')
 if get_option('nautilus')
   subdir('nautilus')
 endif
+if not get_option('app')
+  subdir_done()
+endif
+subdir('data')
 
 # the rust workspace builds both binaries; meson only drives and installs it.
 custom_target(

@@ -25,7 +25,7 @@ The first build compiles ONNX Runtime and its twelve dependencies from source
 | `xdg-pictures:ro` | the default indexed folder |
 | `xdg-cache/thumbnails:ro` | reuses the desktop's thumbnails; indexing is several times faster |
 | no network | the model ships inside the app |
-| no GNOME Files extension | extensions load only from the system: "Open With → Rabisco" does the same |
+| no GNOME Files extension inside | extensions load only from the system: the `rabisco-nautilus` RPM (or `meson setup -Dapp=false`) adds it, and lends other folders read-only through the document portal |
 
 Submitting needs the owner's GitHub account and explicit consent:
 

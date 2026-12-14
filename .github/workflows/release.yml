@@ -43,6 +43,6 @@ jobs:
           cp /tmp/models/siglip2-b32-256-w8/* ~/rpmbuild/SOURCES/
       - run: dnf -y builddep build-aux/rabisco.spec
       - run: rpmbuild -bb build-aux/rabisco.spec
-      - run: gh release upload "$GITHUB_REF_NAME" ~/rpmbuild/RPMS/x86_64/rabisco-[0-9]*.rpm ~/rpmbuild/RPMS/noarch/rabisco-model-*.rpm --clobber
+      - run: gh release upload "$GITHUB_REF_NAME" ~/rpmbuild/RPMS/x86_64/rabisco-[0-9]*.rpm ~/rpmbuild/RPMS/x86_64/rabisco-nautilus-[0-9]*.rpm ~/rpmbuild/RPMS/noarch/rabisco-model-*.rpm --clobber
         env:
           GH_TOKEN: ${{ github.token }}

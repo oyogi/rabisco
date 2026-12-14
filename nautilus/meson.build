@@ -6,7 +6,7 @@ shared_module(
   dependencies: [nautilus_dep, dependency('gio-unix-2.0'), dependency('gtk4')],
   c_args: [
     '-DAPP_ID="@0@"'.format(app_id),
-    '-DGETTEXT_PACKAGE="@0@"'.format(gettext_package),
+    '-DGETTEXT_PACKAGE="@0@-nautilus"'.format(gettext_package),
     '-DLOCALEDIR="@0@"'.format(localedir),
   ],
   install: true,
