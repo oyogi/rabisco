@@ -1405,6 +1405,7 @@ dependencies = [
  "glib-build-tools",
  "gtk4",
  "libadwaita",
+ "libc",
  "rabisco-core",
  "rabisco-library",
  "rabisco-model",
