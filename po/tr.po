@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 21:38+0000\n"
+"POT-Creation-Date: 2026-12-14 23:24+0000\n"
 "PO-Revision-Date: 2026-12-14 19:00+0000\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Turkish\n"
@@ -84,11 +84,18 @@ msgstr ""
 "Elinizdeki bir resme benzeyen resimler ve her birinin ne kadar benzediği"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:37
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:78
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:83
 msgid "A short tour on the first launch"
 msgstr "İlk açılışta kısa bir tanıtım"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:61
+msgid ""
+"Rabisco now speaks eleven languages, understands hyphenated words in text "
+"searches and lets AI agents search your pictures through the Model Context "
+"Protocol."
+msgstr "Rabisco artık on bir dil konuşuyor, metin aramalarında kısa çizgili sözcükleri anlıyor ve yapay zekâ ajanlarının resimlerinizi Model Context Protocol üzerinden aramasına izin veriyor."
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
 msgid ""
 "The GNOME Files menu items now come in their own package, rabisco-nautilus, "
 "and work with the Flatpak too: right-click a picture to find similar ones, "
@@ -98,7 +105,7 @@ msgstr ""
 "geliyor ve Flatpak ile de çalışıyor: benzerlerini bulmak için bir resme, "
 "çizimle aramak için bir klasöre sağ tıklayın."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
 msgid ""
 "Choose the drawing paper: it follows the light or dark style, or stays light "
 "or dark."
@@ -106,20 +113,20 @@ msgstr ""
 "Çizim kâğıdını seçin: açık veya koyu biçemi izler ya da hep açık veya koyu "
 "kalır."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:68
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:73
 msgid "Searches from a picture leave out pictures that are not like it at all"
 msgstr ""
 "Bir resimden yapılan aramalar, ona hiç benzemeyen resimleri dışarıda bırakır"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:69
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:74
 msgid "No blinking cursor in the legal notice"
 msgstr "Yasal bildirimde artık yanıp sönen imleç yok"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:70
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
 msgid "Ready for Flathub"
 msgstr "Flathub’a hazır"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:76
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
 msgid ""
 "Start from a picture: open, drop or paste one, and see how similar each "
 "result is."
@@ -127,11 +134,11 @@ msgstr ""
 "Bir resimden başlayın: bir resim açın, bırakın ya da yapıştırın ve her "
 "sonucun ona ne kadar benzediğini görün."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:79
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:84
 msgid "A new icon, and paper that looks the same in light and dark styles"
 msgstr "Yeni bir simge ve açık ile koyu biçemlerde aynı görünen kâğıt"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:85
 msgid ""
 "Every control has a screen reader name; result menus open from the keyboard "
 "and by touch"
@@ -139,18 +146,18 @@ msgstr ""
 "Her denetimin ekran okuyucu için bir adı var; sonuç menüleri klavyeyle ve "
 "dokunarak açılır"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:86
 msgid "GNOME Files brings an open Rabisco window to the front"
 msgstr "Dosyalar, açık olan Rabisco penceresini öne getirir"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:82
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:87
 msgid ""
 "Fixes a crash when ONNX Runtime is installed without its development files"
 msgstr ""
 "ONNX Runtime geliştirme dosyaları olmadan kurulduğunda oluşan çökme "
 "düzeltildi"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:88
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 21:38+0000\n"
+"POT-Creation-Date: 2026-12-14 23:24+0000\n"
 "PO-Revision-Date: 2026-12-14 19:00+0000\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Korean\n"
@@ -83,11 +83,18 @@ msgid "Pictures like one you have, and how similar each is"
 msgstr "가지고 있는 사진과 비슷한 사진, 그리고 각각의 유사도"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:37
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:78
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:83
 msgid "A short tour on the first launch"
 msgstr "처음 실행할 때 보여 주는 짧은 둘러보기"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:61
+msgid ""
+"Rabisco now speaks eleven languages, understands hyphenated words in text "
+"searches and lets AI agents search your pictures through the Model Context "
+"Protocol."
+msgstr "이제 Rabisco가 11개 언어를 지원하고, 텍스트 검색에서 하이픈으로 연결된 단어를 이해하며, AI 에이전트가 Model Context Protocol을 통해 사진을 검색할 수 있습니다."
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
 msgid ""
 "The GNOME Files menu items now come in their own package, rabisco-nautilus, "
 "and work with the Flatpak too: right-click a picture to find similar ones, "
@@ -97,7 +104,7 @@ msgstr ""
 "서도 동작합니다. 사진을 오른쪽 클릭하면 비슷한 사진을 찾고, 폴더를 오른쪽 클"
 "릭하면 그 안에서 스케치로 검색할 수 있습니다."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
 msgid ""
 "Choose the drawing paper: it follows the light or dark style, or stays light "
 "or dark."
@@ -105,19 +112,19 @@ msgstr ""
 "그림 종이를 고를 수 있습니다. 밝은 스타일이나 어두운 스타일을 따르거나, 항상 "
 "밝게 또는 어둡게 둘 수 있습니다."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:68
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:73
 msgid "Searches from a picture leave out pictures that are not like it at all"
 msgstr "사진으로 검색할 때 전혀 비슷하지 않은 사진은 결과에서 뺍니다"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:69
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:74
 msgid "No blinking cursor in the legal notice"
 msgstr "법적 고지에 커서가 깜박이지 않습니다"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:70
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
 msgid "Ready for Flathub"
 msgstr "Flathub 준비 완료"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:76
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
 msgid ""
 "Start from a picture: open, drop or paste one, and see how similar each "
 "result is."
@@ -125,11 +132,11 @@ msgstr ""
 "사진에서 시작하기: 사진을 열거나, 끌어 놓거나, 붙여 넣고 각 결과가 얼마나 비"
 "슷한지 확인하세요."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:79
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:84
 msgid "A new icon, and paper that looks the same in light and dark styles"
 msgstr "새 아이콘, 그리고 밝은 스타일과 어두운 스타일에서 똑같이 보이는 종이"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:85
 msgid ""
 "Every control has a screen reader name; result menus open from the keyboard "
 "and by touch"
@@ -137,18 +144,18 @@ msgstr ""
 "모든 컨트롤에 화면 낭독기용 이름이 있으며, 결과 메뉴를 키보드와 터치로 열 수 "
 "있습니다"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:86
 msgid "GNOME Files brings an open Rabisco window to the front"
 msgstr "파일에서 이미 열려 있는 Rabisco 창을 앞으로 가져옵니다"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:82
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:87
 msgid ""
 "Fixes a crash when ONNX Runtime is installed without its development files"
 msgstr ""
 "ONNX Runtime이 개발 파일 없이 설치되어 있을 때 비정상 종료하던 문제를 고쳤습"
 "니다"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:88
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."

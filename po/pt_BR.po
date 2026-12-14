@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 21:38+0000\n"
+"POT-Creation-Date: 2026-12-14 23:24+0000\n"
 "PO-Revision-Date: 2026-12-14 02:00-0300\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -86,11 +86,18 @@ msgid "Pictures like one you have, and how similar each is"
 msgstr "Imagens parecidas com uma que você tem, e o quanto cada uma se parece"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:37
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:78
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:83
 msgid "A short tour on the first launch"
 msgstr "Um guia rápido na primeira execução"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:61
+msgid ""
+"Rabisco now speaks eleven languages, understands hyphenated words in text "
+"searches and lets AI agents search your pictures through the Model Context "
+"Protocol."
+msgstr "O Rabisco agora fala onze idiomas, entende palavras com hífen nas buscas por texto e permite que agentes de IA pesquisem suas imagens pelo Model Context Protocol."
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
 msgid ""
 "The GNOME Files menu items now come in their own package, rabisco-nautilus, "
 "and work with the Flatpak too: right-click a picture to find similar ones, "
@@ -100,7 +107,7 @@ msgstr ""
 "e também funcionam com o Flatpak: clique com o botão direito numa imagem "
 "para achar outras parecidas, ou numa pasta para buscar nela por esboço."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
 msgid ""
 "Choose the drawing paper: it follows the light or dark style, or stays light "
 "or dark."
@@ -108,21 +115,21 @@ msgstr ""
 "Escolha o papel de desenho: ele segue o estilo claro ou escuro, ou fica "
 "sempre claro ou escuro."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:68
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:73
 msgid "Searches from a picture leave out pictures that are not like it at all"
 msgstr ""
 "Buscas a partir de uma imagem deixam de fora imagens que não se parecem nada "
 "com ela"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:69
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:74
 msgid "No blinking cursor in the legal notice"
 msgstr "Sem cursor piscando no aviso legal"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:70
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
 msgid "Ready for Flathub"
 msgstr "Pronto para o Flathub"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:76
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
 msgid ""
 "Start from a picture: open, drop or paste one, and see how similar each "
 "result is."
@@ -130,11 +137,11 @@ msgstr ""
 "Comece de uma imagem: abra, solte ou cole uma e veja o quanto cada resultado "
 "se parece com ela."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:79
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:84
 msgid "A new icon, and paper that looks the same in light and dark styles"
 msgstr "Um ícone novo e um papel igual nos estilos claro e escuro"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:85
 msgid ""
 "Every control has a screen reader name; result menus open from the keyboard "
 "and by touch"
@@ -142,18 +149,18 @@ msgstr ""
 "Todo controle tem nome para leitores de tela; os menus dos resultados abrem "
 "pelo teclado e pelo toque"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:86
 msgid "GNOME Files brings an open Rabisco window to the front"
 msgstr "O Arquivos traz para a frente uma janela do Rabisco já aberta"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:82
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:87
 msgid ""
 "Fixes a crash when ONNX Runtime is installed without its development files"
 msgstr ""
 "Corrige uma falha quando o ONNX Runtime está instalado sem os arquivos de "
 "desenvolvimento"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:88
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."

@@ -56,6 +56,11 @@
     <binary>rabisco-cli</binary>
   </provides>
   <releases>
+    <release version="0.5.0" date="2026-12-14">
+      <description>
+        <p>Rabisco now speaks eleven languages, understands hyphenated words in text searches and lets AI agents search your pictures through the Model Context Protocol.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-14">
       <description>
         <p>The GNOME Files menu items now come in their own package, rabisco-nautilus, and work with the Flatpak too: right-click a picture to find similar ones, or a folder to search it by sketch.</p>

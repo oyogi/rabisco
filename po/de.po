@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 21:38+0000\n"
+"POT-Creation-Date: 2026-12-14 23:24+0000\n"
 "PO-Revision-Date: 2026-12-14 19:00+0000\n"
 "Last-Translator: Yogi\n"
 "Language-Team: German\n"
@@ -84,11 +84,18 @@ msgid "Pictures like one you have, and how similar each is"
 msgstr "Bilder, die einem vorhandenen ähneln, und wie ähnlich jedes ist"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:37
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:78
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:83
 msgid "A short tour on the first launch"
 msgstr "Eine kurze Einführung beim ersten Start"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:61
+msgid ""
+"Rabisco now speaks eleven languages, understands hyphenated words in text "
+"searches and lets AI agents search your pictures through the Model Context "
+"Protocol."
+msgstr "Rabisco spricht jetzt elf Sprachen, versteht Wörter mit Bindestrich in der Textsuche und lässt KI-Agenten Ihre Bilder über das Model Context Protocol durchsuchen."
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
 msgid ""
 "The GNOME Files menu items now come in their own package, rabisco-nautilus, "
 "and work with the Flatpak too: right-click a picture to find similar ones, "
@@ -99,7 +106,7 @@ msgstr ""
 "rechten Maustaste auf ein Bild, um ähnliche zu finden, oder auf einen "
 "Ordner, um ihn per Skizze zu durchsuchen."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
 msgid ""
 "Choose the drawing paper: it follows the light or dark style, or stays light "
 "or dark."
@@ -107,21 +114,21 @@ msgstr ""
 "Wählen Sie das Zeichenpapier: Es folgt dem hellen oder dunklen Stil oder "
 "bleibt immer hell oder dunkel."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:68
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:73
 msgid "Searches from a picture leave out pictures that are not like it at all"
 msgstr ""
 "Suchen ausgehend von einem Bild lassen Bilder weg, die ihm überhaupt nicht "
 "ähneln"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:69
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:74
 msgid "No blinking cursor in the legal notice"
 msgstr "Kein blinkender Cursor mehr im rechtlichen Hinweis"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:70
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
 msgid "Ready for Flathub"
 msgstr "Bereit für Flathub"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:76
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
 msgid ""
 "Start from a picture: open, drop or paste one, and see how similar each "
 "result is."
@@ -129,13 +136,13 @@ msgstr ""
 "Gehen Sie von einem Bild aus: Öffnen, ablegen oder einfügen und sehen, wie "
 "ähnlich ihm jedes Ergebnis ist."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:79
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:84
 msgid "A new icon, and paper that looks the same in light and dark styles"
 msgstr ""
 "Ein neues Symbol und ein Papier, das im hellen und dunklen Stil gleich "
 "aussieht"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:85
 msgid ""
 "Every control has a screen reader name; result menus open from the keyboard "
 "and by touch"
@@ -143,18 +150,18 @@ msgstr ""
 "Jedes Bedienelement hat einen Namen für Bildschirmleser; Ergebnismenüs "
 "öffnen sich per Tastatur und per Berührung"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:81
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:86
 msgid "GNOME Files brings an open Rabisco window to the front"
 msgstr "Dateien holt ein bereits geöffnetes Rabisco-Fenster in den Vordergrund"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:82
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:87
 msgid ""
 "Fixes a crash when ONNX Runtime is installed without its development files"
 msgstr ""
 "Behebt einen Absturz, wenn ONNX Runtime ohne seine Entwicklungsdateien "
 "installiert ist"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:88
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/oyogi/rabisco/releases/tag/v0.5.0) (2026-12-14)
+
+### Features
+
+* **i18n:** translate into ten more languages: Spanish, French, German, Italian, Chinese, Japanese, Russian, Korean, Polish and Turkish
+* **cli:** let AI agents search pictures over the Model Context Protocol (`rabisco-cli mcp`)
+* **cli:** benchmark text queries in five languages
+
+### Fixes
+
+* **model:** split words at punctuation instead of gluing them, so "água-viva" finds jellyfish
+
 ## [0.4.0](https://github.com/oyogi/rabisco/releases/tag/v0.4.0) (2026-12-14)
 
 ### Features
