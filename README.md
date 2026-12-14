@@ -7,7 +7,7 @@
 **Find any picture by sketching what you remember.**
 
 [![CI](https://github.com/oyogi/rabisco/actions/workflows/ci.yml/badge.svg)](https://github.com/oyogi/rabisco/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/oyogi/rabisco)](https://github.com/oyogi/rabisco/releases)
+[![Release](https://img.shields.io/github/v/release/oyogi/rabisco?sort=semver)](https://github.com/oyogi/rabisco/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 <picture>
