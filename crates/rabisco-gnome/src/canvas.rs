@@ -13,6 +13,8 @@ use gtk::{gdk, glib, graphene, gsk, prelude::*};
 use rabisco_core::{RgbaImage, Sketch, Stroke};
 
 pub const INK: [u8; 3] = [0, 0, 0];
+/// how ink looks on screen: dark, slightly warm.
+const PENCIL: (f32, f32, f32) = (0.141, 0.122, 0.192);
 const PEN_WIDTH: f32 = 0.006;
 const BRUSH_WIDTH: f32 = 0.05;
 const ERASER_RADIUS: f32 = 14.0;
@@ -105,8 +107,11 @@ mod imp {
                 return;
             }
             let dark = adw::StyleManager::default().is_dark();
-            let ink = obj.color();
-            let paper = if dark { gdk::RGBA::new(0.16, 0.16, 0.18, 1.0) } else { gdk::RGBA::new(1.0, 1.0, 0.992, 1.0) };
+            let (r, g, b) = PENCIL;
+            let pencil = |alpha: f32| gdk::RGBA::new(r, g, b, alpha);
+            // dimmer paper in dark mode, so it does not glare
+            let paper =
+                if dark { gdk::RGBA::new(0.85, 0.845, 0.83, 1.0) } else { gdk::RGBA::new(1.0, 1.0, 0.992, 1.0) };
             let rect = graphene::Rect::new(0.0, 0.0, w, h);
             let rounded = gsk::RoundedRect::from_rect(rect, CORNER);
 
@@ -114,8 +119,7 @@ mod imp {
             snapshot.push_rounded_clip(&rounded);
             snapshot.append_color(&paper, &rect);
 
-            // A faint dot grid, like a sketchbook page.
-            let dot = gdk::RGBA::new(ink.red(), ink.green(), ink.blue(), if dark { 0.10 } else { 0.08 });
+            let dot = pencil(0.09);
             let step = 24.0;
             let mut y = step;
             while y < h {
@@ -131,20 +135,28 @@ mod imp {
             let current = self.current.borrow();
             for stroke in strokes.iter().chain(current.iter()) {
                 let Some(path) = path(stroke, w, h) else { continue };
+                let width = (stroke.width * w).max(1.5);
+                let line = |width: f32| {
+                    let line = gsk::Stroke::new(width);
+                    line.set_line_cap(gsk::LineCap::Round);
+                    line.set_line_join(gsk::LineJoin::Round);
+                    line
+                };
                 let color = if stroke.color == INK {
-                    ink
+                    pencil(1.0)
                 } else {
                     let [r, g, b] = stroke.color.map(|c| f32::from(c) / 255.0);
                     gdk::RGBA::new(r, g, b, 1.0)
                 };
-                let line = gsk::Stroke::new((stroke.width * w).max(1.5));
-                line.set_line_cap(gsk::LineCap::Round);
-                line.set_line_join(gsk::LineJoin::Round);
-                snapshot.append_stroke(&path, &line, &color);
+                if stroke.color.iter().all(|&c| c > 230) {
+                    // white paint needs an edge to show on white paper
+                    snapshot.append_stroke(&path, &line(width + 2.0), &pencil(0.25));
+                }
+                snapshot.append_stroke(&path, &line(width), &color);
             }
             snapshot.pop();
 
-            let edge = gdk::RGBA::new(ink.red(), ink.green(), ink.blue(), 0.12);
+            let edge = pencil(0.12);
             snapshot.append_border(&rounded, &[1.0; 4], &[edge; 4]);
         }
     }
