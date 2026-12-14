@@ -4,19 +4,20 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Rabisco</name>
-  <summary>Find pictures by sketching what you remember</summary>
+  <summary>Find pictures by sketching</summary>
   <description>
     <p>Forgot the file name but remember the picture? Draw it. Rabisco finds the pictures in your folders that match a rough sketch: outlines where they were, colours where they were and, optionally, a few words in any language.</p>
     <ul>
       <li>Results update while you draw</li>
-      <li>Find similar pictures straight from GNOME Files</li>
+      <li>Start from a picture you have and see how similar each result is</li>
+      <li>Open a picture with Rabisco from GNOME Files to find similar ones</li>
       <li>Search by description from the Activities overview</li>
       <li>Works offline: your pictures never leave your computer</li>
     </ul>
   </description>
   <launchable type="desktop-id">@app_id@.desktop</launchable>
   <developer id="io.github.oyogi">
-    <name>Yogi</name>
+    <name>Yogi Nam</name>
   </developer>
   <url type="homepage">https://github.com/oyogi/rabisco</url>
   <url type="bugtracker">https://github.com/oyogi/rabisco/issues</url>
@@ -31,11 +32,15 @@
       <image>https://raw.githubusercontent.com/oyogi/rabisco/main/data/screenshots/similar.png</image>
       <caption>Pictures like one you have, and how similar each is</caption>
     </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/oyogi/rabisco/main/data/screenshots/tour.png</image>
+      <caption>A short tour on the first launch</caption>
+    </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <branding>
-    <color type="primary" scheme_preference="light">#f9f06b</color>
-    <color type="primary" scheme_preference="dark">#5e5c64</color>
+    <color type="primary" scheme_preference="light">#99c1f1</color>
+    <color type="primary" scheme_preference="dark">#1a5fb4</color>
   </branding>
   <requires>
     <display_length compare="ge">360</display_length>

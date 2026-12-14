@@ -27,7 +27,7 @@ pub fn start(window: &Window) {
         _ => adw::ColorScheme::Default,
     };
     adw::StyleManager::default().set_color_scheme(scheme);
-    window.set_default_size(1280, 800);
+    window.set_default_size(1000, 700);
     if let Some(sketch) = sketch {
         let sketch =
             serde_json::from_slice(&std::fs::read(sketch).expect("readable demo sketch")).expect("valid sketch");
