@@ -9,9 +9,13 @@ its name. File managers search names; Rabisco searches the pictures.
 | GNOME | Native look and behaviour, low resource use |
 | Developers | An engine reusable on other platforms |
 
+*Table 1. Stakeholders. Source: Yogi Nam (2026).*
+
 ## Use cases
 
 ![Use case diagram](diagrams/use-cases.drawio.svg)
+
+*Figure 1. Use cases. Source: Yogi Nam (2026).*
 
 ## Functional requirements
 
@@ -29,6 +33,9 @@ its name. File managers search names; Rabisco searches the pictures.
 | FR-10 | Open, show in folder, copy and drag results | Should | manual |
 | FR-11 | Command-line interface | Should | CLI |
 | FR-12 | First-run tour of drawing, GNOME Files and Activities | Could | manual |
+| FR-13 | Paper that follows the style, or always light or dark | Could | manual |
+
+*Table 2. Functional requirements (MoSCoW priority). Source: Yogi Nam (2026).*
 
 ## Quality requirements
 
@@ -45,29 +52,12 @@ its name. File managers search names; Rabisco searches the pictures.
 | NFR-9 | Accessibility | every control named for screen readers; menus from keyboard and touch | `build-aux/a11y-check.py` |
 | NFR-10 | Translations | every string translatable | pt-BR 100 % |
 
+*Table 3. Quality requirements, with the values measured on a 15 W laptop. Source: Yogi Nam (2026).*
+
 ## Priorities
 
-```mermaid
-quadrantChart
-    title Value and effort
-    x-axis Low effort --> High effort
-    y-axis Low value --> High value
-    quadrant-1 Core bets
-    quadrant-2 Quick wins
-    quadrant-3 Nice to have
-    quadrant-4 Reconsider
-    FR-1 sketch: [0.85, 0.95]
-    FR-2 colour: [0.45, 0.80]
-    FR-3 text: [0.70, 0.65]
-    FR-4 similar: [0.30, 0.75]
-    FR-12 tour: [0.25, 0.35]
-    FR-5 live: [0.35, 0.90]
-    FR-6 incremental: [0.55, 0.85]
-    FR-7 scope: [0.15, 0.55]
-    FR-8 Files: [0.30, 0.88]
-    FR-9 Activities: [0.40, 0.45]
-    FR-10 results: [0.25, 0.60]
-    FR-11 CLI: [0.20, 0.35]
-```
+![Requirements placed by value and effort](diagrams/priorities.drawio.svg)
+
+*Figure 2. Value and effort of each functional requirement. Source: Yogi Nam (2026).*
 
 **Out of scope for 0.1:** video, cloud storage, faces, editing pictures.

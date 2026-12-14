@@ -33,5 +33,5 @@ Add the language to `po/LINGUAS`, then `meson compile -C build rabisco-update-po
 
 ## Diagrams
 
-Open any `docs/diagrams/*.drawio.svg` in [diagrams.net](https://app.diagrams.net)
-and save as `.drawio.svg`: the file stays both editable and viewable.
+`docs/diagrams` follows the code: a change that alters the structure updates
+its diagram in the same commit.

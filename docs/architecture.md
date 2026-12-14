@@ -3,12 +3,13 @@
 Rabisco is a Rust engine with thin platform frontends. The engine turns a
 drawing, a picture or a phrase into three cues (*what*, *where the outlines
 are*, *where the colours are*), ranks a memory-mapped index with them, and
-never touches the network. Diagrams are UML 2.5 and editable: open any
-`.drawio.svg` in [diagrams.net](https://app.diagrams.net).
+never touches the network.
 
 ## Components
 
 ![Component diagram](diagrams/components.drawio.svg)
+
+*Figure 1. Components (UML 2.5). Source: Yogi Nam (2026).*
 
 | Crate | Responsibility | Depends on | Runs on |
 |-------|----------------|------------|---------|
@@ -19,9 +20,13 @@ never touches the network. Diagrams are UML 2.5 and editable: open any
 | `rabisco-gnome` | GTK 4 + libadwaita app, Shell search provider | library | GNOME |
 | `nautilus/` | GNOME Files menu items (C) | — (D-Bus only) | GNOME Files |
 
+*Table 1. Crates and their boundaries. Source: Yogi Nam (2026).*
+
 ## Domain model
 
 ![Class diagram](diagrams/classes.drawio.svg)
+
+*Figure 2. Domain model (UML 2.5 class diagram). Source: Yogi Nam (2026).*
 
 ## Searching while drawing
 
@@ -31,6 +36,8 @@ superseded, so the UI never shows stale matches.
 
 ![Sequence diagram](diagrams/sequence-search.drawio.svg)
 
+*Figure 3. A search while drawing (UML 2.5 sequence diagram). Source: Yogi Nam (2026).*
+
 ## Ranking
 
 Each cue scores every candidate, scores are standardised (z-scores) over the
@@ -39,25 +46,33 @@ unrelated units comparable and lets any subset of cues be present.
 
 | Cue | Descriptor | Size | Score |
 |-----|-----------|-----:|-------|
-| Semantic | SigLIP 2 embedding, `i8` + scale | 772 B | cosine; queries centred on their modality's mean ([ADR 4](adr/0004-close-the-modality-gap-at-query-time.md)) |
+| Semantic | SigLIP 2 embedding, `i8` + scale | 772 B | cosine; queries centred on their modality's mean |
 | Shape | 6 orientations × 32 × 32 edge bits, dilated | 768 B | matches minus chance, binomial z-score |
 | Colour | 12 × 12 CIE L\*a\*b\* grid | 432 B | painted cells only, best of 3 × 3 neighbours, Gaussian in ΔE |
 
+*Table 2. The three cues. Source: Yogi Nam (2026).*
+
 Default weights (semantic 1, shape 0.3, colour 1, text 1) were picked on the
-validation split; see [benchmarks](benchmarks.md).
+validation split; see [benchmarks](benchmarks.md). A search that starts from a
+picture also scores that picture as if it were in the index: its fused score is
+100 %, so every result gets a similarity that follows the ranking.
 
 ## Indexing
 
 ![Activity diagram](diagrams/activity-indexing.drawio.svg)
 
+*Figure 4. Indexing (UML 2.5 activity diagram). Source: Yogi Nam (2026).*
+
 ## Deployment
 
 ![Deployment diagram](diagrams/deployment.drawio.svg)
 
+*Figure 5. Deployment on a GNOME desktop (UML 2.5). Source: Yogi Nam (2026).*
+
 ## Index file
 
 One file, columns aligned to 64 bytes, read through a memory map and replaced
-atomically ([ADR 5](adr/0005-one-memory-mapped-index-file.md)).
+atomically.
 
 | Section | Type | Per picture |
 |---------|------|-------------|
@@ -68,9 +83,21 @@ atomically ([ADR 5](adr/0005-one-memory-mapped-index-file.md)).
 | shape | `u64` × 96 | 768 |
 | colour | `u8` × 432 | 432 |
 
+*Table 3. Index file layout. Source: Yogi Nam (2026).*
+
 Readers validate every bound before use; a truncated or foreign file is
 rejected, never trusted.
 
 ## Decisions
 
-See [ADRs](adr/README.md).
+| Decision | Why | Consequence |
+|----------|-----|-------------|
+| Rust engine, thin frontends | One tested engine for desktop, web and mobile; the core has no I/O | The core builds for `wasm32` and Android unchanged |
+| SigLIP 2 ViT-B/32, 256 px | Most accurate of five encoders on memory recall ([Table 3](benchmarks.md#choosing-the-encoder)); multilingual text | Text search in Portuguese and other languages |
+| 8-bit weights, float activations | Dynamic int8 fell to cosine 0.77 (activation outliers) | Cosine 0.9997 to the float model; the 256k-token table is memory-mapped |
+| Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles; photo embeddings never change |
+| One memory-mapped, immutable index file | Append-mostly data that fits in memory; no database needed | Instant opening, no locks, atomic updates |
+| No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused; D-Bus activation for the Shell |
+| GNOME Files extension in C | Extensions load into GNOME Files itself | No interpreter in the file manager; Flatpak builds use "Open With" instead |
+
+*Table 4. Architecture decisions. Source: Yogi Nam (2026).*

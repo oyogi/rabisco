@@ -15,7 +15,8 @@ for GNOME Files, and Python tooling that builds the model bundle.
 | `nautilus/` | GNOME Files extension (C); only launches the app |
 | `data/`, `po/` | Desktop integration files; translations |
 | `ml/` | Model export and sweeps (`uv`) |
-| `docs/` | Requirements, architecture (`.drawio.svg`), ADRs, testing, benchmarks |
+| `build-aux/flatpak` | Flathub manifest, ONNX Runtime from source, offline crate sources |
+| `docs/` | Requirements, architecture and decisions, testing, benchmarks; diagrams in `docs/diagrams` (draw.io) |
 
 ## Commands
 
@@ -43,7 +44,8 @@ The GNOME crate needs GTK headers: see `.claude/skills/gnome-build`.
 
 - Conventional Commits; scopes `core`, `model`, `library`, `cli`, `gnome`, `nautilus`, `ml`, `build`, `ci`.
 - Zero clippy warnings (pedantic); `rustfmt` with `max_width = 120`.
-- Documentation is short: tables before prose. Edit diagrams in diagrams.net.
+- Documentation is short: tables before prose; every table and figure has a numbered caption ending in "Source: Yogi Nam (2026)." No Mermaid or text diagrams: draw an image in draw.io.
+- Diagrams follow the code: a change that alters structure updates its `docs/diagrams/*.drawio.svg` in the same commit.
 
 ## Done means
 

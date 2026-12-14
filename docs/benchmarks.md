@@ -20,6 +20,8 @@ of its category.
 | Semantic, modality gap closed | 13.2 % | 55.4 % | 86.7 % | 9 |
 | **+ shape (default)** | **17.2 %** | **59.0 %** | **88.0 %** | **8** |
 
+*Table 1. Sketch queries, test split. Source: Yogi Nam (2026), on the Sketchy database.*
+
 Shape weight 0.3 was the best of `0, 0.1 … 1` on validation (Top-1 15.4 → 21.5 %).
 
 ## Colour paintings (test split)
@@ -31,6 +33,8 @@ slightly misplaced: a stand-in for "it was blue on top and brown below".
 |------|-------:|------------:|
 | Semantic + shape | 1.4 % | 1,086 |
 | **+ colour, weight 1 (default)** | **6.0 %** | **502** |
+
+*Table 2. Colour paintings, test split. Source: Yogi Nam (2026), on the Sketchy database.*
 
 Colour turns an uninformative query into a useful one; weight 1 was the knee
 of the validation sweep.
@@ -47,6 +51,8 @@ Semantic cue only, modality gap closed, same protocol:
 | DataComp CLIP ViT-B/32, 256 px | MIT | 12.2 % | 49.9 % |
 | **SigLIP 2 ViT-B/32, 256 px** | **Apache-2.0** | **12.2 %** | **55.3 %** |
 
+*Table 3. Candidate encoders, semantic cue only. Source: Yogi Nam (2026), on the Sketchy database.*
+
 Measured in PyTorch (`ml/`) before export; the shipped 8-bit model keeps a
 cosine of 0.9997 to it.
 
@@ -60,6 +66,8 @@ cosine of 0.9997 to it.
 | Peak memory, GNOME app: sketch / sketch + text | 330 MB / 434 MB |
 | GNOME app 90 s after the last search (encoders unloaded) | 149 MB |
 | Indexing, cold (no desktop thumbnails) | 7–11 pictures/s |
+
+*Table 4. Cost on an Intel Core i5-1335U (15 W). Source: Yogi Nam (2026).*
 
 ## Reproduce
 

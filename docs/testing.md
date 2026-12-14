@@ -12,14 +12,11 @@
 | Accessibility | every visible control has a screen-reader name | `build-aux/a11y-check.py` (AT-SPI, running app) | before releases |
 | Accuracy | Sketchy memory recall; colour paintings | `rabisco-cli bench` | before changing descriptors or weights |
 
-```text
-                ▲ fewer, slower, broader
-   benchmark    │  Sketchy recall, colour paintings
-   parity       │  Rust ≡ PyTorch
-   integration  │  decoding, thumbnails, scans, Meson validation
-   unit + prop  │  descriptors, index, ranking, tokenizer, kernels
-                ▼ many, fast, focused
-```
+*Table 1. Test levels. Source: Yogi Nam (2026).*
+
+![Test levels from many and fast to few and broad](diagrams/testing-pyramid.drawio.svg)
+
+*Figure 1. Test pyramid. Source: Yogi Nam (2026).*
 
 ## Run
 

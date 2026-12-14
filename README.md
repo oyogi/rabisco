@@ -15,6 +15,8 @@
   <img src="data/screenshots/main.png" alt="Rabisco: a sketch of a laptop on a wooden desk, and the photos it found">
 </picture>
 
+<sub><em>Figure 1. Finding photos of a laptop from a sketch. Source: Yogi Nam (2026); photos from Unsplash.</em></sub>
+
 </div>
 
 Forgot the file name but remember the picture? Draw it: outlines where they
@@ -33,6 +35,8 @@ your computer.
 | Inside the file manager and desktop search | ✓ | – | – | – |
 | Runs on a laptop, no server | ✓ | ✓ | ✓ | – |
 
+*Table 1. Rabisco and similar tools. Source: Yogi Nam (2026), from each project's documentation.*
+
 - **Three cues, one ranking.** A SigLIP 2 embedding says *what* is drawn, an
   oriented-edge map says *where the outlines are*, a colour grid says *where
   the colours are*. Scores are standardised and fused, so any mix works.
@@ -47,13 +51,13 @@ your computer.
 
 ## Accuracy
 
-Finding the exact photo among 2,501, from a sketch drawn from memory:
-
 | Cues | Top-1 | Top-10 | Median rank |
 |------|------:|-------:|------------:|
 | Semantic only (CLIP-style) | 6.7 % | 37.3 % | 22 |
 | + modality gap closed | 13.2 % | 55.4 % | 9 |
 | **+ shape (Rabisco)** | **17.2 %** | **59.0 %** | **8** |
+
+*Table 2. Finding the exact photo among 2,501 from a sketch drawn from memory. Source: Yogi Nam (2026), on the Sketchy database.*
 
 Protocol, model selection and costs: [benchmarks](docs/benchmarks.md).
 
@@ -72,6 +76,8 @@ build-aux/fetch-model.sh models
 meson setup build -Dmodel=models/siglip2-b32-256-w8
 meson compile -C build && sudo meson install -C build
 ```
+
+**Flatpak** (GNOME 51 SDK): `flatpak run org.flatpak.Builder --user --install build build-aux/flatpak/io.github.oyogi.Rabisco.yml`
 
 ## Use
 
@@ -92,20 +98,15 @@ meson compile -C build && sudo meson install -C build
 
 ## How it works
 
-```mermaid
-flowchart LR
-    S([sketch]) --> E[SigLIP 2<br>8-bit] --> G[minus sketch mean]
-    S --> H[oriented edges]
-    S --> C[painted colours]
-    G & H & C --> Z[z-score fusion] --> R([ranked pictures])
-    I[(index.rbx<br>memory-mapped)] --> Z
-```
+![A sketch becomes three cues that rank the memory-mapped index](docs/diagrams/pipeline.drawio.svg)
+
+*Figure 2. How a search runs. Source: Yogi Nam (2026).*
 
 Rust engine, platform-neutral core, thin frontends.
 [Architecture](docs/architecture.md) ·
 [requirements](docs/requirements.md) ·
 [testing](docs/testing.md) ·
-[decisions](docs/adr/README.md) ·
+[decisions](docs/architecture.md#decisions) ·
 [contributing](CONTRIBUTING.md)
 
 ## Credits
