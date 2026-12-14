@@ -1,0 +1,29 @@
+[package]
+name = "rabisco-library"
+description = "Indexes picture folders incrementally and answers sketch, picture and text queries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+rabisco-core.workspace = true
+rabisco-model.workspace = true
+image = { workspace = true, features = ["png", "webp", "gif", "bmp", "tiff"] }
+jpeg-decoder.workspace = true
+md5 = "0.8"
+memmap2.workspace = true
+png = "0.18"
+rayon.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+walkdir = "3.1"
+
+[dev-dependencies]
+image = { workspace = true, features = ["jpeg", "png"] }
+tempfile = "3"
+
+[lints]
+workspace = true
