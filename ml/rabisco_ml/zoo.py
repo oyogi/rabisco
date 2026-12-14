@@ -1,0 +1,107 @@
+"""Candidate image encoders, behind one tiny interface."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+
+CACHE = Path(os.environ.get("RABISCO_DEV_CACHE", "~/.cache/rabisco-dev")).expanduser()
+
+# name -> (loader, args). Licenses are all permissive (MIT / Apache-2.0).
+CANDIDATES: dict[str, tuple[str, tuple[str, str]]] = {
+    "openai-b32": ("open_clip", ("ViT-B-32-quickgelu", "openai")),
+    "laion-b32": ("open_clip", ("ViT-B-32", "laion2b_s34b_b79k")),
+    "datacomp-b32": ("open_clip", ("ViT-B-32", "datacomp_xl_s13b_b90k")),
+    "datacomp-b32-256": ("open_clip", ("ViT-B-32-256", "datacomp_s34b_b86k")),
+    "metaclip-b32": ("open_clip", ("ViT-B-32-quickgelu", "metaclip_fullcc")),
+    "datacomp-b16": ("open_clip", ("ViT-B-16", "datacomp_xl_s13b_b90k")),
+    "dfn-b16": ("open_clip", ("ViT-B-16", "dfn2b")),
+    "siglip2-b32": ("open_clip", ("ViT-B-32-SigLIP2-256", "webli")),
+    "siglip2-b16": ("open_clip", ("ViT-B-16-SigLIP2", "webli")),
+    "tinyclip-40m32": ("hf", ("wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M", "")),
+    "tinyclip-8m16": ("hf", ("wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M", "")),
+}
+
+
+@dataclass
+class Encoder:
+    name: str
+    preprocess: Callable[[Image.Image], torch.Tensor]
+    forward: Callable[[torch.Tensor], torch.Tensor]
+    params: int
+    module: torch.nn.Module  # normalised pixels -> unnormalised embedding
+
+    @torch.inference_mode()
+    def embed(
+        self,
+        paths: Sequence[Path],
+        transform: Callable[[Image.Image], Image.Image] | None = None,
+        batch: int = 64,
+    ) -> np.ndarray:
+        out = []
+        for i in range(0, len(paths), batch):
+            images = [Image.open(p).convert("RGB") for p in paths[i : i + batch]]
+            if transform:
+                images = [transform(im) for im in images]
+            x = torch.stack([self.preprocess(im) for im in images])
+            out.append(torch.nn.functional.normalize(self.forward(x), dim=-1).float().numpy())
+        return np.concatenate(out)
+
+
+def load(name: str) -> Encoder:
+    kind, (arch, tag) = CANDIDATES[name]
+    torch.set_num_threads(os.cpu_count() or 4)
+    if kind == "open_clip":
+        import open_clip
+
+        model, _, preprocess = open_clip.create_model_and_transforms(arch, pretrained=tag)
+        model.eval()
+        params = sum(p.numel() for p in model.visual.parameters())
+        return Encoder(name, preprocess, model.encode_image, params, model.visual)
+
+    from transformers import CLIPModel, CLIPProcessor
+
+    model = CLIPModel.from_pretrained(arch).eval()
+    processor = CLIPProcessor.from_pretrained(arch)
+
+    def preprocess(im: Image.Image) -> torch.Tensor:
+        return processor(images=im, return_tensors="pt")["pixel_values"][0]
+
+    def forward(x: torch.Tensor) -> torch.Tensor:
+        out = model.get_image_features(pixel_values=x)
+        return out if isinstance(out, torch.Tensor) else out.pooler_output
+
+    class Visual(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.model = model
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return forward(x)
+
+    params = sum(p.numel() for p in model.vision_model.parameters())
+    return Encoder(name, preprocess, forward, params, Visual())
+
+
+def cached_embeddings(
+    encoder_name: str,
+    paths: Sequence[Path],
+    transform: Callable[[Image.Image], Image.Image] | None = None,
+    tag: str = "raw",
+) -> np.ndarray:
+    """Embed ``paths`` once and memoise the result on disk."""
+    key = hashlib.sha1("\n".join(map(str, paths)).encode()).hexdigest()[:12]
+    file = CACHE / "emb" / encoder_name / f"{tag}-{key}.npy"
+    if file.exists():
+        return np.load(file)
+    emb = load(encoder_name).embed(paths, transform)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    np.save(file, emb)
+    return emb
