@@ -78,7 +78,11 @@ fn handle(app: &Application, method: &str, params: &glib::Variant, invocation: g
             invocation.return_value(None);
         }
         "LaunchSearch" => {
-            app.activate();
+            // Continue the search in the app, with the words already typed.
+            let (terms, _) = params.get::<(Vec<String>, u32)>().unwrap_or_default();
+            let window = app.main_window();
+            window.set_description(&terms.join(" "));
+            window.present();
             invocation.return_value(None);
         }
         _ => invocation.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method),

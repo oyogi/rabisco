@@ -463,7 +463,6 @@ impl Window {
         self.imp().canvas.load(sketch.strokes);
     }
 
-    #[cfg_attr(not(feature = "screenshots"), allow(dead_code))]
     pub fn set_description(&self, text: &str) {
         self.imp().description.set_text(text);
     }
