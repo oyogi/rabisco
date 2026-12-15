@@ -13,6 +13,7 @@
       <li>Start from a picture you have and see how similar each result is</li>
       <li>Right-click a picture or a folder in GNOME Files to search from there</li>
       <li>Search by description from the Activities overview</li>
+      <li>Reads JPEG, PNG, WebP, HEIC, AVIF, JPEG XL, GIF, BMP and TIFF pictures</li>
       <li>Works offline: your pictures never leave your computer</li>
     </ul>
   </description>

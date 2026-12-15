@@ -14,9 +14,11 @@
 * **gnome:** undo, redo and Ctrl+Delete edit the description while typing it
 * **gnome:** one dialog at a time
 * **gnome:** About shows what was changed in the model
+* **data:** the store page lists the picture formats, and GNOME Files offers Rabisco for JPEG XL
 
 ### Documentation
 
+* the picture formats Rabisco reads, with their extensions
 * charts anyone can read, in the benchmarks and the requirements
 * the comparison with other apps is dated and recommends trying them
 * install from the release bundle
