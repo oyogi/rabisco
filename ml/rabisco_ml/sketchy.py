@@ -32,7 +32,7 @@ class Sketchy:
 def load(root: Path = DEFAULT_ROOT, split: str = "test", per_photo: int = 99) -> Sketchy:
     """load the whole gallery plus the sketches of one deterministic split.
 
-    photos are sorted per category; index ``i % 10 == 0`` is *test* and
+    photos are sorted per category. index ``i % 10 == 0`` is *test* and
     ``i % 10 == 1`` is *val*, so the two never overlap.
     """
     remainder = {"test": 0, "val": 1}[split]

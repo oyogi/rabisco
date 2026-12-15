@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-# the gnome frontend needs gtk development files; everything else builds anywhere.
+# the gnome frontend needs gtk development files, and everything else builds anywhere.
 default-members = [
     "crates/rabisco-core",
     "crates/rabisco-model",
