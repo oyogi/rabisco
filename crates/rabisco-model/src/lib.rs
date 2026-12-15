@@ -138,6 +138,10 @@ impl Model {
             .map_err(ort::Error::from)?
             .with_intra_threads(self.threads)
             .map_err(ort::Error::from)?
+            // idle threads sleep instead of spinning: a busy-wait would burn
+            // every core while pictures decode between batches.
+            .with_intra_op_spinning(false)
+            .map_err(ort::Error::from)?
             .commit_from_file(self.dir.join(file))?)
     }
 

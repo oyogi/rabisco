@@ -3,6 +3,7 @@
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
+use std::sync::{Condvar, Mutex};
 
 use rabisco_core::RgbImage;
 
@@ -10,6 +11,36 @@ use rabisco_core::RgbImage;
 pub const TARGET: u32 = 256;
 /// refuse absurd dimensions (decompression bombs).
 const MAX_PIXELS: u64 = 200_000_000;
+/// formats without scaled decoding hold ~4 bytes per pixel until shrunk, so
+/// full-size decodes share a budget, whatever the thread count: small ones run
+/// side by side, large ones take turns (~100 mb in flight at most).
+const BUDGET_PIXELS: u64 = 24_000_000;
+
+static IN_FLIGHT: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
+
+/// a share of the decoding budget, returned on drop.
+pub(crate) struct Share(u64);
+
+impl Share {
+    pub(crate) fn take(pixels: u64) -> Self {
+        let (used, freed) = &IN_FLIGHT;
+        let mut n = used.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        // a picture larger than the whole budget waits until it runs alone.
+        while *n > 0 && *n + pixels > BUDGET_PIXELS {
+            n = freed.wait(n).unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        *n += pixels;
+        Self(pixels)
+    }
+}
+
+impl Drop for Share {
+    fn drop(&mut self) {
+        let (used, freed) = &IN_FLIGHT;
+        *used.lock().unwrap_or_else(std::sync::PoisonError::into_inner) -= self.0;
+        freed.notify_all();
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum DecodeError {
@@ -84,19 +115,21 @@ fn load_other(path: &Path) -> Result<Decoded, DecodeError> {
     use image::ImageDecoder;
     let mut decoder = image::ImageReader::open(path)?.with_guessed_format()?.into_decoder()?;
     let (w, h) = decoder.dimensions();
-    if u64::from(w) * u64::from(h) > MAX_PIXELS {
+    let pixels = u64::from(w) * u64::from(h);
+    if pixels > MAX_PIXELS {
         return Err(DecodeError::TooLarge);
     }
+    let _share = Share::take(pixels);
     let orientation = decoder.orientation()?;
     let mut img = image::DynamicImage::from_decoder(decoder)?;
     img.apply_orientation(orientation);
     let (width, height) = (img.width(), img.height());
     let rgb = if img.color().has_alpha() {
-        let rgba = img.to_rgba8();
+        let rgba = img.into_rgba8();
         let over = |c: u8, a: u8| ((u16::from(c) * u16::from(a) + 255 * (255 - u16::from(a))) / 255) as u8;
         rgba.pixels().flat_map(|p| [over(p[0], p[3]), over(p[1], p[3]), over(p[2], p[3])]).collect()
     } else {
-        img.to_rgb8().into_raw()
+        img.into_rgb8().into_raw()
     };
     let image = RgbImage::from_raw(width, height, rgb).ok_or(DecodeError::Unsupported)?;
     Ok(Decoded { image: shrink(image), width, height })
