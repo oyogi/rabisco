@@ -1,10 +1,13 @@
 # rabisco for gnome files: "find similar pictures" on a picture, "search by
 # sketch…" on a folder. rabisco writes this file, with the labels in your
-# language, into ~/.local/share/nautilus-python/extensions; it only hands the
+# language, into ~/.local/share/nautilus-python/extensions. it only hands the
 # file to the app.
 #
 # SPDX-License-Identifier: MIT
 
+from __future__ import annotations
+
+import contextlib
 import os
 from pathlib import Path
 
@@ -27,17 +30,15 @@ DOCUMENTS_PATH = "/org/freedesktop/portal/documents"
 SHARE_FOLDER = 1 | 2 | 4 | 8
 
 # tells rabisco that gnome files has loaded this extension
-try:
+with contextlib.suppress(OSError):
     Path(__file__).with_suffix(".loaded").touch()
-except OSError:
-    pass
 
 
-def rabisco():
+def rabisco() -> Gio.DesktopAppInfo | None:
     return Gio.DesktopAppInfo.new(APP_ID + ".desktop")
 
 
-def folder_uri(folder, flatpak_id):
+def folder_uri(folder: Gio.File, flatpak_id: str) -> str:
     # gio hands pictures to a flatpak'ed app through the document portal, but
     # not folders: share those read-only here.
     uri = folder.get_uri()
@@ -72,27 +73,24 @@ def folder_uri(folder, flatpak_id):
         )
     except (OSError, TypeError, GLib.Error):
         return uri
-    doc_id = reply.unpack()[0][0]
+    doc_id: str = reply.unpack()[0][0]
     if not doc_id:
         # the app can read the folder already
         return uri
-    mount = bytes(mount).rstrip(b"\0").decode()
-    return GLib.filename_to_uri(
-        os.path.join(mount, doc_id, folder.get_basename()), None
-    )
+    shared = Path(bytes(mount).rstrip(b"\0").decode()) / doc_id / folder.get_basename()
+    return GLib.filename_to_uri(str(shared), None)
 
 
-def launch(_item, file):
+def launch(_item: Nautilus.MenuItem, file: Nautilus.FileInfo) -> None:
     app = rabisco()
     if app is None:
         return
     location = file.get_location()
     flatpak_id = app.get_string("X-Flatpak")
-    uri = (
-        folder_uri(location, flatpak_id)
-        if flatpak_id and file.is_directory()
-        else location.get_uri()
-    )
+    if flatpak_id and file.is_directory():
+        uri = folder_uri(location, flatpak_id)
+    else:
+        uri = location.get_uri()
     display = Gdk.Display.get_default()
     # the launch context carries the activation token, so rabisco comes to the front
     context = display.get_app_launch_context() if display else None
@@ -102,26 +100,25 @@ def launch(_item, file):
         print(f"rabisco: {e.message}")
 
 
-def item(name, label, file):
+def item(name: str, label: str, file: Nautilus.FileInfo) -> Nautilus.MenuItem:
     menu_item = Nautilus.MenuItem(name=name, label=label)
     menu_item.connect("activate", launch, file)
     return menu_item
 
 
 class RabiscoMenuProvider(GObject.GObject, Nautilus.MenuProvider):
-    def get_file_items(self, files):
+    def get_file_items(self, files: list[Nautilus.FileInfo]) -> list[Nautilus.MenuItem]:
         if len(files) != 1 or rabisco() is None:
             return []
         file = files[0]
         if file.is_directory():
             return [item("Rabisco::SketchIn", SKETCH, file)]
-        if (file.get_mime_type() or "").startswith(
-            "image/"
-        ) and file.get_location().is_native():
+        is_picture = (file.get_mime_type() or "").startswith("image/")
+        if is_picture and file.get_location().is_native():
             return [item("Rabisco::Similar", SIMILAR, file)]
         return []
 
-    def get_background_items(self, folder):
+    def get_background_items(self, folder: Nautilus.FileInfo) -> list[Nautilus.MenuItem]:
         if rabisco() is None or not folder.get_location().is_native():
             return []
         return [item("Rabisco::SketchHere", SKETCH, folder)]

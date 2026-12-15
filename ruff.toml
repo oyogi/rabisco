@@ -1,0 +1,13 @@
+# one style for every python file: the model tooling (ml/), the build scripts
+# (build-aux/) and the gnome files extension (nautilus/).
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ANN", "RUF", "PTH", "N"]
+ignore = ["ANN401"]
+
+[lint.per-file-ignores]
+# gi needs require_version before its imports
+"nautilus/*.py" = ["E402"]
+"build-aux/a11y-check.py" = ["E402"]

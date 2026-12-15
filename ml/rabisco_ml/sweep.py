@@ -22,7 +22,8 @@ def unit(x: np.ndarray) -> np.ndarray:
 def report(queries: np.ndarray, gallery: np.ndarray, target: np.ndarray) -> str:
     sim = queries @ gallery.T
     rank = (sim > sim[np.arange(len(queries)), target][:, None]).sum(1)
-    return f"top-1 {(rank < 1).mean():6.1%}  top-10 {(rank < 10).mean():6.1%}  median rank {np.median(rank) + 1:5.0f}"
+    top1, top10 = (rank < 1).mean(), (rank < 10).mean()
+    return f"top-1 {top1:6.1%}  top-10 {top10:6.1%}  median rank {np.median(rank) + 1:5.0f}"
 
 
 def main(names: list[str]) -> None:

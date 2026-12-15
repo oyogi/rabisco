@@ -40,7 +40,7 @@ def render(strokes: list[list[list[int]]], size: int = 256, width: int = 3) -> I
     s = size * 0.8 / 255
     o = size * 0.1
     for xs, ys in strokes:
-        pts = [(o + x * s, o + y * s) for x, y in zip(xs, ys)]
+        pts = [(o + x * s, o + y * s) for x, y in zip(xs, ys, strict=True)]
         if len(pts) == 1:
             pts = pts * 2
         draw.line(pts, fill="black", width=width, joint="curve")

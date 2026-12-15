@@ -1,16 +1,22 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# ///
 """writes the crates in Cargo.lock as flatpak-builder sources, for an offline build.
 
 usage: build-aux/flatpak/cargo-sources.py Cargo.lock > build-aux/flatpak/cargo-sources.json
 """
 
+from __future__ import annotations
+
 import json
 import sys
 import tomllib
+from pathlib import Path
 
 
-def main():
-    with open(sys.argv[1], "rb") as f:
+def main() -> None:
+    with Path(sys.argv[1]).open("rb") as f:
         lock = tomllib.load(f)
     sources = []
     for package in lock["package"]:

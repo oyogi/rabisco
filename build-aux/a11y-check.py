@@ -2,10 +2,14 @@
 """lists the controls of a running rabisco window that screen readers cannot name.
 
 run the app on a wayland or x11 display, then: build-aux/a11y-check.py [app-name]
-exits with 1 when a visible control has no accessible name.
+exits with 1 when a visible control has no accessible name. it runs on the
+system python, which has the at-spi bindings (PyGObject).
 """
 
+from __future__ import annotations
+
 import sys
+from collections.abc import Iterator
 
 import gi
 
@@ -29,7 +33,7 @@ CONTROLS = {
 }
 
 
-def unnamed(node, path=()):
+def unnamed(node: Atspi.Accessible, path: tuple[str, ...] = ()) -> Iterator[str]:
     role = node.get_role_name()
     showing = node.get_state_set().contains(Atspi.StateType.SHOWING)
     here = (*path, role)
@@ -41,7 +45,7 @@ def unnamed(node, path=()):
             yield from unnamed(child, here)
 
 
-def main():
+def main() -> None:
     name = sys.argv[1] if len(sys.argv) > 1 else "rabisco"
     desktop = Atspi.get_desktop(0)
     apps = [desktop.get_child_at_index(i) for i in range(desktop.get_child_count())]

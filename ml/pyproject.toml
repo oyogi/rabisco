@@ -31,4 +31,4 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.ruff]
-line-length = 100
+extend = "../ruff.toml"
