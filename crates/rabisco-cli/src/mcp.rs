@@ -1,4 +1,4 @@
-//! `rabisco-cli mcp`: a Model Context Protocol server on stdin/stdout, so that
+//! `rabisco mcp`: a Model Context Protocol server on stdin/stdout, so that
 //! agents can search the index. Read-only; speaks 2026-07-28 (stateless, a
 //! version in every request's `_meta`) and the earlier `initialize` revisions.
 
@@ -339,14 +339,19 @@ pub struct LibrarySearcher {
     pub model_dir: PathBuf,
     pub threads: usize,
     pub model: Option<Model>,
+    pub decoder: Option<crate::Decoder>,
 }
 
 impl LibrarySearcher {
     fn run(&mut self, query: &Query) -> anyhow::Result<Vec<Hit>> {
         // reopened per search, so pictures indexed meanwhile are found.
         let library = Library::open(&self.cache, Some(xdg::thumbnails_dir()))?;
+        let library = match self.decoder {
+            Some(decode) => library.with_decoder(Box::new(decode)),
+            None => library,
+        };
         if library.is_empty() {
-            bail!("no pictures are indexed yet: open Rabisco, or run `rabisco-cli index <folder>`");
+            bail!("no pictures are indexed yet: open Rabisco, or run `rabisco index <folder>`");
         }
         let example = match &query.example {
             Some(path) => Some(library.preview(path).with_context(|| format!("cannot read {}", path.display()))?),

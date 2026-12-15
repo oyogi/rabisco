@@ -17,13 +17,13 @@ i18n = import('i18n')
 subdir('po')
 subdir('data')
 
-# the rust workspace builds both binaries; meson only drives and installs it.
+# cargo builds the app, which also runs the command line; meson only drives and installs it.
 custom_target(
   'cargo-build',
   build_by_default: true,
   build_always_stale: true,
   console: true,
-  output: ['rabisco', 'rabisco-cli'],
+  output: ['rabisco'],
   install: true,
   install_dir: bindir,
   env: {'RABISCO_APP_ID': app_id, 'RABISCO_LOCALEDIR': localedir},

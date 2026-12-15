@@ -19,13 +19,20 @@ use gettextrs::{LocaleCategory, bind_textdomain_codeset, bindtextdomain, setloca
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
-fn main() -> glib::ExitCode {
+fn main() -> std::process::ExitCode {
     // inference threads would each get their own glibc malloc arena, holding
     // ~60 mb of freed memory; two arenas cost no measurable speed.
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: called first thing in main, before any other thread exists.
     unsafe {
         libc::mallopt(libc::M_ARENA_MAX, 2);
+    }
+
+    // `rabisco search …`, `rabisco index …`, `rabisco mcp`: the command line,
+    // without a window or even a display
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if let Some(code) = rabisco_cli::dispatch(&args, Some(engine::decode_with_gnome)) {
+        return code;
     }
 
     tracing_subscriber::fmt()
@@ -41,5 +48,5 @@ fn main() -> glib::ExitCode {
     gio::resources_register_include!("rabisco.gresource").expect("bundled resources");
     glib::set_application_name("Rabisco");
 
-    application::Application::new().run()
+    application::Application::new().run().into()
 }

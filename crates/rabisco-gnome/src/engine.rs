@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use gtk::{gio, glib};
 use rabisco_core::RgbImage;
+use rabisco_library::decode::Decoded;
 use rabisco_library::{Found, Library, Progress, Request, Stats, xdg};
 use rabisco_model::Model;
 
@@ -37,13 +38,26 @@ fn threads() -> usize {
     std::thread::available_parallelism().map_or(4, usize::from)
 }
 
+/// indexing yields to everything else on the desktop. linux keeps the nice
+/// value per thread, and threads inherit it: the decoders and the runtime's
+/// own pool, created from here, run at the same low priority.
+fn yield_to_desktop() {
+    #[cfg(target_os = "linux")]
+    // SAFETY: setpriority with who = 0 only lowers the calling thread's priority.
+    unsafe {
+        libc::setpriority(libc::PRIO_PROCESS, 0, 10);
+    }
+}
+
 impl Engine {
     pub fn open() -> Result<Self, String> {
         let model_dir = xdg::model_dir(rabisco_library::DEFAULT_MODEL)
             .ok_or_else(|| "The image model is not installed.".to_owned())?;
         // interactive queries use a few threads; indexing gets its own model.
         let model = Model::open(&model_dir, threads().min(4)).map_err(|e| e.to_string())?;
-        let library = Library::open(xdg::cache_dir(), Some(xdg::thumbnails_dir())).map_err(|e| e.to_string())?;
+        let library = Library::open(xdg::cache_dir(), Some(xdg::thumbnails_dir()))
+            .map_err(|e| e.to_string())?
+            .with_decoder(Box::new(decode_with_gnome));
         Ok(Self(Arc::new(Inner { library, model, model_dir, indexing: AtomicBool::new(false) })))
     }
 
@@ -99,14 +113,22 @@ impl Engine {
         std::thread::Builder::new()
             .name("rabisco-index".into())
             .spawn(move || {
+                yield_to_desktop();
                 let result = (|| {
                     // a separate model, dropped when done, so indexing never
                     // queues behind interactive searches (and vice versa).
                     let model = Model::open(&me.0.model_dir, threads()).map_err(|e| e.to_string())?;
+                    let pool = rayon::ThreadPoolBuilder::new()
+                        .num_threads(threads())
+                        .thread_name(|i| format!("rabisco-decode-{i}"))
+                        .start_handler(|_| yield_to_desktop())
+                        .build()
+                        .map_err(|e| e.to_string())?;
                     let progress = |p: Progress| {
                         let _ = tx.send_blocking(Indexing::Progress(p));
                     };
-                    me.0.library.refresh(&model, &roots, &progress, &AtomicBool::new(false)).map_err(|e| e.to_string())
+                    pool.install(|| me.0.library.refresh(&model, &roots, &progress, &AtomicBool::new(false)))
+                        .map_err(|e| e.to_string())
                 })();
                 me.0.indexing.store(false, Ordering::SeqCst);
                 let _ = tx.send_blocking(Indexing::Done(result));
@@ -118,6 +140,32 @@ impl Engine {
     pub fn covers(roots: &[PathBuf], path: &Path) -> bool {
         roots.iter().any(|r| path.starts_with(r))
     }
+}
+
+/// heic, avif and jpeg xl through the desktop's own image loaders (glycin runs
+/// each one in a sandbox of its own), for pictures the desktop has not
+/// thumbnailed yet.
+pub fn decode_with_gnome(path: &Path) -> Option<Decoded> {
+    use gtk::gdk_pixbuf::Pixbuf;
+    let (_, w, h) = Pixbuf::file_info(path)?;
+    let pixbuf = Pixbuf::from_file_at_scale(path, 512, 512, true).ok()?;
+    let pixbuf = pixbuf.apply_embedded_orientation().unwrap_or(pixbuf);
+    let (pw, ph) = (usize::try_from(pixbuf.width()).ok()?, usize::try_from(pixbuf.height()).ok()?);
+    let channels = usize::try_from(pixbuf.n_channels()).ok()?;
+    let stride = usize::try_from(pixbuf.rowstride()).ok()?;
+    let bytes = pixbuf.read_pixel_bytes();
+    let mut rgb = Vec::with_capacity(pw * ph * 3);
+    for row in bytes.chunks(stride).take(ph) {
+        for px in row.get(..pw * channels)?.chunks_exact(channels) {
+            let a = if channels == 4 { u16::from(px[3]) } else { 255 };
+            rgb.extend(px[..3].iter().map(|&c| ((u16::from(c) * a + 255 * (255 - a)) / 255) as u8));
+        }
+    }
+    let image = RgbImage::from_raw(u32::try_from(pw).ok()?, u32::try_from(ph).ok()?, rgb)?;
+    let (w, h) = (w.unsigned_abs(), h.unsigned_abs());
+    // the original size, turned like the picture
+    let (width, height) = if (pw > ph) == (w > h) { (w, h) } else { (h, w) };
+    Some(Decoded { image, width, height })
 }
 
 /// runs `f` on the main loop once `rx` yields, for each event.

@@ -4,10 +4,10 @@ set -eu
 source=$1 target=$2 output=$3 profile=$4
 export CARGO_TARGET_DIR="$target"
 if [ "$profile" = release ]; then
-  cargo build --locked --release --manifest-path "$source/Cargo.toml" -p rabisco-gnome -p rabisco-cli
+  cargo build --locked --release --manifest-path "$source/Cargo.toml" -p rabisco-gnome
   dir=release
 else
-  cargo build --locked --manifest-path "$source/Cargo.toml" -p rabisco-gnome -p rabisco-cli
+  cargo build --locked --manifest-path "$source/Cargo.toml" -p rabisco-gnome
   dir=debug
 fi
-cp "$target/$dir/rabisco" "$target/$dir/rabisco-cli" "$output/"
+cp "$target/$dir/rabisco" "$output/"
