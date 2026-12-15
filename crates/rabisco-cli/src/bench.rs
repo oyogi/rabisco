@@ -2,14 +2,14 @@
 //!
 //! sketchy (sangkloy et al., siggraph 2016) asked people to draw a photo
 //! *from memory* right after it was hidden: exactly what rabisco users do.
-//! each query is one such drawing; success means finding its photo.
+//! each query is one such drawing, and success means finding its photo.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
-use rabisco_core::{Probe, Query, RgbaImage, ShapeMap, ShapeQuery, semantic};
+use rabisco_core::{Probe, Query, RgbaImage, ShapeMap, ShapeQuery};
 use rabisco_library::{Library, Weights};
 use rabisco_model::Model;
 
@@ -170,7 +170,8 @@ pub fn run(args: &Args, model: &Model) -> Result<()> {
         let embedding = model.embed_photos(&[&paper])?.remove(0);
         let shape = ShapeMap::of_sketch(&drawing).map(ShapeQuery::new);
         let probe = |e: Vec<f32>| Query { probes: vec![Probe { embedding: e, weight: 1.0 }], ..Query::default() };
-        let centred_probe = semantic::center(&embedding, &model.spec().means.sketch);
+        // the app's own path, so the benchmark measures what users run
+        let centred_probe = model.embed_sketch(&paper)?;
         let mut query = probe(centred_probe.clone());
         query.shape = shape.clone().map(|s| (s, weights.shape));
         let _ = library.run(&query, None, 50);

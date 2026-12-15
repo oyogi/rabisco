@@ -7,7 +7,7 @@
 //! dropped with [`Model::unload`] to give the memory back.
 //!
 //! sketches and descriptions are centred on their modality's mean before
-//! comparison with photos; see `rabisco_core::semantic`.
+//! comparison with photos (see `rabisco_core::semantic`).
 
 mod preprocess;
 mod tokenizer;
@@ -30,8 +30,12 @@ pub use tokenizer::canonicalize;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Spec {
-    /// stable identifier, stored in indexes to detect model changes.
+    /// the bundle's identifier.
     pub id: String,
+    /// what indexes record to detect a change of image encoder, when the bundle
+    /// changed only its text side. defaults to `id`.
+    #[serde(default)]
+    pub index: Option<String>,
     pub dim: usize,
     pub image: ImageSpec,
     pub text: Option<TextSpec>,
@@ -52,7 +56,7 @@ pub struct ImageSpec {
 pub struct TextSpec {
     /// graph from token embeddings to the pooled, normalised embedding.
     pub file: String,
-    /// token embedding table (`RBTOKENS`, int8 rows).
+    /// token embedding table (`RBTOKENS` int8 rows, or `RBTOKIN6` 6-bit groups).
     pub tokens: String,
     /// tokenizer tables (`RBTOKENZ`).
     pub tokenizer: String,
@@ -105,6 +109,15 @@ impl std::fmt::Debug for Model {
     }
 }
 
+impl Spec {
+    /// the identifier stored in indexes: pictures embedded with one bundle stay
+    /// valid with another that shares it.
+    #[must_use]
+    pub fn index_id(&self) -> &str {
+        self.index.as_deref().unwrap_or(&self.id)
+    }
+}
+
 impl Model {
     /// reads `dir/model.json`. `threads` caps the runtime's intra-op threads.
     pub fn open(dir: impl AsRef<Path>, threads: usize) -> Result<Self> {
@@ -126,7 +139,7 @@ impl Model {
         self.spec.text.is_some()
     }
 
-    /// drops the inference sessions; the next call reloads them.
+    /// drops the inference sessions, which the next call reloads.
     pub fn unload(&self) {
         self.image.lock().expect("lock").take();
         self.text.lock().expect("lock").take();
@@ -220,13 +233,16 @@ impl Model {
     }
 }
 
-/// the token embedding table, int8 rows with one scale each, memory-mapped so
-/// only the rows of the words actually typed are ever read.
+/// the token embedding table, memory-mapped so only the rows of the words
+/// actually typed are ever read: int8 rows with one scale each (`RBTOKENS`),
+/// or 6-bit groups with one half-float scale each (`RBTOKIN6`, a fifth smaller).
 struct Table {
     map: Mmap,
     rows: usize,
     dim: usize,
     data: usize,
+    /// 6-bit columns per scale, or `None` for int8 rows.
+    group: Option<usize>,
 }
 
 impl Table {
@@ -234,26 +250,77 @@ impl Table {
         let file = File::open(path)?;
         // SAFETY: model files are read-only assets replaced only by reinstalling.
         let map = unsafe { Mmap::map(&file)? };
-        if map.len() < 64 || &map[..8] != b"RBTOKENS" {
+        let field = |at: usize| u32::from_le_bytes(map[at..at + 4].try_into().expect("4 bytes")) as usize;
+        if map.len() < 64 {
             return Err(ModelError::Invalid("not a token table"));
         }
-        let rows = u32::from_le_bytes(map[8..12].try_into().expect("4 bytes")) as usize;
-        let dim = u32::from_le_bytes(map[12..16].try_into().expect("4 bytes")) as usize;
-        let data = (64 + rows * 4).next_multiple_of(64);
-        if map.len() != data + rows * dim {
+        let (rows, dim) = (field(8), field(12));
+        let (data, size, group) = match &map[..8] {
+            b"RBTOKENS" => {
+                let data = (64 + rows * 4).next_multiple_of(64);
+                (data, data + rows * dim, None)
+            }
+            b"RBTOKIN6" => {
+                let group = field(16);
+                if group == 0 || group % 4 != 0 || dim % group != 0 {
+                    return Err(ModelError::Invalid("6-bit groups must hold a multiple of 4 and divide the width"));
+                }
+                let data = (64 + rows * (dim / group) * 2).next_multiple_of(64);
+                (data, data + rows * dim * 3 / 4, Some(group))
+            }
+            _ => return Err(ModelError::Invalid("not a token table")),
+        };
+        if map.len() != size {
             return Err(ModelError::Invalid("token table size mismatch"));
         }
-        Ok(Self { map, rows, dim, data })
+        Ok(Self { map, rows, dim, data, group })
     }
 
     fn row(&self, id: usize, out: &mut [f32]) {
         let id = id.min(self.rows - 1);
-        let scale = f32::from_le_bytes(self.map[64 + id * 4..68 + id * 4].try_into().expect("4 bytes"));
-        let row = &self.map[self.data + id * self.dim..self.data + (id + 1) * self.dim];
-        for (o, &q) in out.iter_mut().zip(row) {
-            *o = f32::from(q as i8) * scale;
+        match self.group {
+            None => {
+                let scale = f32::from_le_bytes(self.map[64 + id * 4..68 + id * 4].try_into().expect("4 bytes"));
+                let row = &self.map[self.data + id * self.dim..self.data + (id + 1) * self.dim];
+                for (o, &q) in out.iter_mut().zip(row) {
+                    *o = f32::from(q as i8) * scale;
+                }
+            }
+            Some(group) => {
+                let groups = self.dim / group;
+                let scales = &self.map[64 + id * groups * 2..64 + (id + 1) * groups * 2];
+                let bytes = self.dim * 3 / 4;
+                let row = &self.map[self.data + id * bytes..self.data + (id + 1) * bytes];
+                for ((out, packed), scale) in
+                    out.chunks_mut(group).zip(row.chunks(group * 3 / 4)).zip(scales.as_chunks::<2>().0)
+                {
+                    let scale = half_to_f32(u16::from_le_bytes(*scale));
+                    // four values in three bytes, low bits first, each stored as q + 31
+                    for (four, three) in out.chunks_mut(4).zip(packed.as_chunks::<3>().0) {
+                        let bits = u32::from(three[0]) | u32::from(three[1]) << 8 | u32::from(three[2]) << 16;
+                        for (k, o) in four.iter_mut().enumerate() {
+                            let q = ((bits >> (6 * k)) & 0x3f) as i32 - 31;
+                            *o = q as f32 * scale;
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+/// an ieee 754 half-precision float, widened.
+fn half_to_f32(h: u16) -> f32 {
+    let negative = h >> 15 == 1;
+    let exponent = u32::from((h >> 10) & 0x1f);
+    let mantissa = u32::from(h & 0x3ff);
+    let magnitude = match (exponent, mantissa) {
+        (0, m) => m as f32 * f32::powi(2.0, -24),
+        (0x1f, 0) => f32::INFINITY,
+        (0x1f, _) => f32::NAN,
+        (e, m) => f32::from_bits(((e + 112) << 23) | (m << 13)),
+    };
+    if negative { -magnitude } else { magnitude }
 }
 
 /// runtime libraries tried when `ORT_DYLIB_PATH` is unset: the name runtime
@@ -289,4 +356,47 @@ fn environment() -> Result<&'static Environment> {
 fn tensor<const N: usize>(shape: [usize; N], data: Vec<f32>) -> Result<Tensor<f32>> {
     environment()?;
     Ok(Tensor::from_array((shape, data))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn half_floats_widen_exactly() {
+        assert_eq!(half_to_f32(0x3c00), 1.0);
+        assert_eq!(half_to_f32(0xc000), -2.0);
+        assert_eq!(half_to_f32(0x3555), 0.333_251_95);
+        assert_eq!(half_to_f32(0x0001), f32::powi(2.0, -24));
+        assert_eq!(half_to_f32(0x0000), 0.0);
+    }
+
+    #[test]
+    fn six_bit_rows_read_back() {
+        // two rows of eight columns in one group each: row 1 holds q * 0.5
+        let mut bytes = b"RBTOKIN6".to_vec();
+        for v in [2u32, 8, 8] {
+            bytes.extend(v.to_le_bytes());
+        }
+        bytes.resize(64, 0);
+        for h in [0x3c00u16, 0x3800] {
+            bytes.extend(h.to_le_bytes());
+        }
+        bytes.resize(128, 0);
+        let pack = |q: [i32; 4]| {
+            let bits = q.iter().enumerate().fold(0u32, |b, (k, &v)| b | (((v + 31) as u32) << (6 * k)));
+            [bits as u8, (bits >> 8) as u8, (bits >> 16) as u8]
+        };
+        for q in [[0; 4], [0; 4], [-31, -2, 0, 1], [2, 4, 30, 31]] {
+            bytes.extend(pack(q));
+        }
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), &bytes).unwrap();
+        let table = Table::open(file.path()).unwrap();
+        let mut row = [9.0f32; 8];
+        table.row(1, &mut row);
+        assert_eq!(row, [-15.5, -1.0, 0.0, 0.5, 1.0, 2.0, 15.0, 15.5]);
+        table.row(0, &mut row);
+        assert_eq!(row, [0.0; 8]);
+    }
 }

@@ -7,8 +7,8 @@ Intel Core i5-1335U (15 W, 10 cores), Fedora 45.
 
 [Sketchy](https://doi.org/10.1145/2897824.2925954) asked people to draw a photo
 from memory right after it was hidden, which is exactly how Rabisco is used.
-Photos are sorted per category; every 10th photo is *test*, the next one
-*validation*. The gallery holds both splits (2,501 photos); each query is the
+Photos are sorted per category. Every 10th photo is *test*, the next one
+*validation*. The gallery holds both splits (2,501 photos). Each query is the
 first sketch of a photo, and success means ranking *that* photo, not just one
 of its category.
 
@@ -36,7 +36,7 @@ slightly misplaced: a stand-in for "it was blue on top and brown below".
 
 *Table 2. Colour paintings, test split. Source: Yogi Nam (2026), on the Sketchy database.*
 
-Colour turns an uninformative query into a useful one; weight 1 was the knee
+Colour turns an uninformative query into a useful one, and weight 1 was the knee
 of the validation sweep.
 
 ## Text (test split, 63 categories)
@@ -48,16 +48,16 @@ up that category's 20 photos. Even categories are *test*, odd ones
 
 | Language | Example | Top-1 | Top-10 share | AP | AP, punctuation deleted |
 |----------|---------|------:|-------------:|---:|------------------------:|
-| English | sword | 100 % | 98.9 % | 96.8 % | 96.8 % |
-| Portuguese | espada | 98.4 % | 94.8 % | **91.6 %** | 91.1 % |
-| Spanish | espada | 100 % | 96.3 % | 93.1 % | 93.1 % |
-| French | épée | 100 % | 98.4 % | **95.1 %** | 93.5 % |
-| German | Schwert | 96.8 % | 95.6 % | 92.6 % | 92.6 % |
+| English | sword | 100 % | 99.0 % | 96.8 % | 96.8 % |
+| Portuguese | espada | 98.4 % | 95.1 % | **91.4 %** | 91.1 % |
+| Spanish | espada | 98.4 % | 96.3 % | 93.0 % | 93.0 % |
+| French | épée | 100 % | 98.7 % | **95.2 %** | 93.6 % |
+| German | Schwert | 96.8 % | 95.7 % | 92.7 % | 92.7 % |
 
-*Table 3. Category names as text queries, test split; top-10 share is the part of the first 10 results from the category, AP the mean average precision. Source: Yogi Nam (2026), on the Sketchy database.*
+*Table 3. Category names as text queries, test split. Top-10 share is the part of the first 10 results from the category, AP the mean average precision. Source: Yogi Nam (2026), on the Sketchy database.*
 
 SigLIP's text clean-up deletes punctuation, gluing *guarda-chuva* or *l'arbre*
-into words the model never learnt; Rabisco splits words there instead, which
+into words the model never learnt. Rabisco splits words there instead, which
 leaves English unchanged. Prompt templates (*a photo of a {}.*, in English or
 in the query's language, alone or averaged with the bare words) gave no
 consistent gain on validation and are not used.
@@ -76,8 +76,30 @@ Semantic cue only, modality gap closed, same protocol:
 
 *Table 4. Candidate encoders, semantic cue only. Source: Yogi Nam (2026), on the Sketchy database.*
 
-Measured in PyTorch (`ml/`) before export; the shipped 8-bit model keeps a
+Measured in PyTorch (`ml/`) before export. The shipped 8-bit model keeps a
 cosine of 0.9997 to it.
+
+## Making the model smaller
+
+Each part of the bundle was quantised further and compared with the float
+model: on 96 photos and 96 sketches for the image tower, and on the 252
+category names of the validation split for text, centred as search uses them.
+
+| Part | Format | Size | Cosine to the float model | Decision |
+|------|--------|-----:|---------------------------|----------|
+| Image tower | 8-bit, blocks of 128 | 105 MB | 0.9998 photos, 0.9998 sketches | kept |
+| Image tower | 4-bit, round to nearest, blocks of 32 | 68 MB | 0.968 photos, 0.943 sketches | rejected |
+| Image tower | 4-bit, HQQ, blocks of 32 | 79 MB | 0.976 photos, 0.956 sketches | rejected |
+| Text tower | 4-bit, round to nearest, blocks of 32 | 56 MB | 0.985, worst 0.931 | rejected |
+| Token table | 8-bit rows | 198 MB | 0.9991, worst 0.990 | replaced |
+| Token table | NF4, groups of 32 | 111 MB | 0.983, worst 0.803 | rejected |
+| Token table | 6-bit, groups of 32 | 160 MB | 0.998, worst 0.984 | kept |
+
+*Table 5. Quantising the bundle further, one part at a time, the rest at 8 bits. Source: Yogi Nam (2026), on the Sketchy database.*
+
+4-bit weights lose too much of both towers, so they stay at 8 bits. The token
+table drops to 6 bits, 38 MB less, and text search on the test split keeps a
+mean AP of 93.8 % across the five languages (Table 3).
 
 ## Cost
 
@@ -88,15 +110,15 @@ cosine of 0.9997 to it.
 | Peak memory, engine only (CLI) | 238 MB |
 | Peak memory, GNOME app: sketch / sketch + text | 330 MB / 434 MB |
 | GNOME app 90 s after the last search (encoders unloaded) | 149 MB |
-| Indexing, cold (no desktop thumbnails) | 7–11 pictures/s |
-| Peak memory while indexing: 300 photos / 48 of 12–24 MP, mostly PNG | 365 MB / 674 MB |
+| Indexing, cold (no desktop thumbnails) | 7 to 11 pictures/s |
+| Peak memory while indexing: 300 photos / 48 of 12 to 24 MP, mostly PNG | 365 MB / 674 MB |
 
-*Table 5. Cost on an Intel Core i5-1335U (15 W). Source: Yogi Nam (2026).*
+*Table 6. Cost on an Intel Core i5-1335U (15 W). Source: Yogi Nam (2026).*
 
 ## Reproduce
 
 ```sh
-uv --directory ml run python -m rabisco_ml.export ~/.local/share/rabisco/models/siglip2-b32-256-w8
+uv --directory ml run python -m rabisco_ml.export ~/.local/share/rabisco/models/siglip2-b32-256-w8-t6
 cargo run --release -p rabisco-cli -- bench --split val --sweep
 cargo run --release -p rabisco-cli -- bench --split test --sweep
 cargo run --release -p rabisco-cli -- bench --split test --queries paintings

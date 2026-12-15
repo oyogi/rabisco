@@ -80,7 +80,7 @@ jobs:
           echo "LD_LIBRARY_PATH=$RUNNER_TEMP/ort" >> "$GITHUB_ENV"
       - run: cargo test --release -p rabisco-model -- --ignored
         env:
-          RABISCO_MODEL_DIR: ${{ github.workspace }}/models/siglip2-b32-256-w8
+          RABISCO_MODEL_DIR: ${{ github.workspace }}/models/siglip2-b32-256-w8-t6
 
   ml:
     name: Python tooling (lint)

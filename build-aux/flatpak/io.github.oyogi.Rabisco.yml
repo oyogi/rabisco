@@ -259,9 +259,9 @@ modules:
     # the model's licence, next to rabisco's own
     license-files:
       - LICENSE
-      - siglip2-b32-256-w8/NOTICE
+      - siglip2-b32-256-w8-t6/NOTICE
     config-opts:
-      - -Dmodel=siglip2-b32-256-w8
+      - -Dmodel=siglip2-b32-256-w8-t6
     sources:
       - type: dir
         path: ../..
@@ -272,26 +272,26 @@ modules:
           - ml/.venv
       - cargo-sources.json
       - type: file
-        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8/model.json
-        sha256: 0b6eb45351f90a658505067d1cec188c2f3817192c0ba0214529bddbd57122ef
-        dest: siglip2-b32-256-w8
+        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8-t6/model.json
+        sha256: 2894e4ca58573615e7210b3413fd4d382e56b800724cc37ace898029c4d3d1e4
+        dest: siglip2-b32-256-w8-t6
       - type: file
-        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8/image.onnx
+        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8-t6/image.onnx
         sha256: ce8b0b688b00398363897f157d89c6b58c643e7f5ab8fdef13f9ebb08d4ed567
-        dest: siglip2-b32-256-w8
+        dest: siglip2-b32-256-w8-t6
       - type: file
-        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8/text.onnx
+        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8-t6/text.onnx
         sha256: b65d45d7283ee0ac060f374c0ac152a00571cc80d8973d7d95fdfc535a4704ae
-        dest: siglip2-b32-256-w8
+        dest: siglip2-b32-256-w8-t6
       - type: file
-        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8/tokens.bin
-        sha256: c8c21ccd759b1a3ed0d13dae1176080d06cf104794031eaf074bff3f1421af78
-        dest: siglip2-b32-256-w8
+        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8-t6/tokens.bin
+        sha256: 44424483bb67926201c4e96e81cf22ba7ecba7edb61c75ff0dbcc22c47f59dc9
+        dest: siglip2-b32-256-w8-t6
       - type: file
-        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8/tokenizer.bin
+        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8-t6/tokenizer.bin
         sha256: b375a890f5efb0f1fc05fdc335bd32ab146fce4ae7ce979307668a5cd7e8fe30
-        dest: siglip2-b32-256-w8
+        dest: siglip2-b32-256-w8-t6
       - type: file
-        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8/NOTICE
-        sha256: daebf630ac07cee12e8a88f03d24ce39428bd57827edff04562563e826c7b140
-        dest: siglip2-b32-256-w8
+        url: https://github.com/oyogi/rabisco/releases/download/model-siglip2-b32-256-w8-t6/NOTICE
+        sha256: de4ed08d78bbc61ed032e0b2abb5fd5f6dc89bbb29018ba6a26454deeb3ea096
+        dest: siglip2-b32-256-w8-t6

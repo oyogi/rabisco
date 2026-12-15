@@ -13,12 +13,12 @@ never touches the network.
 
 | Crate | Responsibility | Depends on | Runs on |
 |-------|----------------|------------|---------|
-| `rabisco-core` | Descriptors, index format, ranking | — | anywhere, incl. `wasm32`, Android |
+| `rabisco-core` | Descriptors, index format, ranking | none | anywhere, incl. `wasm32`, Android |
 | `rabisco-model` | SigLIP 2 encoders, Gemma tokenizer | core, ONNX Runtime | anywhere ONNX Runtime runs |
 | `rabisco-library` | Folders, desktop thumbnails, incremental index | core, model | Linux / Unix |
-| `rabisco-cli` | The command line: `index`, `search`, `bench`, and `mcp`, a server for AI agents; the app binary runs it as `rabisco <command>` | library | Linux / Unix |
+| `rabisco-cli` | The command line: `index`, `search`, `bench`, and `mcp`, a server for AI agents. The app binary runs it as `rabisco <command>` | library | Linux / Unix |
 | `rabisco-gnome` | GTK 4 + libadwaita app, Shell search provider | library | GNOME |
-| `nautilus/` | GNOME Files menu items (Python, written by the app) | — (D-Bus only) | GNOME Files |
+| `nautilus/` | GNOME Files menu items (Python, written by the app) | none (D-Bus only) | GNOME Files |
 
 *Table 1. Crates and their boundaries. Source: Yogi Nam (2026).*
 
@@ -31,7 +31,7 @@ never touches the network.
 ## Searching while drawing
 
 Every stroke schedules a search after 120 ms of quiet. Searches run off the
-main loop; a generation counter drops results that a newer search has
+main loop, and a generation counter drops results that a newer search has
 superseded, so the UI never shows stale matches.
 
 ![Sequence diagram](diagrams/sequence-search.drawio.svg)
@@ -46,14 +46,14 @@ unrelated units comparable and lets any subset of cues be present.
 
 | Cue | Descriptor | Size | Score |
 |-----|-----------|-----:|-------|
-| Semantic | SigLIP 2 embedding, `i8` + scale | 772 B | cosine; queries centred on their modality's mean |
+| Semantic | SigLIP 2 embedding, `i8` + scale | 772 B | cosine, queries centred on their modality's mean |
 | Shape | 6 orientations × 32 × 32 edge bits, dilated | 768 B | matches minus chance, binomial z-score |
 | Colour | 12 × 12 CIE L\*a\*b\* grid | 432 B | painted cells only, best of 3 × 3 neighbours, Gaussian in ΔE |
 
 *Table 2. The three cues. Source: Yogi Nam (2026).*
 
 Default weights (semantic 1, shape 0.3, colour 1, text 1) were picked on the
-validation split; see [benchmarks](benchmarks.md). A search that starts from a
+validation split (see [benchmarks](benchmarks.md)). A search that starts from a
 picture also scores that picture as if it were in the index: its fused score is
 100 %, so every result gets a similarity that follows the ranking.
 
@@ -78,9 +78,9 @@ client chose with `initialize`, and loads the model at the first search.
 
 | Method | Answer |
 |--------|--------|
-| `server/discover`, `initialize` | Revisions 2026-07-28 to 2024-11-05; tools only |
-| `tools/list` | `search_pictures`: `text`, `example`, `folder`, `n` (1–100); read-only, closed world |
-| `tools/call` | `results`: `path`, `score` and, with an example, `similarity`; a bad argument or empty index returns `isError` and a hint |
+| `server/discover`, `initialize` | Revisions 2026-07-28 to 2024-11-05, tools only |
+| `tools/list` | `search_pictures`: `text`, `example`, `folder`, `n` (1 to 100). Read-only, closed world |
+| `tools/call` | `results`: `path`, `score` and, with an example, `similarity`. A bad argument or an empty index returns `isError` and a hint |
 
 *Table 3. The MCP server. Source: Yogi Nam (2026).*
 
@@ -91,7 +91,7 @@ atomically.
 
 | Section | Type | Per picture |
 |---------|------|-------------|
-| header | magic `RABISCO\0`, version, layout, model id, offsets | — |
+| header | magic `RABISCO\0`, version, layout, model id, offsets | none |
 | id offsets / ids | `u64` / bytes (sorted paths) | path length + 8 |
 | metadata | `mtime`, `size`, `width`, `height` | 24 |
 | semantic | `i8` × 768 + `f32` scale | 772 |
@@ -100,23 +100,24 @@ atomically.
 
 *Table 4. Index file layout. Source: Yogi Nam (2026).*
 
-Readers validate every bound before use; a truncated or foreign file is
+Readers validate every bound before use. A truncated or foreign file is
 rejected, never trusted.
 
 ## Decisions
 
 | Decision | Why | Consequence |
 |----------|-----|-------------|
-| Rust engine, thin frontends | One tested engine for desktop, web and mobile; the core has no I/O | The core builds for `wasm32` and Android unchanged |
-| SigLIP 2 ViT-B/32, 256 px | Most accurate of five encoders on memory recall ([Table 4](benchmarks.md#choosing-the-encoder)); multilingual text | Text search in Portuguese and other languages |
-| 8-bit weights, float activations | Dynamic int8 fell to cosine 0.77 (activation outliers) | Cosine 0.9997 to the float model; the 256k-token table is memory-mapped |
-| Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles; photo embeddings never change |
-| One memory-mapped, immutable index file | Append-mostly data that fits in memory; no database needed | Instant opening, no locks, atomic updates |
-| No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused; D-Bus activation for the Shell |
-| One binary for the window and the command line | `rabisco search` reads like any other command; scripts and agents need no display | GTK starts only without a subcommand |
-| Indexing at low priority, decodes on a memory budget | A first run over thousands of photos must not slow the desktop or exhaust memory | Nice 10 for every indexing thread; at most ~24 MP decoded at full size at once |
-| Agents reach the engine over MCP on stdio, from the CLI | Agents start local tools as child processes; no port, no daemon | Read-only and offline; the Flatpak serves it with `flatpak run io.github.oyogi.Rabisco mcp` |
-| Ship only as a Flatpak | One build for every distribution, sandboxed, updated by the store | ONNX Runtime is built from source with the app; each release also attaches a `.flatpak` bundle |
-| GNOME Files extension in Python, written by the app | A Flatpak cannot install system files; nautilus-python loads extensions from the user's data folder | One click to add, no root; needs nautilus-python; folders outside Pictures are lent through the document portal |
+| Rust engine, thin frontends | One tested engine for desktop, web and mobile, with no I/O in the core | The core builds for `wasm32` and Android unchanged |
+| SigLIP 2 ViT-B/32, 256 px | Most accurate of five encoders on memory recall ([Table 4](benchmarks.md#choosing-the-encoder)), with multilingual text | Text search in Portuguese and other languages |
+| 8-bit weights, float activations | Dynamic int8 fell to cosine 0.77 (activation outliers) | Cosine 0.9997 to the float model, and the 256k-token table is memory-mapped |
+| A 6-bit token table, 8-bit towers | 4-bit weights lose too much of the image tower, while the token table keeps its accuracy at 6 bits ([Table 5](benchmarks.md#making-the-model-smaller)) | 38 MB smaller, text search unchanged |
+| Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles, and photo embeddings never change |
+| One memory-mapped, immutable index file | Append-mostly data that fits in memory, so no database is needed | Instant opening, no locks, atomic updates |
+| No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused, D-Bus activation for the Shell |
+| One binary for the window and the command line | `rabisco search` reads like any other command, and scripts and agents need no display | GTK starts only without a subcommand |
+| Indexing at low priority, decodes on a memory budget | A first run over thousands of photos must not slow the desktop or exhaust memory | Nice 10 for every indexing thread, at most ~24 MP decoded at full size at once |
+| Agents reach the engine over MCP on stdio, from the CLI | Agents start local tools as child processes, with no port and no daemon | Read-only and offline. The Flatpak serves it with `flatpak run io.github.oyogi.Rabisco mcp` |
+| Ship only as a Flatpak | One build for every distribution, sandboxed, updated by the store | ONNX Runtime is built from source with the app, and each release also attaches a `.flatpak` bundle |
+| GNOME Files extension in Python, written by the app | A Flatpak cannot install system files, and nautilus-python loads extensions from the user's data folder | One click to add, no root. It needs nautilus-python, and folders outside Pictures are lent through the document portal |
 
 *Table 5. Architecture decisions. Source: Yogi Nam (2026).*

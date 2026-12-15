@@ -1,12 +1,12 @@
 #!/bin/sh
-# downloads rabisco's encoder bundle into dest/siglip2-b32-256-w8 and verifies
+# downloads rabisco's encoder bundle into dest/siglip2-b32-256-w8-t6 and verifies
 # every file against pinned sha-256 sums. re-running only fetches what is
 # missing or damaged.
 #   build-aux/fetch-model.sh dest
 set -eu
-id=siglip2-b32-256-w8
+id=siglip2-b32-256-w8-t6
 base=https://github.com/oyogi/rabisco/releases/download/model-$id
-spec_sha256=0b6eb45351f90a658505067d1cec188c2f3817192c0ba0214529bddbd57122ef
+spec_sha256=2894e4ca58573615e7210b3413fd4d382e56b800724cc37ace898029c4d3d1e4
 dest=${1:?usage: fetch-model.sh DEST}/$id
 mkdir -p "$dest"
 

@@ -27,7 +27,7 @@ use rabisco_model::{Model, ModelError};
 use rayon::prelude::*;
 
 /// the encoder shipped with rabisco (see `ml/` for how it is built).
-pub const DEFAULT_MODEL: &str = "siglip2-b32-256-w8";
+pub const DEFAULT_MODEL: &str = "siglip2-b32-256-w8-t6";
 
 const INDEX_FILE: &str = "index.rbx";
 /// pictures described between progress reports (one encoder batch).
@@ -81,7 +81,7 @@ pub struct Request {
 pub struct Found {
     pub path: PathBuf,
     pub score: f32,
-    /// how close to the example picture, `0..=1`; only for "more like this".
+    /// how close to the example picture, `0..=1`, only for "more like this".
     pub similarity: Option<f32>,
     pub meta: Meta,
 }
@@ -177,7 +177,7 @@ impl Library {
     ///
     /// entries outside `roots` are kept while their file still exists, so
     /// folders searched once stay indexed. `progress` is called after every
-    /// batch; setting `cancel` stops early but keeps the work done so far.
+    /// batch. setting `cancel` stops early but keeps the work done so far.
     pub fn refresh(
         &self,
         model: &Model,
@@ -209,8 +209,8 @@ impl Library {
         progress: &(dyn Fn(Progress) + Sync),
         cancel: &AtomicBool,
     ) -> Result<Stats> {
-        let model_id = &model.spec().id;
-        let old = self.snapshot().filter(|s| s.model() == model_id.as_str() && s.dim() == model.spec().dim);
+        let model_id = model.spec().index_id();
+        let old = self.snapshot().filter(|s| s.model() == model_id && s.dim() == model.spec().dim);
 
         let mut builder = IndexBuilder::new(model_id, model.spec().dim);
         let mut stats = Stats { pictures: found.len(), ..Stats::default() };
@@ -315,7 +315,7 @@ impl Library {
             return Ok(decode::Decoded { image, width, height });
         }
         if scan::needs_thumbnail(path) {
-            // a phone photo is ~12 mp; budget it like a full-size decode
+            // a phone photo is ~12 mp, so budget it like a full-size decode
             let _share = decode::Share::take(12_000_000);
             let decoded = self.decoder.as_ref().and_then(|d| d(path)).ok_or(decode::DecodeError::Unsupported)?;
             return Ok(decode::Decoded { image: decode::shrink(decoded.image), ..decoded });
