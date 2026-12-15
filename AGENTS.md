@@ -50,7 +50,7 @@ The GNOME crate needs GTK headers: see `.claude/skills/gnome-build`.
 - Zero clippy warnings (pedantic), `rustfmt` with `max_width = 120`.
 - Documentation is short, with tables before prose. Every table and figure has a numbered caption ending in "Source: <author> (<year>).", naming whoever made it (e.g. "Source: Yogi Nam (2026)."). No Mermaid or text diagrams: draw an image in draw.io.
 - Diagrams follow the code: a change that alters structure updates its `docs/diagrams/*.drawio.svg` in the same commit.
-- Charts follow the tables: `build-aux/benchmark-charts.py` redraws `docs/charts` from `docs/benchmarks.md`.
+- Charts follow the tables: `build-aux/charts.py` redraws `docs/charts` from the tables in `docs/`.
 
 ## Done means
 

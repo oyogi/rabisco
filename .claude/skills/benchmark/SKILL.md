@@ -11,9 +11,10 @@ description: Measure Rabisco's retrieval accuracy and cost on the Sketchy memory
 3. Tune only on validation: `target/release/rabisco-cli bench --split val --sweep`
    (sketches) and `--queries paintings` (colour). Pick weights there.
 4. Report once on test: `bench --split test`, plus `--queries paintings`.
-5. Update the tables in `docs/benchmarks.md`, redraw its charts with
-   `build-aux/benchmark-charts.py`, update the README's sentence on the sketch
-   benchmark and, if a default changed, `Weights::default()` in `rabisco-library`.
+5. Update the tables in `docs/benchmarks.md` and the measured values in
+   `docs/requirements.md`, redraw the charts with `build-aux/charts.py`, update
+   the README's sentence on the sketch benchmark and, if a default changed,
+   `Weights::default()` in `rabisco-library`.
 
 The first run indexes 2,501 photos (minutes), and later runs reuse
 `~/.cache/rabisco-bench`. Never choose a weight by looking at test numbers.

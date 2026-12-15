@@ -19,7 +19,7 @@ Intel Core i5-1335U (15 W, 10 cores), Fedora 45.
 
 *Figure 2. The top-10 share of Table 3 as a chart. Source: Yogi Nam (2026), on the Sketchy database.*
 
-`build-aux/benchmark-charts.py` draws both charts from the tables below.
+`build-aux/charts.py` draws the charts from the tables below.
 
 ## Protocol
 
@@ -93,6 +93,13 @@ Semantic cue only, modality gap closed, same protocol:
 | **SigLIP 2 ViT-B/32, 256 px** | **Apache-2.0** | **12.2 %** | **55.3 %** |
 
 *Table 4. Candidate encoders, semantic cue only. Source: Yogi Nam (2026), on the Sketchy database.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/encoders-dark.svg">
+  <img src="charts/encoders.svg" alt="Bar chart: how often each of five AI models, on its own, puts the drawn photo in the first 10 results. SigLIP 2, which Rabisco uses, does it most often.">
+</picture>
+
+*Figure 3. The top-10 column of Table 4 as a chart. Source: Yogi Nam (2026), on the Sketchy database.*
 
 Measured in PyTorch (`ml/`) before export. The shipped 8-bit model keeps a
 cosine of 0.9997 to it.

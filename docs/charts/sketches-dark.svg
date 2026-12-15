@@ -7,27 +7,27 @@
 <text x="42" y="86" fill="#9c9c9c" font-size="13">Rabisco</text>
 <rect x="124" y="76" width="12" height="12" rx="3" fill="#6e6e6e"/>
 <text x="142" y="86" fill="#9c9c9c" font-size="13">The AI model alone</text>
-<path d="M188 102V290" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
-<path d="M188 290H628" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
-<path d="M188 290v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
-<text x="188" y="310" fill="#9c9c9c" font-size="12" text-anchor="middle">0 %</text>
-<path d="M408 290v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
-<text x="408" y="310" fill="#9c9c9c" font-size="12" text-anchor="middle">50 %</text>
-<path d="M628 290v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
-<text x="628" y="310" fill="#9c9c9c" font-size="12" text-anchor="middle">100 %</text>
-<text x="176" y="135.5" fill="#efefef" font-size="13" text-anchor="end">First result</text>
-<path d="M188 110h71.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-71.7z" fill="#338ced"/>
-<text x="269.68" y="124.5" fill="#efefef" font-size="12">17 %</text>
-<path d="M188 132h25.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-25.5z" fill="#6e6e6e"/>
-<text x="223.48" y="146.5" fill="#9c9c9c" font-size="12">7 %</text>
-<text x="176" y="199.5" fill="#efefef" font-size="13" text-anchor="end">In the first 10</text>
-<path d="M188 174h255.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-255.6z" fill="#338ced"/>
-<text x="453.6" y="188.5" fill="#efefef" font-size="12">59 %</text>
-<path d="M188 196h160.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-160.1z" fill="#6e6e6e"/>
-<text x="358.12" y="210.5" fill="#9c9c9c" font-size="12">37 %</text>
-<text x="176" y="263.5" fill="#efefef" font-size="13" text-anchor="end">In the first 50</text>
-<path d="M188 238h383.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-383.2z" fill="#338ced"/>
-<text x="581.2" y="252.5" fill="#efefef" font-size="12">88 %</text>
-<path d="M188 260h271.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-271.0z" fill="#6e6e6e"/>
-<text x="469" y="274.5" fill="#9c9c9c" font-size="12">63 %</text>
+<path d="M212 102V290" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<path d="M212 290H632" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<path d="M212 290v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="212" y="310" fill="#9c9c9c" font-size="12" text-anchor="middle">0 %</text>
+<path d="M422 290v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="422" y="310" fill="#9c9c9c" font-size="12" text-anchor="middle">50 %</text>
+<path d="M632 290v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="632" y="310" fill="#9c9c9c" font-size="12" text-anchor="middle">100 %</text>
+<text x="200" y="135.5" fill="#efefef" font-size="13" text-anchor="end">First result</text>
+<path d="M212 110h68.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-68.2z" fill="#338ced"/>
+<text x="290.24" y="124.5" fill="#efefef" font-size="12">17 %</text>
+<path d="M212 132h24.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-24.1z" fill="#6e6e6e"/>
+<text x="246.14" y="146.5" fill="#9c9c9c" font-size="12">7 %</text>
+<text x="200" y="199.5" fill="#efefef" font-size="13" text-anchor="end">In the first 10</text>
+<path d="M212 174h243.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-243.8z" fill="#338ced"/>
+<text x="465.8" y="188.5" fill="#efefef" font-size="12">59 %</text>
+<path d="M212 196h152.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-152.7z" fill="#6e6e6e"/>
+<text x="374.66" y="210.5" fill="#9c9c9c" font-size="12">37 %</text>
+<text x="200" y="263.5" fill="#efefef" font-size="13" text-anchor="end">In the first 50</text>
+<path d="M212 238h365.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-365.6z" fill="#338ced"/>
+<text x="587.6" y="252.5" fill="#efefef" font-size="12">88 %</text>
+<path d="M212 260h258.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-258.5z" fill="#6e6e6e"/>
+<text x="480.5" y="274.5" fill="#9c9c9c" font-size="12">63 %</text>
 </svg>

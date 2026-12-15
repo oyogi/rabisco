@@ -55,10 +55,17 @@ its name. File managers search names. Rabisco searches the pictures.
 
 *Table 3. Quality requirements, with the values measured on a 15 W laptop. Source: Yogi Nam (2026).*
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/limits-dark.svg">
+  <img src="charts/limits.svg" alt="Bar chart: search time, index size, and memory while searching and while indexing, each as the part of its limit that Rabisco uses. All four stay under their limits.">
+</picture>
+
+*Figure 2. The limits in Table 3, and how much of each Rabisco uses. Source: Yogi Nam (2026).*
+
 ## Priorities
 
 ![Requirements placed by value and effort](diagrams/priorities.drawio.svg)
 
-*Figure 2. Value and effort of each functional requirement. Source: Yogi Nam (2026).*
+*Figure 3. Value and effort of each functional requirement. Source: Yogi Nam (2026).*
 
 **Out of scope for 0.1:** video, cloud storage, faces, editing pictures.
