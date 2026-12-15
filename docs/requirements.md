@@ -26,7 +26,7 @@ its name. File managers search names. Rabisco searches the pictures.
 | FR-3 | Refine with a description in any language | Should | parity tests, text benchmark |
 | FR-4 | Find pictures similar to a given one (open, drop, paste or right-click it), with a similarity percentage | Should | `search` tests, CLI `--like` |
 | FR-5 | Update results while drawing | Must | NFR-1 |
-| FR-6 | Index folders incrementally, reusing desktop thumbnails | Must | `library`, `thumbnails` tests |
+| FR-6 | Index folders incrementally, reusing desktop thumbnails: JPEG, PNG, WebP, HEIC, AVIF, JPEG XL, GIF, BMP and TIFF | Must | `library`, `scan`, `thumbnails` tests |
 | FR-7 | Restrict a search to one folder | Should | `scope_range` |
 | FR-8 | GNOME Files: *Find Similar Pictures*, *Search by Sketch…* | Must | `ruff`, manual |
 | FR-9 | Search from the Activities overview | Could | D-Bus, manual |

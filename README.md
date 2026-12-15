@@ -38,6 +38,24 @@ New to Flatpak? [Set it up](https://flathub.org/setup) first.
 
 ## Use
 
+- **Your pictures.** Rabisco searches your Pictures folder and the folders you
+  add in *Preferences*. It reads these formats and leaves out other files, such
+  as camera RAW and SVG:
+
+  | Format | Extensions |
+  |--------|------------|
+  | JPEG | `.jpg` `.jpeg` `.jpe` `.jfif` |
+  | PNG | `.png` |
+  | WebP | `.webp` |
+  | HEIC, HEIF | `.heic` `.heif` |
+  | AVIF | `.avif` |
+  | JPEG XL | `.jxl` |
+  | GIF | `.gif` |
+  | BMP | `.bmp` |
+  | TIFF | `.tif` `.tiff` |
+
+  *Table 1. Picture formats Rabisco reads. Source: Yogi Nam (2026).*
+
 - **Draw.** Pen (<kbd>P</kbd>) for outlines, brush (<kbd>B</kbd>) for colours,
   eraser (<kbd>E</kbd>) to remove whole strokes. Results follow every stroke.
 - **Start from a picture.** Open (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drop or paste
@@ -54,7 +72,7 @@ New to Flatpak? [Set it up](https://flathub.org/setup) first.
   | Ubuntu, Debian | `sudo apt install python3-nautilus` |
   | Arch | `sudo pacman -S python-nautilus` |
 
-  *Table 1. Installing nautilus-python. Source: Yogi Nam (2026).*
+  *Table 2. Installing nautilus-python. Source: Yogi Nam (2026).*
 
   Log out and back in once, and the menu items appear.
 
@@ -84,7 +102,7 @@ New to Flatpak? [Set it up](https://flathub.org/setup) first.
 | Works without a server | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Where you use it | Desktop | Desktop | Terminal | Browser, phone | Browser | Browser |
 
-*Table 2. Rabisco and similar apps, checked on 15 December 2026. Source: Yogi Nam (2026), from each project's documentation.*
+*Table 3. Rabisco and similar apps, checked on 15 December 2026. Source: Yogi Nam (2026), from each project's documentation.*
 
 On a standard test where people draw a photo from memory, Rabisco puts the
 right photo first 2.6 times as often as a search that only compares meanings

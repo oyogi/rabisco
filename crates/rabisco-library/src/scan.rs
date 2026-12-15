@@ -7,7 +7,7 @@ use rabisco_core::Meta;
 
 /// extensions we can describe (directly or through a desktop thumbnail).
 const DECODABLE: &[&str] = &["jpg", "jpeg", "jpe", "jfif", "png", "webp", "gif", "bmp", "tif", "tiff"];
-/// described only when the desktop has already thumbnailed them.
+/// read from a desktop thumbnail, or by the decoder the app lends (`Library::with_decoder`).
 const THUMBNAIL_ONLY: &[&str] = &["heic", "heif", "avif", "jxl"];
 
 #[must_use]
