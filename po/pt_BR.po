@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 13:42+0000\n"
+"POT-Creation-Date: 2026-12-15 17:09+0000\n"
 "PO-Revision-Date: 2026-12-14 02:00-0300\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -561,13 +561,15 @@ msgstr "Encontre imagens desenhando o que você lembra."
 msgid "translator-credits"
 msgstr "Yogi"
 
-#: crates/rabisco-gnome/src/application.rs:164
-msgid "Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights."
+#: crates/rabisco-gnome/src/application.rs:165
+msgid ""
+"Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights and a "
+"6-bit token table."
 msgstr ""
 "Codificador de imagem e texto (ViT-B/32, 256 px), com pesos quantizados em 8 "
-"bits."
+"bits e uma tabela de tokens de 6 bits."
 
-#: crates/rabisco-gnome/src/application.rs:167
+#: crates/rabisco-gnome/src/application.rs:169
 msgid "Data"
 msgstr "Dados"
 

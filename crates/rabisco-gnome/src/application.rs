@@ -161,7 +161,9 @@ impl Application {
             "SigLIP 2",
             Some("© Google"),
             gtk::License::Apache20,
-            Some(&gettext("Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights.")),
+            Some(&gettext(
+                "Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights and a 6-bit token table.",
+            )),
         );
         about.add_acknowledgement_section(
             Some(&gettext("Data")),
