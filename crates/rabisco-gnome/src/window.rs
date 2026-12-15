@@ -222,7 +222,6 @@ impl Window {
         imp.results.replace(Some(store));
         imp.description.set_sensitive(engine.has_text());
         imp.engine.replace(Some(engine.clone()));
-        self.update_scope();
         if engine.is_empty_library() {
             imp.results_stack.set_visible_child_name("first-run");
         }
@@ -894,9 +893,24 @@ impl Window {
         );
     }
 
+    /// a folder came off the list: its pictures leave the index and the results.
+    pub fn forget_folder(&self, folder: PathBuf) {
+        let in_folder = self.imp().scope.borrow().as_ref().is_some_and(|s| s.starts_with(&folder));
+        if let Some(engine) = self.engine() {
+            engine.forget(folder);
+        }
+        if in_folder {
+            // searching inside it would index it again
+            self.set_scope(None);
+        }
+        self.refresh_index();
+    }
+
     /// brings the index up to date with the configured folders and the scope.
     pub fn refresh_index(&self) {
         let Some(engine) = self.engine() else { return };
+        // the folders may have changed in preferences
+        self.update_scope();
         let mut roots = crate::config::folders();
         if let Some(scope) = self.imp().scope.borrow().clone()
             && !Engine::covers(&roots, &scope)
@@ -934,18 +948,24 @@ impl Window {
                 imp.progress_revealer.set_reveal_child(false);
                 imp.title_widget.set_subtitle("");
                 match result {
-                    Ok(stats) if first_run || stats.described > 0 => {
-                        // with no pictures the page itself says so, and offers a folder
+                    Ok(stats) => {
+                        // with no pictures left the page itself says so, and offers a folder
                         let n = self.engine().map_or(0, |e| e.len());
-                        if n > 0 {
+                        if (first_run || stats.described > 0) && n > 0 {
                             let text = ngettext("%d picture ready to search", "%d pictures ready to search", n as u32)
                                 .replace("%d", &n.to_string());
                             self.toast(&text);
                         }
-                        self.search();
+                        // new pictures may match, removed ones must go
+                        if first_run || stats.described > 0 || stats.removed > 0 {
+                            self.search();
+                        }
                     }
-                    Ok(_) => {}
                     Err(e) => self.toast(&gettext("Indexing failed: %s").replace("%s", &e)),
+                }
+                // a folder taken off the list while this run went on
+                if self.engine().is_some_and(|e| e.has_forgotten()) {
+                    self.refresh_index();
                 }
             }
         }

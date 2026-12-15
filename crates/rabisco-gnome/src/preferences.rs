@@ -176,6 +176,9 @@ impl Preferences {
                     let kept: Vec<PathBuf> = crate::config::folders().into_iter().filter(|f| *f != target).collect();
                     crate::config::set_folders(&kept);
                     prefs.rebuild();
+                    if let Some(window) = prefs.imp().window.upgrade() {
+                        window.forget_folder(target.clone());
+                    }
                 }
             ));
             row.add_suffix(&remove);

@@ -2,8 +2,8 @@
 //! background indexing that never blocks the main loop.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use gtk::{gio, glib};
 use rabisco_core::RgbImage;
@@ -22,6 +22,8 @@ struct Inner {
     model: Model,
     model_dir: PathBuf,
     indexing: AtomicBool,
+    /// folders taken off the list, dropped by the next refresh
+    forgotten: Mutex<Vec<PathBuf>>,
 }
 
 /// cheap to clone, since all clones share the same library and model.
@@ -58,7 +60,13 @@ impl Engine {
         let library = Library::open(xdg::cache_dir(), Some(xdg::thumbnails_dir()))
             .map_err(|e| e.to_string())?
             .with_decoder(Box::new(decode_with_gnome));
-        Ok(Self(Arc::new(Inner { library, model, model_dir, indexing: AtomicBool::new(false) })))
+        Ok(Self(Arc::new(Inner {
+            library,
+            model,
+            model_dir,
+            indexing: AtomicBool::new(false),
+            forgotten: Mutex::default(),
+        })))
     }
 
     pub fn len(&self) -> usize {
@@ -75,6 +83,17 @@ impl Engine {
 
     pub fn is_indexing(&self) -> bool {
         self.0.indexing.load(Ordering::Relaxed)
+    }
+
+    /// stops searching the pictures under `folder`. the next refresh drops
+    /// them, so this never races an indexing run.
+    pub fn forget(&self, folder: PathBuf) {
+        self.0.forgotten.lock().expect("forgotten lock").push(folder);
+    }
+
+    /// a folder was forgotten while indexing ran, and waits for the next refresh.
+    pub fn has_forgotten(&self) -> bool {
+        !self.0.forgotten.lock().expect("forgotten lock").is_empty()
     }
 
     pub async fn search(&self, request: Request, k: usize) -> Result<Vec<Found>, String> {
@@ -127,8 +146,16 @@ impl Engine {
                     let progress = |p: Progress| {
                         let _ = tx.send_blocking(Indexing::Progress(p));
                     };
-                    pool.install(|| me.0.library.refresh(&model, &roots, &progress, &AtomicBool::new(false)))
-                        .map_err(|e| e.to_string())
+                    let forgotten = std::mem::take(&mut *me.0.forgotten.lock().expect("forgotten lock"));
+                    let mut dropped = 0;
+                    for folder in &forgotten {
+                        dropped += me.0.library.forget(folder, &roots).map_err(|e| e.to_string())?;
+                    }
+                    let mut stats = pool
+                        .install(|| me.0.library.refresh(&model, &roots, &progress, &AtomicBool::new(false)))
+                        .map_err(|e| e.to_string())?;
+                    stats.removed += dropped;
+                    Ok::<_, String>(stats)
                 })();
                 me.0.indexing.store(false, Ordering::SeqCst);
                 let _ = tx.send_blocking(Indexing::Done(result));
