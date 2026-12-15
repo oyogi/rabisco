@@ -2,7 +2,7 @@
 
 ## Set up
 
-Fedora has everything packaged; elsewhere, use the container. The app ships
+Fedora has everything packaged. Elsewhere, use the container. The app ships
 only as a Flatpak (`build-aux/flatpak`).
 
 ```sh
@@ -16,7 +16,7 @@ build-aux/fetch-model.sh ~/.local/share/rabisco/models
 |-------|-----------------|-----|
 | Engine | descriptors, index format, ranking, tokenizer, SIMD kernels, decoding, the command line and MCP | `cargo test --workspace --exclude rabisco-gnome` |
 | Desktop data | `.desktop`, AppStream and GSettings files | `meson setup build -Dprofile=debug && meson test -C build` |
-| Model | Rust encoders match PyTorch; ONNX Runtime loads | `cargo test -p rabisco-model -- --ignored` (needs the model) |
+| Model | Rust encoders match PyTorch, and ONNX Runtime loads | `cargo test -p rabisco-model -- --ignored` (needs the model) |
 | Accuracy | memory recall on Sketchy, text in five languages | `cargo run --release -p rabisco-cli -- bench --split val` |
 | Accessibility | every visible control has a screen-reader name | `build-aux/a11y-check.py` (app running) |
 
@@ -37,7 +37,7 @@ notes come from the commits (git-cliff) and a Flatpak bundle is attached.
 ## Translations
 
 Rabisco is in English and Brazilian Portuguese. Translations come from native
-speakers only; Flathub does not accept machine-translated ones.
+speakers only, because Flathub does not accept machine-translated ones.
 
 1. Add the language to `po/LINGUAS` and run `meson compile -C build rabisco-update-po`.
 2. Translate `po/<language>.po` in Poedit or a text editor, with the names

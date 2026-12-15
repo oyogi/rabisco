@@ -12,7 +12,7 @@
 
 ### Performance
 
-* large pictures are decoded on a shared memory budget: 2.8 GB → 674 MB peak on 48 pictures of 12–24 MP
+* large pictures are decoded on a shared memory budget: 2.8 GB down to 674 MB peak on 48 pictures of 12 to 24 MP
 * indexing runs at low priority, and the runtime's idle threads sleep instead of spinning
 
 ### Other
@@ -28,11 +28,11 @@
 * **gnome:** add the GNOME Files menu items from Preferences or the tour, and see whether they work
 * **nautilus:** the extension is now Python (nautilus-python), written to the user's data folder by the app
 * **data:** found by "image search", "find images" and similar words, in eleven languages
-* **build:** releases attach a Flatpak bundle; RPMs are no longer published
+* **build:** releases attach a Flatpak bundle, and RPMs are no longer published
 
 ### Documentation
 
-* diagrams in black and white with straight lines; README ordered as install, use, then details
+* diagrams in black and white with straight lines, and a README ordered as install, use, then details
 
 ## [0.5.1](https://github.com/oyogi/rabisco/releases/tag/v0.5.1) (2026-12-14)
 
@@ -92,7 +92,7 @@
 
 * **model:** bind ONNX Runtime before the first tensor, so the runtime package alone is enough
 * **gnome:** the paper stays paper in dark mode, white strokes show, and the toolbar fits narrow paper
-* **gnome:** every control has a screen reader name; result menus open from the keyboard and by touch
+* **gnome:** every control has a screen reader name, and result menus open from the keyboard and by touch
 * **nautilus:** bring an open window to the front, one picture at a time
 
 ## [0.1.0](https://github.com/oyogi/rabisco/releases/tag/v0.1.0) (2026-12-14)

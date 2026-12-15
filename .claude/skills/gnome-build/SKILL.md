@@ -5,7 +5,7 @@ description: Build, run and screenshot the GNOME app, the GNOME Files extension 
 
 # GNOME build
 
-The host may lack GTK headers; the container has the full stack.
+The host may lack GTK headers. The container has the full stack.
 
 ```sh
 docker build -t rabisco-dev -f build-aux/Containerfile build-aux
@@ -24,16 +24,18 @@ with `RABISCO_DEMO_SKETCH=sketch.json` or `RABISCO_DEMO_EXAMPLE=picture.jpg`,
 `RABISCO_DEMO_SCHEME=light|dark` and `RABISCO_SCREENSHOT=out.png`
 (`RABISCO_DEMO_WELCOME=1` opens the tour), with `XDG_CACHE_HOME` and
 `XDG_CONFIG_HOME` pointing at a demo gallery. Index that gallery with an
-explicit folder argument: never publish personal pictures.
+explicit folder argument: never publish personal pictures. Capture at scale 2,
+then `build-aux/screenshot-frame.py in.png out.png` adds the rounded corners and
+shadow of the published screenshots.
 
 **Accessibility**: with the app running on a real display,
 `build-aux/a11y-check.py` lists controls without a screen-reader name.
 
 **Integration**: GNOME Shell reads search providers from the installed app
-(the Flatpak, see `flathub`). The GNOME Files extension is `nautilus/rabisco.py`;
-the app writes it to `~/.local/share/nautilus-python/extensions` (Preferences →
-GNOME Files → Add) with the labels in the UI language. Restart GNOME Files with
-`nautilus -q`; the extension touches `<module>.loaded` when it loads, which the
+(the Flatpak, see `flathub`). The GNOME Files extension is `nautilus/rabisco.py`.
+The app writes it to `~/.local/share/nautilus-python/extensions` (the switch in
+Preferences → GNOME Files) with the labels in the UI language. Restart GNOME Files with
+`nautilus -q`. The extension touches `<module>.loaded` when it loads, which the
 app reads as "working". Test a folder outside `~/Pictures` against the Flatpak.
 
 Strings inside `glib::clone!` are invisible to xgettext: hoist them, then run

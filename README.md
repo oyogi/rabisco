@@ -13,7 +13,7 @@
   <img src="data/screenshots/main.png" alt="Rabisco: a sketch of a laptop on a wooden desk, and the photos it found">
 </picture>
 
-<sub><em>Figure 1. Finding photos of a laptop from a sketch. Source: Yogi Nam (2026); photos from Unsplash.</em></sub>
+<sub><em>Figure 1. Finding photos of a laptop from a sketch. Source: Yogi Nam (2026), photos from Unsplash.</em></sub>
 
 </div>
 
@@ -49,9 +49,9 @@ flatpak install --user rabisco.flatpak
   (<kbd>Ctrl</kbd>+<kbd>V</kbd>) one, or a screenshot you just took.
 - **Activities.** Press <kbd>Super</kbd> and type what you are looking for. If
   Rabisco's results do not show, turn it on or move it up in *Settings → Search*.
-- **GNOME Files.** Choose *Add* in the getting started tour or in *Preferences
-  → GNOME Files*, then right-click a picture → *Find Similar Pictures*, or a
-  folder → *Search by Sketch…* The menu items need nautilus-python:
+- **GNOME Files.** Turn on *Right-Click Menu Items* in the getting started tour
+  or in *Preferences → GNOME Files*, then right-click a picture → *Find Similar
+  Pictures*, or a folder → *Search by Sketch…* The menu items need nautilus-python:
 
   | System | Command |
   |--------|---------|
@@ -61,7 +61,7 @@ flatpak install --user rabisco.flatpak
 
   *Table 1. Installing nautilus-python. Source: Yogi Nam (2026).*
 
-  Log out and back in once, and Preferences shows them as ready.
+  Log out and back in once, and the menu items appear.
 
 - **Terminal.** The app also runs from a terminal:
 
@@ -80,13 +80,14 @@ flatpak install --user rabisco.flatpak
 
 ## Compared with other apps
 
-|  | Rabisco | [digiKam](https://www.digikam.org) | [rclip](https://github.com/yurijmikhalevich/rclip) | [Immich](https://immich.app) |
-|--|:-------:|:-------:|:-----:|:------:|
-| Draw the outlines you remember | ✓ | – | – | – |
-| Paint the colours where they were | ✓ | ✓ | – | – |
-| Describe it, in any language | ✓ | – | English | ✓ |
-| Built into the file manager and desktop search | ✓ | – | – | – |
-| Runs on your computer, no server | ✓ | ✓ | ✓ | – |
+|  | Rabisco | [digiKam](https://www.digikam.org) | [rclip](https://github.com/yurijmikhalevich/rclip) | [Immich](https://immich.app) | [PhotoPrism](https://www.photoprism.app) | [LibrePhotos](https://github.com/LibrePhotos/librephotos) |
+|--|:--:|:--:|:--:|:--:|:--:|:--:|
+| Draw the outlines you remember | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Paint the colours where they were | ✓ | ✓ | ✗ | ✗ | One colour | ✗ |
+| Describe it in your own words | Any language | Tags | English | Any language | Labels | ✓ |
+| Built into the file manager and desktop search | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Works without a server | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ |
+| Where you use it | Desktop | Desktop | Terminal | Browser, phone | Browser | Browser |
 
 *Table 2. Rabisco and similar apps. Source: Yogi Nam (2026), from each project's documentation.*
 

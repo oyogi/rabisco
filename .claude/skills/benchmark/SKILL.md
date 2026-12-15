@@ -14,5 +14,5 @@ description: Measure Rabisco's retrieval accuracy and cost on the Sketchy memory
 5. Update `docs/benchmarks.md`, the accuracy table in `README.md` and, if a
    default changed, `Weights::default()` in `rabisco-library`.
 
-The first run indexes 2,501 photos (minutes); later runs reuse
+The first run indexes 2,501 photos (minutes), and later runs reuse
 `~/.cache/rabisco-bench`. Never choose a weight by looking at test numbers.

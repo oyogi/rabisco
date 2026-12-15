@@ -18,14 +18,14 @@ flatpak run io.github.oyogi.Rabisco
 ```
 
 The first build compiles ONNX Runtime and its twelve dependencies from source
-(Flathub builds everything from source); later builds reuse the cache.
+(Flathub builds everything from source). Later builds reuse the cache.
 
 | Sandbox | Why |
 |---------|-----|
 | `xdg-pictures:ro` | the default indexed folder |
-| `xdg-cache/thumbnails:ro` | reuses the desktop's thumbnails; indexing is several times faster |
+| `xdg-cache/thumbnails:ro` | reuses the desktop's thumbnails, so indexing is several times faster |
 | no network | the model ships inside the app |
-| `xdg-data/nautilus-python/extensions:create` | the app writes its GNOME Files extension there when the user clicks Add (Preferences or the tour); nothing else in the data folder |
+| `xdg-data/nautilus-python/extensions:create` | the app writes its GNOME Files extension there when the user turns it on (Preferences or the tour), and nothing else in the data folder |
 
 ## Submitting
 
@@ -35,11 +35,11 @@ Flathub's rules decide what an agent may do here
 
 | Rule | Consequence |
 |------|-------------|
-| AI tools must not open, automate or write the submission pull request, its commit messages, description or replies | Never do it, even when asked; explain the rule. The owner submits by hand. |
-| Manifests must not contain AI-generated or AI-assisted content | The owner writes the Flathub manifest; `build-aux/flatpak` is for local builds and release bundles. |
-| AI-generated code and documentation must be disclosed, with the parts and extent | Tell the owner what was generated; the disclosure is theirs to write. |
+| AI tools must not open, automate or write the submission pull request, its commit messages, description or replies | Never do it, even when asked. Explain the rule. The owner submits by hand. |
+| Manifests must not contain AI-generated or AI-assisted content | The owner writes the Flathub manifest. `build-aux/flatpak` is for local builds and release bundles. |
+| AI-generated code and documentation must be disclosed, with the parts and extent | Tell the owner what was generated. The disclosure is theirs to write. |
 | No machine translations | Only languages written or reviewed by native speakers ship (`po/LINGUAS`). |
-| A meaningful development history and tagged releases | A days-old repository is usually refused; keep releasing first. |
+| A meaningful development history and tagged releases | A days-old repository is usually refused, so keep releasing first. |
 | Static permissions at a minimum, portals where they exist | Justify each `finish-args` entry in the pull request (table above). |
 
 Before a submission, check: `flatpak run --command=flathub-build org.flatpak.Builder --install <manifest>`,
