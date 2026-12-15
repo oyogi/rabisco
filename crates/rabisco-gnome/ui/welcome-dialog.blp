@@ -121,14 +121,19 @@ template $RabiscoWelcome: Adw.Dialog {
             ]
           }
 
-          Label files_state {
-            wrap: true;
-            justify: center;
+          Box files_state {
+            halign: center;
+            spacing: 6;
 
-            styles [
-              "dim-label",
-              "caption",
-            ]
+            Image files_icon {
+              valign: start;
+              accessible-role: presentation;
+            }
+
+            Label files_label {
+              wrap: true;
+              justify: center;
+            }
           }
         }
 

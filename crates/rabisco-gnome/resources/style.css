@@ -31,6 +31,7 @@
 .swatch.purple { background: #9141ac; }
 .swatch.brown { background: #986a44; }
 .swatch.white { background: #ffffff; }
+.swatch.custom { background: conic-gradient(#e01b24, #f6d32d, #33d17a, #3584e4, #9141ac, #e01b24); }
 
 gridview.results > child {
   padding: 6px;

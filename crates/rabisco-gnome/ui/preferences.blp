@@ -39,15 +39,38 @@ template $RabiscoPreferences: Adw.PreferencesDialog {
 
     Adw.PreferencesGroup {
       title: _("GNOME Files");
-      description: _("Right-click a picture to find similar ones, or a folder to search it by sketch. Needs the nautilus-python package.");
+      description: _("Right-click a picture to find similar ones, or a folder to search it by sketch.");
 
       Adw.ActionRow files_row {
         title: _("Right-Click Menu Items");
+
+        [prefix]
+        Image files_icon {
+          visible: false;
+          accessible-role: presentation;
+        }
 
         [suffix]
         Button files_button {
           valign: center;
           action-name: "prefs.files";
+        }
+      }
+
+      Adw.ActionRow requirement_row {
+        title: _("Needs the nautilus-python Package");
+        subtitle-selectable: true;
+
+        styles ["property"]
+
+        [suffix]
+        Button requirement_copy {
+          valign: center;
+          icon-name: "edit-copy-symbolic";
+          tooltip-text: _("Copy Command");
+          action-name: "prefs.copy-requirement";
+
+          styles ["flat"]
         }
       }
     }

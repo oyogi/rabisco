@@ -96,7 +96,38 @@ pub fn remove() -> io::Result<()> {
 pub fn describe(state: State) -> String {
     match state {
         State::Missing => gettext("Not added"),
-        State::Waiting => gettext("Added. Files picks them up the next time it starts: log out and back in."),
-        State::Active => gettext("Added and working"),
+        State::Waiting => gettext("Restart Files to finish: log out and back in"),
+        State::Active => gettext("Ready: right-click a picture or a folder in Files"),
+    }
+}
+
+/// a symbolic icon and its colour class, so the state reads at a glance.
+pub fn icon(state: State) -> Option<(&'static str, &'static str)> {
+    match state {
+        State::Missing => None,
+        State::Waiting => Some(("view-refresh-symbolic", "warning")),
+        State::Active => Some(("object-select-symbolic", "success")),
+    }
+}
+
+/// how to install nautilus-python on the host, when the distribution is known.
+pub fn requirement_command() -> Option<&'static str> {
+    // a flatpak sees the host's os-release here; a native build reads its own
+    let text = ["/run/host/os-release", "/etc/os-release"].iter().find_map(|p| std::fs::read_to_string(p).ok())?;
+    let field = |key: &str| {
+        text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('=')).map(|v| v.trim_matches('"').to_owned())
+    };
+    let family = format!("{} {}", field("ID").unwrap_or_default(), field("ID_LIKE").unwrap_or_default());
+    let is = |name: &str| family.split_whitespace().any(|w| w == name);
+    let atomic =
+        field("VARIANT_ID").is_some_and(|v| ["silverblue", "kinoite", "sericea", "onyx"].contains(&v.as_str()));
+    if is("fedora") {
+        Some(if atomic { "rpm-ostree install nautilus-python" } else { "sudo dnf install nautilus-python" })
+    } else if is("debian") || is("ubuntu") {
+        Some("sudo apt install python3-nautilus")
+    } else if is("arch") {
+        Some("sudo pacman -S python-nautilus")
+    } else {
+        None
     }
 }

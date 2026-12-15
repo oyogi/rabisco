@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
@@ -93,6 +93,9 @@ mod imp {
         pub debounce: RefCell<Option<glib::SourceId>>,
         pub unload: RefCell<Option<glib::SourceId>>,
         pub generation: Cell<u64>,
+        pub indexed_at: Cell<Option<Instant>>,
+        pub custom_color: Cell<Option<[u8; 3]>>,
+        pub custom_css: gtk::CssProvider,
     }
 
     #[glib::object_subclass]
@@ -117,9 +120,21 @@ mod imp {
             let obj = self.obj();
             obj.setup_actions();
             obj.setup_palette();
+            gtk::style_context_add_provider_for_display(
+                &WidgetExt::display(&*obj),
+                &self.custom_css,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+            );
             obj.setup_input();
             obj.setup_drop();
             obj.restore_size();
+            // pictures added while rabisco was in the background are picked up
+            // when the window is used again
+            obj.connect_is_active_notify(|win| {
+                if win.is_active() && win.imp().indexed_at.get().is_some_and(|t| t.elapsed() > STALE_AFTER) {
+                    win.refresh_index();
+                }
+            });
         }
     }
 
@@ -213,13 +228,12 @@ impl Window {
                 canvas,
                 move |win: &Self, action, value| {
                     let Some(name) = value.and_then(glib::Variant::get::<String>) else { return };
-                    if let Some((_, rgb)) = PALETTE.iter().find(|(n, _)| *n == name) {
+                    if name == "custom" {
+                        win.choose_color();
+                    } else if let Some((_, rgb)) = PALETTE.iter().find(|(n, _)| *n == name) {
                         canvas.set_color(*rgb);
                         action.set_state(&name.to_variant());
-                        // picking a colour while erasing means "draw again"
-                        if win.action_state("tool").and_then(|s| s.get::<String>()).as_deref() == Some("eraser") {
-                            gio::prelude::ActionGroupExt::activate_action(win, "tool", Some(&"pen".to_variant()));
-                        }
+                        win.draw_again();
                     }
                 }
             ))
@@ -294,6 +308,60 @@ impl Window {
         }
     }
 
+    /// picking a colour while erasing means "draw again".
+    fn draw_again(&self) {
+        if self.action_state("tool").and_then(|s| s.get::<String>()).as_deref() == Some("eraser") {
+            gio::prelude::ActionGroupExt::activate_action(self, "tool", Some(&"pen".to_variant()));
+        }
+    }
+
+    fn choose_color(&self) {
+        let title = gettext("Brush Colour");
+        let initial = self
+            .imp()
+            .custom_color
+            .get()
+            .map(|[r, g, b]| gdk::RGBA::new(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0, 1.0));
+        // the toggle shows the action's state, not the click, until a colour is chosen
+        self.update_color_state();
+        gtk::ColorDialog::builder().title(title).with_alpha(false).modal(true).build().choose_rgba(
+            Some(self),
+            initial.as_ref(),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[weak(rename_to = win)]
+                self,
+                move |result| {
+                    if let Ok(rgba) = result {
+                        let channel = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
+                        win.set_custom_color([channel(rgba.red()), channel(rgba.green()), channel(rgba.blue())]);
+                    }
+                }
+            ),
+        );
+    }
+
+    fn set_custom_color(&self, rgb: [u8; 3]) {
+        let imp = self.imp();
+        imp.custom_color.set(Some(rgb));
+        let [r, g, b] = rgb;
+        imp.custom_css.load_from_string(&format!(".swatch.custom {{ background: rgb({r}, {g}, {b}); }}"));
+        imp.canvas.set_color(rgb);
+        if let Some(action) = self.lookup_action("color").and_downcast::<gio::SimpleAction>() {
+            action.set_state(&"custom".to_variant());
+        }
+        self.draw_again();
+    }
+
+    /// re-applies the action state to the toggles after a click that only opened the dialog.
+    fn update_color_state(&self) {
+        if let Some(action) = self.lookup_action("color").and_downcast::<gio::SimpleAction>()
+            && let Some(state) = action.state()
+        {
+            action.set_state(&state);
+        }
+    }
+
     fn fill_palette(palette: &gtk::Box) {
         for (name, _) in PALETTE {
             let label = match name {
@@ -317,6 +385,16 @@ impl Window {
             swatch.update_property(&[gtk::accessible::Property::Label(&label)]);
             palette.append(&swatch);
         }
+        let label = gettext("Other Colour…");
+        let custom = gtk::ToggleButton::builder()
+            .action_name("win.color")
+            .action_target(&"custom".to_variant())
+            .css_classes(["swatch", "custom"])
+            .valign(gtk::Align::Center)
+            .tooltip_text(&label)
+            .build();
+        custom.update_property(&[gtk::accessible::Property::Label(&label)]);
+        palette.append(&custom);
     }
 
     fn setup_input(&self) {
@@ -745,6 +823,7 @@ impl Window {
             }
             Indexing::Progress(_) => {}
             Indexing::Done(result) => {
+                imp.indexed_at.set(Some(Instant::now()));
                 imp.progress_revealer.set_reveal_child(false);
                 imp.title_widget.set_subtitle("");
                 match result {
@@ -778,6 +857,9 @@ impl Window {
         let _ = settings.set_boolean("window-maximized", self.is_maximized());
     }
 }
+
+/// how old the index may get before returning to the window refreshes it.
+const STALE_AFTER: Duration = Duration::from_mins(5);
 
 fn shown(path: &Path) -> String {
     crate::portal::host_path(path).display().to_string()

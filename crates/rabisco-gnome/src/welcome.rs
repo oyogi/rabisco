@@ -26,7 +26,11 @@ mod imp {
         #[template_child]
         pub files_button: TemplateChild<gtk::Button>,
         #[template_child]
-        pub files_state: TemplateChild<gtk::Label>,
+        pub files_state: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub files_icon: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub files_label: TemplateChild<gtk::Label>,
     }
 
     #[glib::object_subclass]
@@ -106,7 +110,14 @@ impl Welcome {
         let state = crate::files::state();
         imp.files_button.set_visible(state == crate::files::State::Missing);
         imp.files_state.set_visible(state != crate::files::State::Missing);
-        imp.files_state.set_label(&crate::files::describe(state));
+        imp.files_label.set_label(&crate::files::describe(state));
+        for class in ["warning", "success"] {
+            imp.files_icon.remove_css_class(class);
+        }
+        if let Some((name, class)) = crate::files::icon(state) {
+            imp.files_icon.set_icon_name(Some(name));
+            imp.files_icon.add_css_class(class);
+        }
     }
 
     fn update_button(&self) {

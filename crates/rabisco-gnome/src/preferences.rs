@@ -25,6 +25,12 @@ mod imp {
         pub files_row: TemplateChild<adw::ActionRow>,
         #[template_child]
         pub files_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub files_icon: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub requirement_row: TemplateChild<adw::ActionRow>,
+        #[template_child]
+        pub requirement_copy: TemplateChild<gtk::Button>,
         pub window: glib::WeakRef<Window>,
     }
 
@@ -38,6 +44,12 @@ mod imp {
             klass.bind_template();
             klass.install_action("prefs.add-folder", None, |prefs, _, _| prefs.add_folder());
             klass.install_action("prefs.files", None, |prefs, _, _| prefs.toggle_files());
+            klass.install_action("prefs.copy-requirement", None, |prefs, _, _| {
+                if let Some(command) = crate::files::requirement_command() {
+                    prefs.clipboard().set_text(command);
+                    prefs.add_toast(adw::Toast::new(&gettext("Command copied")));
+                }
+            });
             klass.install_action("prefs.update", None, |prefs, _, _| {
                 if let Some(window) = prefs.imp().window.upgrade() {
                     window.refresh_index();
@@ -93,6 +105,22 @@ impl Preferences {
         let imp = self.imp();
         let state = crate::files::state();
         imp.files_row.set_subtitle(&crate::files::describe(state));
+        imp.files_icon.set_visible(false);
+        for class in ["warning", "success"] {
+            imp.files_icon.remove_css_class(class);
+        }
+        if let Some((name, class)) = crate::files::icon(state) {
+            imp.files_icon.set_icon_name(Some(name));
+            imp.files_icon.add_css_class(class);
+            imp.files_icon.set_visible(true);
+        }
+        // the package matters until gnome files has loaded the extension
+        let command = crate::files::requirement_command();
+        imp.requirement_row.set_visible(state != crate::files::State::Active);
+        imp.requirement_row.set_subtitle(
+            &command.map_or_else(|| gettext("Install it with your distribution's software tools"), str::to_owned),
+        );
+        imp.requirement_copy.set_visible(command.is_some());
         let missing = state == crate::files::State::Missing;
         imp.files_button.set_label(&if missing { gettext("Add") } else { gettext("Remove") });
         if missing {
