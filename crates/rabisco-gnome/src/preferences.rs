@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext};
-use gtk::{gio, glib};
+use gtk::glib;
 
 use crate::window::Window;
 
@@ -184,27 +184,11 @@ impl Preferences {
     }
 
     fn add_folder(&self) {
-        let dialog = gtk::FileDialog::builder().title(gettext("Add Folder")).modal(true).build();
-        let parent = self.root().and_downcast::<gtk::Window>();
-        dialog.select_folder(
-            parent.as_ref(),
-            gio::Cancellable::NONE,
-            glib::clone!(
-                #[weak(rename_to = prefs)]
-                self,
-                move |result| {
-                    let Some(path) = result.ok().and_then(|f| f.path()) else { return };
-                    let mut folders = crate::config::folders();
-                    if !folders.contains(&path) {
-                        folders.push(path);
-                        crate::config::set_folders(&folders);
-                        prefs.rebuild();
-                        if let Some(window) = prefs.imp().window.upgrade() {
-                            window.refresh_index();
-                        }
-                    }
-                }
-            ),
-        );
+        let Some(window) = self.imp().window.upgrade() else { return };
+        window.add_folder(glib::clone!(
+            #[weak(rename_to = prefs)]
+            self,
+            move || prefs.rebuild()
+        ));
     }
 }

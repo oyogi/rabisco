@@ -350,6 +350,28 @@ template $RabiscoWindow: Adw.ApplicationWindow {
               }
 
               StackPage {
+                name: "no-pictures";
+
+                child: Adw.StatusPage {
+                  icon-name: "folder-pictures-symbolic";
+                  title: _("No Pictures Found");
+                  description: _("Add the folder where you keep your pictures.");
+
+                  child: Button {
+                    halign: center;
+                    label: _("_Add Folder…");
+                    use-underline: true;
+                    action-name: "win.add-folder";
+
+                    styles [
+                      "pill",
+                      "suggested-action",
+                    ]
+                  };
+                };
+              }
+
+              StackPage {
                 name: "error";
 
                 child: Adw.StatusPage error_page {

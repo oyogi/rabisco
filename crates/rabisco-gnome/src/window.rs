@@ -303,6 +303,7 @@ impl Window {
                 Some(text) => text.emit_by_name::<()>("delete-from-cursor", &[&gtk::DeleteType::WordEnds, &1i32]),
                 None => w.imp().canvas.clear(),
             }),
+            simple("add-folder", |w| w.add_folder(|| {})),
             simple("open-picture", Self::open_picture),
             simple("paste-picture", Self::paste_picture),
             simple("clear-example", Self::clear_example),
@@ -591,7 +592,8 @@ impl Window {
         let generation = imp.generation.get() + 1;
         imp.generation.set(generation);
         if request.sketch.is_none() && request.example.is_none() && request.text.is_none() {
-            imp.results_stack.set_visible_child_name(if engine.is_empty_library() { "first-run" } else { "hint" });
+            let page = if engine.is_empty_library() { empty_page(&engine) } else { "hint" };
+            imp.results_stack.set_visible_child_name(page);
             return;
         }
         glib::spawn_future_local(glib::clone!(
@@ -624,12 +626,10 @@ impl Window {
             .map(|f| ResultObject::new(f.path, f.similarity))
             .collect();
         store.splice(0, store.n_items(), &items);
-        let page = if !items.is_empty() {
-            "results"
-        } else if self.engine().is_some_and(|e| e.is_empty_library()) {
-            "first-run"
-        } else {
-            "empty"
+        let page = match self.engine() {
+            _ if !items.is_empty() => "results",
+            Some(engine) if engine.is_empty_library() => empty_page(&engine),
+            _ => "empty",
         };
         imp.results_stack.set_visible_child_name(page);
         if !items.is_empty() {
@@ -870,6 +870,30 @@ impl Window {
         );
     }
 
+    /// asks for a folder, keeps it among the indexed ones and indexes it. `added`
+    /// runs once the folder is saved.
+    pub fn add_folder(&self, added: impl Fn() + 'static) {
+        let dialog = gtk::FileDialog::builder().title(gettext("Add Folder")).modal(true).build();
+        dialog.select_folder(
+            Some(self),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[weak(rename_to = win)]
+                self,
+                move |result| {
+                    let Some(path) = result.ok().and_then(|f| f.path()) else { return };
+                    let mut folders = crate::config::folders();
+                    if !folders.contains(&path) {
+                        folders.push(path);
+                        crate::config::set_folders(&folders);
+                        added();
+                        win.refresh_index();
+                    }
+                }
+            ),
+        );
+    }
+
     /// brings the index up to date with the configured folders and the scope.
     pub fn refresh_index(&self) {
         let Some(engine) = self.engine() else { return };
@@ -881,6 +905,9 @@ impl Window {
         }
         let Some(events) = engine.refresh(roots) else { return };
         let first_run = engine.is_empty_library();
+        if first_run {
+            self.imp().results_stack.set_visible_child_name("first-run");
+        }
         on_events(
             events,
             glib::clone!(
@@ -908,10 +935,13 @@ impl Window {
                 imp.title_widget.set_subtitle("");
                 match result {
                     Ok(stats) if first_run || stats.described > 0 => {
+                        // with no pictures the page itself says so, and offers a folder
                         let n = self.engine().map_or(0, |e| e.len());
-                        let text = ngettext("%d picture ready to search", "%d pictures ready to search", n as u32)
-                            .replace("%d", &n.to_string());
-                        self.toast(&text);
+                        if n > 0 {
+                            let text = ngettext("%d picture ready to search", "%d pictures ready to search", n as u32)
+                                .replace("%d", &n.to_string());
+                            self.toast(&text);
+                        }
                         self.search();
                     }
                     Ok(_) => {}
@@ -940,6 +970,11 @@ impl Window {
 
 /// how old the index may get before returning to the window refreshes it.
 const STALE_AFTER: Duration = Duration::from_mins(5);
+
+/// an empty library is either still being indexed or has no pictures to index.
+fn empty_page(engine: &Engine) -> &'static str {
+    if engine.is_indexing() { "first-run" } else { "no-pictures" }
+}
 
 fn shown(path: &Path) -> String {
     crate::portal::host_path(path).display().to_string()
