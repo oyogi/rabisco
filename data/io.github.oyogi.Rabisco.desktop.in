@@ -3,7 +3,7 @@ Name=Rabisco
 GenericName=Picture Search
 Comment=Find pictures by sketching what you remember
 # Translators: search terms to find this application. Do NOT translate or localize the semicolons.
-Keywords=sketch;draw;doodle;search;find;similar;photo;picture;image;
+Keywords=sketch;draw;doodle;search;find;similar;photo;picture;image;images;pictures;photos;image search;picture search;photo search;find images;search images;similar images;reverse image search;
 Exec=@bindir@/rabisco %U
 Icon=@app_id@
 Terminal=false
