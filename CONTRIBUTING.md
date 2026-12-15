@@ -12,14 +12,20 @@ build-aux/fetch-model.sh ~/.local/share/rabisco/models
 
 ## Build and test
 
-```sh
-cargo test --workspace --exclude rabisco-gnome   # engine, anywhere
-cargo clippy --workspace --all-targets           # zero warnings
-meson setup build -Dprofile=debug && meson test -C build
-```
+| Tests | What they check | Run |
+|-------|-----------------|-----|
+| Engine | descriptors, index format, ranking, tokenizer, SIMD kernels, decoding, the command line and MCP | `cargo test --workspace --exclude rabisco-gnome` |
+| Desktop data | `.desktop`, AppStream and GSettings files | `meson setup build -Dprofile=debug && meson test -C build` |
+| Model | Rust encoders match PyTorch; ONNX Runtime loads | `cargo test -p rabisco-model -- --ignored` (needs the model) |
+| Accuracy | memory recall on Sketchy, text in five languages | `cargo run --release -p rabisco-cli -- bench --split val` |
+| Accessibility | every visible control has a screen-reader name | `build-aux/a11y-check.py` (app running) |
 
-Changing descriptors, weights or the model? Run the [benchmarks](docs/benchmarks.md)
-on the validation split and include the table in the pull request.
+*Table 1. Tests. Source: Yogi Nam (2026).*
+
+CI runs the first three on every push, with `cargo clippy --workspace --all-targets`
+(zero warnings). Changing descriptors, weights or the model? Run the
+[benchmarks](docs/benchmarks.md) on the validation split and include the table
+in the pull request.
 
 ## Commits and releases
 
@@ -30,15 +36,14 @@ notes come from the commits (git-cliff) and a Flatpak bundle is attached.
 
 ## Translations
 
-Each language is one file in `po/`. Only Brazilian Portuguese was written by a
-native speaker; the others await one, so corrections are welcome:
+Rabisco is in English and Brazilian Portuguese. Translations come from native
+speakers only; Flathub does not accept machine-translated ones.
 
-1. Edit `po/<language>.po` in Poedit or any text editor. Use the names GNOME's
-   own translation uses for Files, Activities and Preferences.
-2. Check it: `msgfmt --check -o /dev/null po/<language>.po`.
-3. Add your name to `translator-credits` and open a pull request.
-
-A new language goes in `po/LINGUAS`; then run `meson compile -C build rabisco-update-po`.
+1. Add the language to `po/LINGUAS` and run `meson compile -C build rabisco-update-po`.
+2. Translate `po/<language>.po` in Poedit or a text editor, with the names
+   GNOME's own translation uses for Files, Activities and Preferences.
+3. Check it with `msgfmt --check -o /dev/null po/<language>.po`, add your name
+   to `translator-credits` and open a pull request.
 
 ## Diagrams
 

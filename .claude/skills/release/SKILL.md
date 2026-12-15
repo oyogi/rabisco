@@ -14,9 +14,9 @@ description: Cut a Rabisco release: version bump, changelog from Conventional Co
    commit as `chore(release): X.Y.Z`.
 4. Push `main`, wait for CI, then `git tag -a vX.Y.Z && git push origin vX.Y.Z`.
    The `Release` workflow creates the GitHub release from the same notes and
-   attaches `rabisco.flatpak`, built from the Flathub manifest (the first run
+   attaches `rabisco.flatpak`, built from `build-aux/flatpak` (the first run
    compiles ONNX Runtime; later runs reuse the cache).
-5. Flathub: bump `tag` and `commit` in `flathub/io.github.oyogi.Rabisco` (see
-   `flathub`); that needs the owner's consent.
+5. Flathub: the owner bumps `tag` and `commit` in `flathub/io.github.oyogi.Rabisco`
+   by hand; Flathub accepts no AI-assisted manifest changes (see `flathub`).
 
 The model ships from its own `model-<id>` release; see `model-bundle`.

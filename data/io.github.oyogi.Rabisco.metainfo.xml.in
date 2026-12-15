@@ -10,7 +10,7 @@
     <ul>
       <li>Results update while you draw</li>
       <li>Start from a picture you have and see how similar each result is</li>
-      <li>Open a picture with Rabisco from GNOME Files to find similar ones</li>
+      <li>Right-click a picture or a folder in GNOME Files to search from there</li>
       <li>Search by description from the Activities overview</li>
       <li>Works offline: your pictures never leave your computer</li>
     </ul>
@@ -62,7 +62,6 @@
   </supports>
   <provides>
     <binary>rabisco</binary>
-    <binary>rabisco-cli</binary>
   </provides>
   <releases>
     <release version="0.6.0" date="2026-12-15">

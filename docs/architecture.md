@@ -16,7 +16,7 @@ never touches the network.
 | `rabisco-core` | Descriptors, index format, ranking | — | anywhere, incl. `wasm32`, Android |
 | `rabisco-model` | SigLIP 2 encoders, Gemma tokenizer | core, ONNX Runtime | anywhere ONNX Runtime runs |
 | `rabisco-library` | Folders, desktop thumbnails, incremental index | core, model | Linux / Unix |
-| `rabisco-cli` | `index`, `search`, `bench`; `mcp`, a server for AI agents | library | Linux / Unix |
+| `rabisco-cli` | The command line: `index`, `search`, `bench`, and `mcp`, a server for AI agents; the app binary runs it as `rabisco <command>` | library | Linux / Unix |
 | `rabisco-gnome` | GTK 4 + libadwaita app, Shell search provider | library | GNOME |
 | `nautilus/` | GNOME Files menu items (Python, written by the app) | — (D-Bus only) | GNOME Files |
 
@@ -71,7 +71,7 @@ picture also scores that picture as if it were in the index: its fused score is
 
 ## Agents
 
-`rabisco-cli mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io)
+`rabisco mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io)
 to an agent that starts it, one JSON-RPC message per line on stdin and stdout.
 It answers each request on its own, remembering only the revision an older
 client chose with `initialize`, and loads the model at the first search.
@@ -113,7 +113,9 @@ rejected, never trusted.
 | Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles; photo embeddings never change |
 | One memory-mapped, immutable index file | Append-mostly data that fits in memory; no database needed | Instant opening, no locks, atomic updates |
 | No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused; D-Bus activation for the Shell |
-| Agents reach the engine over MCP on stdio, from the CLI | Agents start local tools as child processes; no port, no daemon | Read-only and offline; the Flatpak serves it with `flatpak run --command=rabisco-cli` |
+| One binary for the window and the command line | `rabisco search` reads like any other command; scripts and agents need no display | GTK starts only without a subcommand |
+| Indexing at low priority, decodes on a memory budget | A first run over thousands of photos must not slow the desktop or exhaust memory | Nice 10 for every indexing thread; at most ~24 MP decoded at full size at once |
+| Agents reach the engine over MCP on stdio, from the CLI | Agents start local tools as child processes; no port, no daemon | Read-only and offline; the Flatpak serves it with `flatpak run io.github.oyogi.Rabisco mcp` |
 | Ship only as a Flatpak | One build for every distribution, sandboxed, updated by the store | ONNX Runtime is built from source with the app; each release also attaches a `.flatpak` bundle |
 | GNOME Files extension in Python, written by the app | A Flatpak cannot install system files; nautilus-python loads extensions from the user's data folder | One click to add, no root; needs nautilus-python; folders outside Pictures are lent through the document portal |
 

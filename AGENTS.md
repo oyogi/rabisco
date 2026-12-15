@@ -11,13 +11,13 @@ model bundle.
 | `crates/rabisco-core` | Descriptors (`shape.rs`, `color.rs`, `semantic.rs`), index format (`index.rs`), ranking (`search.rs`). No I/O. |
 | `crates/rabisco-model` | ONNX Runtime encoders; Gemma BPE over memory-mapped tables |
 | `crates/rabisco-library` | Folder scans, desktop thumbnails, decoding, incremental refresh, `search` |
-| `crates/rabisco-cli` | `index`, `search`, `bench` |
+| `crates/rabisco-cli` | The command line (`index`, `search`, `mcp`, `bench`); the app binary runs it as `rabisco <command>` |
 | `crates/rabisco-gnome` | GTK 4 / libadwaita app; UI in `ui/*.blp` (Blueprint) |
 | `nautilus/` | GNOME Files extension (nautilus-python), written to the user's data folder by the app; only launches it |
 | `data/`, `po/` | Desktop integration files; translations |
 | `ml/` | Model export and sweeps (`uv`) |
-| `build-aux/flatpak` | Flathub manifest, ONNX Runtime from source, offline crate sources |
-| `docs/` | Requirements, architecture and decisions, testing, benchmarks; diagrams in `docs/diagrams` (draw.io) |
+| `build-aux/flatpak` | Flatpak manifest for local builds and release bundles, ONNX Runtime from source, offline crate sources |
+| `docs/` | Requirements, architecture and decisions, benchmarks; diagrams in `docs/diagrams` (draw.io) |
 
 ## Commands
 
@@ -26,7 +26,7 @@ cargo test --workspace --exclude rabisco-gnome
 cargo clippy --workspace --exclude rabisco-gnome --all-targets -- -D warnings
 build-aux/fetch-model.sh ~/.local/share/rabisco/models
 RABISCO_MODEL_DIR=~/.local/share/rabisco/models/siglip2-b32-256-w8 cargo test -p rabisco-model -- --ignored
-rabisco-cli bench --split val --sweep
+cargo run --release -p rabisco-cli -- bench --split val --sweep
 ```
 
 The GNOME crate needs GTK headers: see `.claude/skills/gnome-build`.
@@ -40,15 +40,18 @@ The GNOME crate needs GTK headers: see `.claude/skills/gnome-build`.
 - The model bundle is pinned by SHA-256 in `build-aux/fetch-model.sh`.
 - UI strings use gettext; strings inside `glib::clone!` are not extracted, so hoist them.
 - No network access at run time.
+- Indexing runs at low priority, and full-size decodes share a pixel budget (`decode::Share`).
+- Only translations written or reviewed by native speakers ship.
+- Flathub forbids AI in its manifests and submission pull requests: never open, write or automate them (see the `flathub` skill).
 
 ## Conventions
 
 - Conventional Commits; scopes `core`, `model`, `library`, `cli`, `gnome`, `nautilus`, `ml`, `build`, `ci`.
 - Zero clippy warnings (pedantic); `rustfmt` with `max_width = 120`.
-- Documentation is short: tables before prose; every table and figure has a numbered caption ending in "Source: Yogi Nam (2026)." No Mermaid or text diagrams: draw an image in draw.io.
+- Documentation is short: tables before prose; every table and figure has a numbered caption ending in "Source: <author> (<year>).", naming whoever made it (e.g. "Source: Yogi Nam (2026)."). No Mermaid or text diagrams: draw an image in draw.io.
 - Diagrams follow the code: a change that alters structure updates its `docs/diagrams/*.drawio.svg` in the same commit.
 
 ## Done means
 
 Tests and clippy pass, `meson test` passes, and if ranking changed the benchmark
-tables in `docs/benchmarks.md` and `README.md` are rerun.
+tables in `docs/benchmarks.md` (and the README's headline number) are rerun.

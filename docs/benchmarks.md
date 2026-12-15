@@ -1,6 +1,6 @@
 # Benchmarks
 
-All numbers come from the shipped engine (`rabisco-cli bench`) on a 13th-gen
+All numbers come from the shipped engine (`rabisco bench`) on a 13th-gen
 Intel Core i5-1335U (15 W, 10 cores), Fedora 45.
 
 ## Protocol
@@ -89,6 +89,7 @@ cosine of 0.9997 to it.
 | Peak memory, GNOME app: sketch / sketch + text | 330 MB / 434 MB |
 | GNOME app 90 s after the last search (encoders unloaded) | 149 MB |
 | Indexing, cold (no desktop thumbnails) | 7–11 pictures/s |
+| Peak memory while indexing: 300 photos / 48 of 12–24 MP, mostly PNG | 365 MB / 674 MB |
 
 *Table 5. Cost on an Intel Core i5-1335U (15 W). Source: Yogi Nam (2026).*
 
@@ -96,11 +97,11 @@ cosine of 0.9997 to it.
 
 ```sh
 uv --directory ml run python -m rabisco_ml.export ~/.local/share/rabisco/models/siglip2-b32-256-w8
-rabisco-cli bench --split val --sweep
-rabisco-cli bench --split test --sweep
-rabisco-cli bench --split test --queries paintings
-rabisco-cli bench --split val --queries text --sweep
-rabisco-cli bench --split test --queries text
+cargo run --release -p rabisco-cli -- bench --split val --sweep
+cargo run --release -p rabisco-cli -- bench --split test --sweep
+cargo run --release -p rabisco-cli -- bench --split test --queries paintings
+cargo run --release -p rabisco-cli -- bench --split val --queries text --sweep
+cargo run --release -p rabisco-cli -- bench --split test --queries text
 ```
 
 Set `SKETCHY_ROOT` to the folder holding `photo/` and `sketch/`.

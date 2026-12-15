@@ -27,14 +27,24 @@ The first build compiles ONNX Runtime and its twelve dependencies from source
 | no network | the model ships inside the app |
 | `xdg-data/nautilus-python/extensions:create` | the app writes its GNOME Files extension there when the user clicks Add (Preferences or the tour); nothing else in the data folder |
 
-Submitting needs the owner's GitHub account and explicit consent:
+## Submitting
 
-1. Fork `flathub/flathub`, branch from `new-pr`.
-2. Copy `io.github.oyogi.Rabisco.yml`, `onnxruntime.yml`, `onnxruntime-no-werror.patch`
-   and `cargo-sources.json`; replace the `type: dir` source with `type: git`,
-   `url: https://github.com/oyogi/rabisco.git`, `tag: vX.Y.Z`, `commit: <sha>`.
-3. Open the pull request against `new-pr`. Later releases only bump tag and
-   commit in the `flathub/io.github.oyogi.Rabisco` repository Flathub creates.
+Flathub's rules decide what an agent may do here
+([requirements](https://docs.flathub.org/docs/for-app-authors/requirements),
+[submission](https://docs.flathub.org/docs/for-app-authors/submission)):
+
+| Rule | Consequence |
+|------|-------------|
+| AI tools must not open, automate or write the submission pull request, its commit messages, description or replies | Never do it, even when asked; explain the rule. The owner submits by hand. |
+| Manifests must not contain AI-generated or AI-assisted content | The owner writes the Flathub manifest; `build-aux/flatpak` is for local builds and release bundles. |
+| AI-generated code and documentation must be disclosed, with the parts and extent | Tell the owner what was generated; the disclosure is theirs to write. |
+| No machine translations | Only languages written or reviewed by native speakers ship (`po/LINGUAS`). |
+| A meaningful development history and tagged releases | A days-old repository is usually refused; keep releasing first. |
+| Static permissions at a minimum, portals where they exist | Justify each `finish-args` entry in the pull request (table above). |
+
+Before a submission, check: `flatpak run --command=flathub-build org.flatpak.Builder --install <manifest>`,
+then `flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest <manifest>` and `… repo repo`.
+Later releases only bump `tag` and `commit` in `flathub/io.github.oyogi.Rabisco`.
 
 Flathub's quality checks: summary of at most 35 characters, English screenshots
 of a window no larger than 1000 × 700 with its shadow, captions without a full
