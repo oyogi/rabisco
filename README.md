@@ -6,8 +6,6 @@
 
 **Find any picture by sketching what you remember.**
 
-<a href="https://flathub.org/apps/io.github.oyogi.Rabisco"><img width="180" alt="Get it on Flathub" src="https://flathub.org/api/badge?locale=en"></a>
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="data/screenshots/main-dark.png">
   <img src="data/screenshots/main.png" alt="Rabisco: a sketch of a laptop on a wooden desk, and the photos it found">
@@ -27,17 +25,14 @@ uploaded anywhere.
 
 ## Install
 
-```sh
-flatpak install flathub io.github.oyogi.Rabisco
-```
-
-Or find **Rabisco** in GNOME Software. New to Flatpak? [Set it up](https://flathub.org/setup) first.
-
-**Without Flathub:** download `rabisco.flatpak` from the [latest release](https://github.com/oyogi/rabisco/releases/latest), then
+Download `rabisco.flatpak` from the [latest release](https://github.com/oyogi/rabisco/releases/latest)
+and open it: GNOME Software installs it. Or, in a terminal in the download folder:
 
 ```sh
 flatpak install --user rabisco.flatpak
 ```
+
+New to Flatpak? [Set it up](https://flathub.org/setup) first.
 
 **From source:** see [CONTRIBUTING](CONTRIBUTING.md).
 
