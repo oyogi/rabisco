@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 23:52+0000\n"
+"POT-Creation-Date: 2026-12-15 00:15+0000\n"
 "PO-Revision-Date: 2026-12-14 19:00+0000\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Japanese\n"
@@ -31,10 +31,14 @@ msgstr "覚えている絵を描いて画像を探します"
 
 #. Translators: search terms to find this application. Do NOT translate or localize the semicolons.
 #: data/io.github.oyogi.Rabisco.desktop.in:6
-msgid "sketch;draw;doodle;search;find;similar;photo;picture;image;"
+msgid ""
+"sketch;draw;doodle;search;find;similar;photo;picture;image;images;pictures;photos;image "
+"search;picture search;photo search;find images;search images;similar "
+"images;reverse image search;"
 msgstr ""
 "スケッチ;描く;お絵かき;落書き;検索;探す;類似;写真;画像;イメー"
-"ジ;sketch;draw;search;"
+"ジ;sketch;draw;search;画像検索;写真検索;画像を探す;類似画像;images;image "
+"search;search images;find images;"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:7
 msgid "Find pictures by sketching"
@@ -71,30 +75,67 @@ msgstr "アクティビティ画面から説明文で検索できます"
 msgid "Works offline: your pictures never leave your computer"
 msgstr "オフラインで動作します。画像がコンピューターの外に出ることはありません"
 
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:19
+msgid "image search"
+msgstr "画像検索"
+
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:20
+msgid "photo search"
+msgstr "写真検索"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:21
+msgid "find images"
+msgstr "画像を探す"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:22
+msgid "search images"
+msgstr "画像を検索"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:23
+msgid "similar images"
+msgstr "類似画像"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:24
+msgid "reverse image search"
+msgstr "逆画像検索"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:25
+msgid "sketch"
+msgstr "スケッチ"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:29
 msgid "Yogi Nam"
 msgstr "Yogi Nam"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:29
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:38
 msgid "A sketch and the pictures it found"
 msgstr "スケッチと、それで見つかった画像"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:33
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:42
 msgid "Pictures like one you have, and how similar each is"
 msgstr "手持ちの画像に似た画像と、それぞれの類似度"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:37
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:88
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:46
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:102
 msgid "A short tour on the first launch"
 msgstr "初回起動時の簡単なツアー"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:61
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:70
+msgid ""
+"Add the GNOME Files menu items with one click, from Preferences or the "
+"getting started tour, and see whether they are working. Rabisco also turns "
+"up when you search for image search in your software store."
+msgstr "設定またははじめにガイドから、ワンクリックでファイルのメニュー項目を追加し、動作しているか確認できます。ソフトウェアストアで「画像検索」と検索しても Rabisco が見つかります。"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
 msgid ""
 "A picture searched for its look-alikes now always shows 100% for itself, "
 "even after its thumbnail changes."
-msgstr "類似画像を検索するとき、元の画像はサムネイルが変わっても常に 100% と表示されるようになりました。"
+msgstr ""
+"類似画像を検索するとき、元の画像はサムネイルが変わっても常に 100% と表示され"
+"るようになりました。"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
 msgid ""
 "Rabisco now speaks eleven languages, understands hyphenated words in text "
 "searches and lets AI agents search your pictures through the Model Context "
@@ -104,7 +145,7 @@ msgstr ""
 "になりました。AI エージェントも Model Context Protocol を通じて画像を検索でき"
 "ます。"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:85
 msgid ""
 "The GNOME Files menu items now come in their own package, rabisco-nautilus, "
 "and work with the Flatpak too: right-click a picture to find similar ones, "
@@ -114,7 +155,7 @@ msgstr ""
 "Flatpak 版でも使えるようになりました。画像を右クリックすると似た画像を探せ、"
 "フォルダーを右クリックするとその中をスケッチで検索できます。"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:76
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:90
 msgid ""
 "Choose the drawing paper: it follows the light or dark style, or stays light "
 "or dark."
@@ -122,19 +163,19 @@ msgstr ""
 "描画用紙を選べるようになりました。ライト/ダークスタイルに合わせるか、常にライ"
 "トまたはダークのままにできます。"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:78
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:92
 msgid "Searches from a picture leave out pictures that are not like it at all"
 msgstr "画像からの検索で、まったく似ていない画像を除外するようになりました"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:79
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
 msgid "No blinking cursor in the legal notice"
 msgstr "法的情報でカーソルが点滅しなくなりました"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:94
 msgid "Ready for Flathub"
 msgstr "Flathub に対応しました"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:86
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:100
 msgid ""
 "Start from a picture: open, drop or paste one, and see how similar each "
 "result is."
@@ -142,11 +183,11 @@ msgstr ""
 "画像から始められるようになりました。画像を開く、ドロップする、または貼り付け"
 "ると、各結果がどれくらい似ているかを確認できます。"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:89
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:103
 msgid "A new icon, and paper that looks the same in light and dark styles"
 msgstr "新しいアイコンと、ライト/ダークどちらのスタイルでも同じに見える用紙"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:90
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:104
 msgid ""
 "Every control has a screen reader name; result menus open from the keyboard "
 "and by touch"
@@ -154,20 +195,20 @@ msgstr ""
 "すべてのコントロールにスクリーンリーダー用の名前が付きました。結果のメニュー"
 "はキーボードやタッチでも開けます"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:91
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:105
 msgid "GNOME Files brings an open Rabisco window to the front"
 msgstr ""
 "「ファイル」から、すでに開いている Rabisco のウィンドウを前面に表示するように"
 "なりました"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:92
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:106
 msgid ""
 "Fixes a crash when ONNX Runtime is installed without its development files"
 msgstr ""
 "ONNX Runtime が開発用ファイルなしでインストールされているとクラッシュする問題"
 "を修正しました"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:98
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:112
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."
@@ -345,7 +386,7 @@ msgid "Pictures in these folders are indexed and searched."
 msgstr "これらのフォルダーにある画像がインデックス化され、検索対象になります。"
 
 #: crates/rabisco-gnome/ui/preferences.blp:13
-#: crates/rabisco-gnome/src/preferences.rs:123
+#: crates/rabisco-gnome/src/preferences.rs:169
 msgid "Add Folder"
 msgstr "フォルダーを追加"
 
@@ -367,14 +408,30 @@ msgid "Dark"
 msgstr "ダーク"
 
 #: crates/rabisco-gnome/ui/preferences.blp:41
+msgid "GNOME Files"
+msgstr "GNOME ファイル"
+
+#: crates/rabisco-gnome/ui/preferences.blp:42
+msgid ""
+"Right-click a picture to find similar ones, or a folder to search it by "
+"sketch. Needs the nautilus-python package."
+msgstr ""
+"画像を右クリックすると似た画像を探せます。フォルダーを右クリックするとスケッ"
+"チで検索できます。nautilus-python パッケージが必要です。"
+
+#: crates/rabisco-gnome/ui/preferences.blp:45
+msgid "Right-Click Menu Items"
+msgstr "右クリックメニューの項目"
+
+#: crates/rabisco-gnome/ui/preferences.blp:56
 msgid "Index"
 msgstr "インデックス"
 
-#: crates/rabisco-gnome/ui/preferences.blp:44
+#: crates/rabisco-gnome/ui/preferences.blp:59
 msgid "Indexed Pictures"
 msgstr "インデックス済みの画像"
 
-#: crates/rabisco-gnome/ui/preferences.blp:49
+#: crates/rabisco-gnome/ui/preferences.blp:64
 msgid "Update Now"
 msgstr "今すぐ更新"
 
@@ -459,11 +516,15 @@ msgstr ""
 "画像を右クリックして「似た画像を探す」を、フォルダーを右クリックして「スケッ"
 "チで検索…」を選びます。"
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:128
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:115
+msgid "_Add to Files"
+msgstr "ファイルに追加(_A)"
+
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:149
 msgid "From the Activities Overview"
 msgstr "アクティビティ画面から"
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:138
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:159
 msgid ""
 "Press the Super key and type what you are looking for. Matching pictures "
 "appear next to your apps."
@@ -471,25 +532,25 @@ msgstr ""
 "Super キーを押して、探しているものを入力します。一致する画像がアプリの横に表"
 "示されます。"
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:151
-#: crates/rabisco-gnome/src/welcome.rs:95
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:172
+#: crates/rabisco-gnome/src/welcome.rs:114
 msgid "_Next"
 msgstr "次へ(_N)"
 
-#: crates/rabisco-gnome/src/application.rs:152
+#: crates/rabisco-gnome/src/application.rs:153
 msgid "Find pictures by sketching what you remember."
 msgstr "覚えている絵を描いて画像を探します。"
 
-#: crates/rabisco-gnome/src/application.rs:156
+#: crates/rabisco-gnome/src/application.rs:157
 msgid "translator-credits"
 msgstr "Yogi"
 
-#: crates/rabisco-gnome/src/application.rs:163
+#: crates/rabisco-gnome/src/application.rs:164
 msgid "Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights."
 msgstr ""
 "画像とテキストのエンコーダー (ViT-B/32、256 px)、8 ビットの重みに量子化。"
 
-#: crates/rabisco-gnome/src/application.rs:166
+#: crates/rabisco-gnome/src/application.rs:167
 msgid "Data"
 msgstr "データ"
 
@@ -497,12 +558,47 @@ msgstr "データ"
 msgid "Drawing paper"
 msgstr "描画用紙"
 
-#: crates/rabisco-gnome/src/preferences.rs:65
+#: crates/rabisco-gnome/src/files.rs:46
+msgid "Find Similar Pictures"
+msgstr "似た画像を探す"
+
+#: crates/rabisco-gnome/src/files.rs:47
+msgid "Search by Sketch…"
+msgstr "スケッチで検索…"
+
+#: crates/rabisco-gnome/src/files.rs:95
+msgid "Not added"
+msgstr "未追加"
+
+#: crates/rabisco-gnome/src/files.rs:96
+msgid ""
+"Added. Files picks them up the next time it starts: log out and back in."
+msgstr ""
+"追加しました。ファイルの次回起動時に読み込まれます。ログアウトしてログインし"
+"直してください。"
+
+#: crates/rabisco-gnome/src/files.rs:97
+msgid "Added and working"
+msgstr "追加済みで動作中"
+
+#: crates/rabisco-gnome/src/preferences.rs:70
 msgid "%d picture"
 msgid_plural "%d pictures"
 msgstr[0] "%d 枚の画像"
 
-#: crates/rabisco-gnome/src/preferences.rs:102
+#: crates/rabisco-gnome/src/preferences.rs:97
+msgid "Add"
+msgstr "追加"
+
+#: crates/rabisco-gnome/src/preferences.rs:97
+msgid "Remove"
+msgstr "削除"
+
+#: crates/rabisco-gnome/src/preferences.rs:113
+msgid "Cannot change the GNOME Files menu items"
+msgstr "ファイルのメニュー項目を変更できません"
+
+#: crates/rabisco-gnome/src/preferences.rs:148
 msgid "Stop Indexing This Folder"
 msgstr "このフォルダーのインデックス作成を停止"
 
@@ -530,7 +626,7 @@ msgstr "コピー(_C)"
 msgid "Find _Similar"
 msgstr "似た画像を探す(_S)"
 
-#: crates/rabisco-gnome/src/welcome.rs:95
+#: crates/rabisco-gnome/src/welcome.rs:114
 msgid "_Start"
 msgstr "開始(_S)"
 
@@ -616,11 +712,3 @@ msgstr[0] "%d 枚の画像を検索できます"
 #: crates/rabisco-gnome/src/window.rs:759
 msgid "Indexing failed: %s"
 msgstr "インデックスの作成に失敗しました: %s"
-
-#: nautilus/rabisco-nautilus.c:154 nautilus/rabisco-nautilus.c:169
-msgid "Search by Sketch…"
-msgstr "スケッチで検索…"
-
-#: nautilus/rabisco-nautilus.c:156
-msgid "Find Similar Pictures"
-msgstr "似た画像を探す"

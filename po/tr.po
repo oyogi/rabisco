@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 23:52+0000\n"
+"POT-Creation-Date: 2026-12-15 00:15+0000\n"
 "PO-Revision-Date: 2026-12-14 19:00+0000\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Turkish\n"
@@ -31,8 +31,14 @@ msgstr "Hatırladığınızı çizerek resimleri bulun"
 
 #. Translators: search terms to find this application. Do NOT translate or localize the semicolons.
 #: data/io.github.oyogi.Rabisco.desktop.in:6
-msgid "sketch;draw;doodle;search;find;similar;photo;picture;image;"
-msgstr "eskiz;çizim;çiz;karalama;ara;arama;bul;benzer;fotoğraf;resim;görüntü;sketch;draw;search;"
+msgid ""
+"sketch;draw;doodle;search;find;similar;photo;picture;image;images;pictures;photos;image "
+"search;picture search;photo search;find images;search images;similar "
+"images;reverse image search;"
+msgstr ""
+"eskiz;çizim;çiz;karalama;ara;arama;bul;benzer;fotoğraf;resim;görüntü;sketch;draw;search;resimler;fotoğraflar;görsel "
+"arama;resim ara;fotoğraf bul;benzer resimler;tersine görsel "
+"arama;images;image search;search images;find images;"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:7
 msgid "Find pictures by sketching"
@@ -70,31 +76,68 @@ msgstr "Etkinlikler genel görünümünden açıklamayla arayın"
 msgid "Works offline: your pictures never leave your computer"
 msgstr "Çevrim dışı çalışır: resimleriniz bilgisayarınızdan asla çıkmaz"
 
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:19
+msgid "image search"
+msgstr "görsel arama"
+
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:20
+msgid "photo search"
+msgstr "fotoğraf arama"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:21
+msgid "find images"
+msgstr "resim bul"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:22
+msgid "search images"
+msgstr "resim ara"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:23
+msgid "similar images"
+msgstr "benzer resimler"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:24
+msgid "reverse image search"
+msgstr "tersine görsel arama"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:25
+msgid "sketch"
+msgstr "eskiz"
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:29
 msgid "Yogi Nam"
 msgstr "Yogi Nam"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:29
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:38
 msgid "A sketch and the pictures it found"
 msgstr "Bir çizim ve bulduğu resimler"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:33
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:42
 msgid "Pictures like one you have, and how similar each is"
 msgstr ""
 "Elinizdeki bir resme benzeyen resimler ve her birinin ne kadar benzediği"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:37
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:88
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:46
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:102
 msgid "A short tour on the first launch"
 msgstr "İlk açılışta kısa bir tanıtım"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:61
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:70
+msgid ""
+"Add the GNOME Files menu items with one click, from Preferences or the "
+"getting started tour, and see whether they are working. Rabisco also turns "
+"up when you search for image search in your software store."
+msgstr "Dosyalar menü ögelerini tercihlerden ya da başlangıç turundan tek tıkla ekleyin ve çalışıp çalışmadığını görün. Yazılım mağazanızda “görsel arama” diye aradığınızda da Rabisco çıkıyor."
+
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
 msgid ""
 "A picture searched for its look-alikes now always shows 100% for itself, "
 "even after its thumbnail changes."
-msgstr "Benzer resimler aranırken resmin kendisi, küçük resmi değişse bile artık her zaman %100 gösteriyor."
+msgstr ""
+"Benzer resimler aranırken resmin kendisi, küçük resmi değişse bile artık her "
+"zaman %100 gösteriyor."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:66
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
 msgid ""
 "Rabisco now speaks eleven languages, understands hyphenated words in text "
 "searches and lets AI agents search your pictures through the Model Context "
@@ -104,7 +147,7 @@ msgstr ""
 "sözcükleri anlıyor ve yapay zekâ ajanlarının resimlerinizi Model Context "
 "Protocol üzerinden aramasına izin veriyor."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:71
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:85
 msgid ""
 "The GNOME Files menu items now come in their own package, rabisco-nautilus, "
 "and work with the Flatpak too: right-click a picture to find similar ones, "
@@ -114,7 +157,7 @@ msgstr ""
 "geliyor ve Flatpak ile de çalışıyor: benzerlerini bulmak için bir resme, "
 "çizimle aramak için bir klasöre sağ tıklayın."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:76
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:90
 msgid ""
 "Choose the drawing paper: it follows the light or dark style, or stays light "
 "or dark."
@@ -122,20 +165,20 @@ msgstr ""
 "Çizim kâğıdını seçin: açık veya koyu biçemi izler ya da hep açık veya koyu "
 "kalır."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:78
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:92
 msgid "Searches from a picture leave out pictures that are not like it at all"
 msgstr ""
 "Bir resimden yapılan aramalar, ona hiç benzemeyen resimleri dışarıda bırakır"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:79
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
 msgid "No blinking cursor in the legal notice"
 msgstr "Yasal bildirimde artık yanıp sönen imleç yok"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:94
 msgid "Ready for Flathub"
 msgstr "Flathub’a hazır"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:86
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:100
 msgid ""
 "Start from a picture: open, drop or paste one, and see how similar each "
 "result is."
@@ -143,11 +186,11 @@ msgstr ""
 "Bir resimden başlayın: bir resim açın, bırakın ya da yapıştırın ve her "
 "sonucun ona ne kadar benzediğini görün."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:89
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:103
 msgid "A new icon, and paper that looks the same in light and dark styles"
 msgstr "Yeni bir simge ve açık ile koyu biçemlerde aynı görünen kâğıt"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:90
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:104
 msgid ""
 "Every control has a screen reader name; result menus open from the keyboard "
 "and by touch"
@@ -155,18 +198,18 @@ msgstr ""
 "Her denetimin ekran okuyucu için bir adı var; sonuç menüleri klavyeyle ve "
 "dokunarak açılır"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:91
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:105
 msgid "GNOME Files brings an open Rabisco window to the front"
 msgstr "Dosyalar, açık olan Rabisco penceresini öne getirir"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:92
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:106
 msgid ""
 "Fixes a crash when ONNX Runtime is installed without its development files"
 msgstr ""
 "ONNX Runtime geliştirme dosyaları olmadan kurulduğunda oluşan çökme "
 "düzeltildi"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:98
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:112
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."
@@ -344,7 +387,7 @@ msgid "Pictures in these folders are indexed and searched."
 msgstr "Bu klasörlerdeki resimler dizinlenir ve aranır."
 
 #: crates/rabisco-gnome/ui/preferences.blp:13
-#: crates/rabisco-gnome/src/preferences.rs:123
+#: crates/rabisco-gnome/src/preferences.rs:169
 msgid "Add Folder"
 msgstr "Klasör Ekle"
 
@@ -366,14 +409,30 @@ msgid "Dark"
 msgstr "Koyu"
 
 #: crates/rabisco-gnome/ui/preferences.blp:41
+msgid "GNOME Files"
+msgstr "GNOME Dosyalar"
+
+#: crates/rabisco-gnome/ui/preferences.blp:42
+msgid ""
+"Right-click a picture to find similar ones, or a folder to search it by "
+"sketch. Needs the nautilus-python package."
+msgstr ""
+"Benzerlerini bulmak için bir resme, eskizle aramak için bir klasöre sağ "
+"tıklayın. nautilus-python paketi gerekir."
+
+#: crates/rabisco-gnome/ui/preferences.blp:45
+msgid "Right-Click Menu Items"
+msgstr "Sağ Tık Menüsü Ögeleri"
+
+#: crates/rabisco-gnome/ui/preferences.blp:56
 msgid "Index"
 msgstr "Dizin"
 
-#: crates/rabisco-gnome/ui/preferences.blp:44
+#: crates/rabisco-gnome/ui/preferences.blp:59
 msgid "Indexed Pictures"
 msgstr "Dizinlenen Resimler"
 
-#: crates/rabisco-gnome/ui/preferences.blp:49
+#: crates/rabisco-gnome/ui/preferences.blp:64
 msgid "Update Now"
 msgstr "Şimdi Güncelle"
 
@@ -458,11 +517,15 @@ msgstr ""
 "Bir resme sağ tıklayıp “Benzer Resimleri Bul” ögesini ya da bir klasöre sağ "
 "tıklayıp “Çizimle Ara…” ögesini seçin."
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:128
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:115
+msgid "_Add to Files"
+msgstr "Dosyalar’a _Ekle"
+
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:149
 msgid "From the Activities Overview"
 msgstr "Etkinlikler Genel Görünümünden"
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:138
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:159
 msgid ""
 "Press the Super key and type what you are looking for. Matching pictures "
 "appear next to your apps."
@@ -470,26 +533,26 @@ msgstr ""
 "Super tuşuna basın ve aradığınızı yazın. Eşleşen resimler uygulamalarınızın "
 "yanında görünür."
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:151
-#: crates/rabisco-gnome/src/welcome.rs:95
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:172
+#: crates/rabisco-gnome/src/welcome.rs:114
 msgid "_Next"
 msgstr "_İleri"
 
-#: crates/rabisco-gnome/src/application.rs:152
+#: crates/rabisco-gnome/src/application.rs:153
 msgid "Find pictures by sketching what you remember."
 msgstr "Hatırladığınızı çizerek resimleri bulun."
 
-#: crates/rabisco-gnome/src/application.rs:156
+#: crates/rabisco-gnome/src/application.rs:157
 msgid "translator-credits"
 msgstr "Yogi"
 
-#: crates/rabisco-gnome/src/application.rs:163
+#: crates/rabisco-gnome/src/application.rs:164
 msgid "Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights."
 msgstr ""
 "Görüntü ve metin kodlayıcısı (ViT-B/32, 256 px), 8 bit ağırlıklarla "
 "nicemlenmiş."
 
-#: crates/rabisco-gnome/src/application.rs:166
+#: crates/rabisco-gnome/src/application.rs:167
 msgid "Data"
 msgstr "Veriler"
 
@@ -497,12 +560,47 @@ msgstr "Veriler"
 msgid "Drawing paper"
 msgstr "Çizim kâğıdı"
 
-#: crates/rabisco-gnome/src/preferences.rs:65
+#: crates/rabisco-gnome/src/files.rs:46
+msgid "Find Similar Pictures"
+msgstr "Benzer Resimleri Bul"
+
+#: crates/rabisco-gnome/src/files.rs:47
+msgid "Search by Sketch…"
+msgstr "Çizimle Ara…"
+
+#: crates/rabisco-gnome/src/files.rs:95
+msgid "Not added"
+msgstr "Eklenmedi"
+
+#: crates/rabisco-gnome/src/files.rs:96
+msgid ""
+"Added. Files picks them up the next time it starts: log out and back in."
+msgstr ""
+"Eklendi. Dosyalar bir sonraki açılışında yükleyecek: oturumu kapatıp yeniden "
+"açın."
+
+#: crates/rabisco-gnome/src/files.rs:97
+msgid "Added and working"
+msgstr "Eklendi ve çalışıyor"
+
+#: crates/rabisco-gnome/src/preferences.rs:70
 msgid "%d picture"
 msgid_plural "%d pictures"
 msgstr[0] "%d resim"
 
-#: crates/rabisco-gnome/src/preferences.rs:102
+#: crates/rabisco-gnome/src/preferences.rs:97
+msgid "Add"
+msgstr "Ekle"
+
+#: crates/rabisco-gnome/src/preferences.rs:97
+msgid "Remove"
+msgstr "Kaldır"
+
+#: crates/rabisco-gnome/src/preferences.rs:113
+msgid "Cannot change the GNOME Files menu items"
+msgstr "Dosyalar menü ögeleri değiştirilemiyor"
+
+#: crates/rabisco-gnome/src/preferences.rs:148
 msgid "Stop Indexing This Folder"
 msgstr "Bu Klasörü Dizinlemeyi Durdur"
 
@@ -530,7 +628,7 @@ msgstr "_Kopyala"
 msgid "Find _Similar"
 msgstr "_Benzerlerini Bul"
 
-#: crates/rabisco-gnome/src/welcome.rs:95
+#: crates/rabisco-gnome/src/welcome.rs:114
 msgid "_Start"
 msgstr "_Başla"
 
@@ -616,11 +714,3 @@ msgstr[0] "%d resim aramaya hazır"
 #: crates/rabisco-gnome/src/window.rs:759
 msgid "Indexing failed: %s"
 msgstr "Dizinleme başarısız: %s"
-
-#: nautilus/rabisco-nautilus.c:154 nautilus/rabisco-nautilus.c:169
-msgid "Search by Sketch…"
-msgstr "Çizimle Ara…"
-
-#: nautilus/rabisco-nautilus.c:156
-msgid "Find Similar Pictures"
-msgstr "Benzer Resimleri Bul"

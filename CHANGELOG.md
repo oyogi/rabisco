@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/oyogi/rabisco/releases/tag/v0.6.0) (2026-12-15)
+
+### Features
+
+* **gnome:** add the GNOME Files menu items from Preferences or the tour, and see whether they work
+* **nautilus:** the extension is now Python (nautilus-python), written to the user's data folder by the app
+* **data:** found by "image search", "find images" and similar words, in eleven languages
+* **build:** releases attach a Flatpak bundle; RPMs are no longer published
+
+### Documentation
+
+* diagrams in black and white with straight lines; README ordered as install, use, then details
+
 ## [0.5.1](https://github.com/oyogi/rabisco/releases/tag/v0.5.1) (2026-12-14)
 
 ### Fixes

@@ -15,6 +15,15 @@
       <li>Works offline: your pictures never leave your computer</li>
     </ul>
   </description>
+  <keywords>
+    <keyword>image search</keyword>
+    <keyword>photo search</keyword>
+    <keyword>find images</keyword>
+    <keyword>search images</keyword>
+    <keyword>similar images</keyword>
+    <keyword>reverse image search</keyword>
+    <keyword>sketch</keyword>
+  </keywords>
   <launchable type="desktop-id">@app_id@.desktop</launchable>
   <developer id="io.github.oyogi">
     <name>Yogi Nam</name>
@@ -56,6 +65,11 @@
     <binary>rabisco-cli</binary>
   </provides>
   <releases>
+    <release version="0.6.0" date="2026-12-15">
+      <description>
+        <p>Add the GNOME Files menu items with one click, from Preferences or the getting started tour, and see whether they are working. Rabisco also turns up when you search for image search in your software store.</p>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-12-14">
       <description>
         <p>A picture searched for its look-alikes now always shows 100% for itself, even after its thumbnail changes.</p>
