@@ -286,9 +286,23 @@ impl Window {
         self.add_action_entries([
             tool,
             color,
-            simple("undo", |w| w.imp().canvas.undo()),
-            simple("redo", |w| w.imp().canvas.redo()),
-            simple("clear", |w| w.imp().canvas.clear()),
+            // in the description field these keys edit the text, not the drawing
+            simple("undo", |w| match w.focused_text() {
+                Some(text) => {
+                    let _ = text.activate_action("text.undo", None);
+                }
+                None => w.imp().canvas.undo(),
+            }),
+            simple("redo", |w| match w.focused_text() {
+                Some(text) => {
+                    let _ = text.activate_action("text.redo", None);
+                }
+                None => w.imp().canvas.redo(),
+            }),
+            simple("clear", |w| match w.focused_text() {
+                Some(text) => text.emit_by_name::<()>("delete-from-cursor", &[&gtk::DeleteType::WordEnds, &1i32]),
+                None => w.imp().canvas.clear(),
+            }),
             simple("open-picture", Self::open_picture),
             simple("paste-picture", Self::paste_picture),
             simple("clear-example", Self::clear_example),
@@ -752,8 +766,14 @@ impl Window {
         );
     }
 
+    /// the text field being typed in. the app's shortcuts reach the window before
+    /// it, so the editing keys they share are handed back to it.
+    fn focused_text(&self) -> Option<gtk::Text> {
+        GtkWindowExt::focus(self).and_downcast::<gtk::Text>()
+    }
+
     fn paste_picture(&self) {
-        if let Some(text) = GtkWindowExt::focus(self).and_downcast::<gtk::Text>() {
+        if let Some(text) = self.focused_text() {
             text.emit_by_name::<()>("paste-clipboard", &[]);
             return;
         }
