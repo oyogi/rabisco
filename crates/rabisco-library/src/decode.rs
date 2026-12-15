@@ -148,7 +148,7 @@ pub fn shrink(image: RgbImage) -> RgbImage {
     RgbImage::from_raw(nw, nh, data).expect("resample size")
 }
 
-/// the exif orientation tag (1–8) from a raw tiff/exif block.
+/// the exif orientation tag (1 to 8) from a raw tiff/exif block.
 fn exif_orientation(exif: &[u8]) -> u8 {
     let le = match exif.get(..2) {
         Some(b"II") => true,

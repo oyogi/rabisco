@@ -17,7 +17,7 @@ i18n = import('i18n')
 subdir('po')
 subdir('data')
 
-# cargo builds the app, which also runs the command line; meson only drives and installs it.
+# cargo builds the app, which also runs the command line. meson only drives and installs it.
 custom_target(
   'cargo-build',
   build_by_default: true,

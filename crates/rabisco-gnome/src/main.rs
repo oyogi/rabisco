@@ -21,7 +21,7 @@ use gtk::{gio, glib};
 
 fn main() -> std::process::ExitCode {
     // inference threads would each get their own glibc malloc arena, holding
-    // ~60 mb of freed memory; two arenas cost no measurable speed.
+    // ~60 mb of freed memory, and two arenas cost no measurable speed.
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: called first thing in main, before any other thread exists.
     unsafe {

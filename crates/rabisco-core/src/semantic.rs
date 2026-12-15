@@ -2,7 +2,7 @@
 //!
 //! sketches, photos and text land in different regions of a clip-like
 //! embedding space (the "modality gap"). subtracting each modality's mean
-//! before comparing removes most of that offset; on the sketchy benchmark it
+//! before comparing removes most of that offset. on the sketchy benchmark it
 //! roughly triples sketch-to-photo recall.
 
 #[must_use]

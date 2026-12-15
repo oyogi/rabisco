@@ -3,7 +3,7 @@
 //! inspired by the edgel index of MindFinder (cao et al., cvpr 2011). each
 //! picture keeps one bit per (orientation, cell) holding a strong edge, dilated
 //! by one cell to tolerate imprecise memories. a sketch matches a picture when
-//! its strokes fall on edges of the same orientation; the score subtracts the
+//! its strokes fall on edges of the same orientation, and the score subtracts the
 //! matches expected by chance, so busy textures do not win by default.
 
 use crate::image::{RgbImage, RgbaImage};

@@ -46,7 +46,7 @@ enum Command {
         /// Folders to index (default: your Pictures folder).
         folders: Vec<PathBuf>,
     },
-    /// Search the index; combine any of --sketch, --like and --text.
+    /// Search the index with any mix of --sketch, --like and --text.
     Search {
         /// A drawing: a PNG on white paper, or a JSON vector sketch.
         #[arg(long)]
@@ -85,7 +85,7 @@ pub const COMMANDS: [&str; 6] = ["index", "search", "info", "mcp", "bench", "hel
 const OPTIONS: [&str; 7] = ["--help", "-h", "--version", "-V", "--model", "--cache", "--threads"];
 
 /// whether `args` (program name first) start with a subcommand or one of its
-/// options; anything else belongs to the app, which opens the files given.
+/// options. anything else belongs to the app, which opens the files given.
 #[must_use]
 pub fn is_command_line(args: &[OsString]) -> bool {
     let Some(first) = args.get(1).and_then(|a| a.to_str()) else { return false };
@@ -93,7 +93,7 @@ pub fn is_command_line(args: &[OsString]) -> bool {
         || OPTIONS.iter().any(|o| first == *o || first.strip_prefix(o).is_some_and(|rest| rest.starts_with('=')))
 }
 
-/// reads pictures the engine cannot (heic, avif, jpeg xl); the app lends one.
+/// reads pictures the engine cannot (heic, avif, jpeg xl), lent by the app.
 pub type Decoder = fn(&Path) -> Option<rabisco_library::decode::Decoded>;
 
 /// runs the command line if `args` ask for it, returning its exit code.

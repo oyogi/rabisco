@@ -34,7 +34,7 @@ pub struct Meta {
 
 #[derive(Clone, Debug)]
 pub struct Signature {
-    /// unit length; photos are not centred, queries are.
+    /// unit length. photos are not centred, queries are.
     pub semantic: Vec<f32>,
     pub shape: shape::ShapeMap,
     pub color: color::ColorGrid,

@@ -49,7 +49,7 @@ mod imp {
             first_launch(&window);
         }
 
-        /// folders set where to search; pictures start a "more like this" search.
+        /// folders set where to search, pictures start a "more like this" search.
         fn open(&self, files: &[gio::File], _hint: &str) {
             let window = self.obj().main_window();
             let paths: Vec<_> = files.iter().filter_map(gio::prelude::FileExt::path).collect();

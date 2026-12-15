@@ -382,7 +382,7 @@ impl Window {
         }
         popover.set_parent(&anchor);
         popover.connect_closed(|popover| {
-            // a fresh popover each time; this one goes once closed
+            // a fresh popover each time, so this one goes once closed
             let popover = popover.clone();
             glib::idle_add_local_once(move || popover.unparent());
         });
@@ -553,7 +553,7 @@ impl Window {
         let (example, example_path) =
             imp.example.borrow().as_ref().map_or((None, None), |e| (Some(e.image.clone()), e.path.clone()));
         let request = Request {
-            // a picture replaces the drawing; words refine either
+            // a picture replaces the drawing, and words refine either
             sketch: if example.is_some() { None } else { imp.canvas.render() },
             example,
             example_path,

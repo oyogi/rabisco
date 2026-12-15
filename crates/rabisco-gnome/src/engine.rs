@@ -24,7 +24,7 @@ struct Inner {
     indexing: AtomicBool,
 }
 
-/// cheap to clone; all clones share the same library and model.
+/// cheap to clone, since all clones share the same library and model.
 #[derive(Clone)]
 pub struct Engine(Arc<Inner>);
 
@@ -53,7 +53,7 @@ impl Engine {
     pub fn open() -> Result<Self, String> {
         let model_dir = xdg::model_dir(rabisco_library::DEFAULT_MODEL)
             .ok_or_else(|| "The image model is not installed.".to_owned())?;
-        // interactive queries use a few threads; indexing gets its own model.
+        // interactive queries use a few threads, and indexing gets its own model.
         let model = Model::open(&model_dir, threads().min(4)).map_err(|e| e.to_string())?;
         let library = Library::open(xdg::cache_dir(), Some(xdg::thumbnails_dir()))
             .map_err(|e| e.to_string())?
@@ -95,7 +95,7 @@ impl Engine {
         self.0.model.unload();
         // glibc keeps freed blocks in its heap until asked to trim them.
         #[cfg(all(target_os = "linux", target_env = "gnu"))]
-        // SAFETY: malloc_trim only returns unused pages; it is thread-safe.
+        // SAFETY: malloc_trim only returns unused pages and is thread-safe.
         unsafe {
             libc::malloc_trim(0);
         }

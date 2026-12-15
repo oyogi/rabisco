@@ -53,7 +53,7 @@ impl Sketch {
             };
             pixmap.stroke_path(&path, &paint, &line, Transform::identity(), None);
         }
-        // tiny-skia stores premultiplied rgba; un-premultiply for the caller.
+        // tiny-skia stores premultiplied rgba, so un-premultiply for the caller.
         let data = pixmap
             .pixels()
             .iter()

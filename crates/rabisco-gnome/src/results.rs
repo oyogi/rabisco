@@ -77,7 +77,7 @@ impl ResultObject {
 }
 
 glib::wrapper! {
-    /// one cell of the grid; knows which list item it shows.
+    /// one cell of the grid, which knows the list item it shows.
     pub struct Tile(ObjectSubclass<imp::Tile>)
         @extends gtk::Box, gtk::Widget,
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;

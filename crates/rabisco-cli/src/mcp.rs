@@ -1,5 +1,5 @@
 //! `rabisco mcp`: a Model Context Protocol server on stdin/stdout, so that
-//! agents can search the index. Read-only; speaks 2026-07-28 (stateless, a
+//! agents can search the index. Read-only, it speaks 2026-07-28 (stateless, a
 //! version in every request's `_meta`) and the earlier `initialize` revisions.
 
 use std::io::{BufRead, Write};
@@ -54,7 +54,7 @@ pub trait Searcher {
 #[derive(Debug)]
 pub struct Server<S> {
     searcher: S,
-    /// the revision an `initialize` chose; requests without `_meta` follow it.
+    /// the revision an `initialize` chose, which requests without `_meta` follow.
     legacy: Option<&'static str>,
 }
 
@@ -332,7 +332,7 @@ fn tool() -> Value {
     })
 }
 
-/// searches the index in `cache`; the model loads on the first search.
+/// searches the index in `cache`, loading the model on the first search.
 #[derive(Debug)]
 pub struct LibrarySearcher {
     pub cache: PathBuf,

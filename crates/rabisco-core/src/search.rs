@@ -8,7 +8,7 @@ use crate::{color::ColorQuery, index::Index, index::Signature, kernels, semantic
 
 #[derive(Clone, Debug)]
 pub struct Probe {
-    /// unit length; centred unless it comes from a photo.
+    /// unit length, centred unless it comes from a photo.
     pub embedding: Vec<f32>,
     pub weight: f32,
 }

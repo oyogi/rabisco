@@ -125,7 +125,7 @@ mod imp {
                 Some("light") => false,
                 _ => style_dark,
             };
-            // on dark paper ink is chalk; light paper is dimmer in dark mode, so it does not glare
+            // on dark paper ink is chalk. light paper is dimmer in dark mode, so it does not glare
             let (r, g, b) = if dark { CHALK } else { PENCIL };
             let ink = |alpha: f32| gdk::RGBA::new(r, g, b, alpha);
             let paper = match (dark, style_dark) {

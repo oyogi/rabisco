@@ -1,7 +1,7 @@
 //! colour layout: where in the picture each colour is.
 //!
 //! pictures are summarised as a small grid of cie l\*a\*b\* cells. a sketch
-//! only constrains the cells the user actually painted; untouched paper means
+//! only constrains the cells the user actually painted. untouched paper means
 //! "i don't remember", never "white". line art (dark, unsaturated ink) carries
 //! shape, not colour, so it is ignored here.
 

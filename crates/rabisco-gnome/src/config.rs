@@ -1,4 +1,4 @@
-//! build-time configuration (set by meson; development defaults otherwise).
+//! build-time configuration (set by meson, development defaults otherwise).
 
 use std::path::PathBuf;
 

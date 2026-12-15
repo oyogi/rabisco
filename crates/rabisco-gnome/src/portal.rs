@@ -1,5 +1,5 @@
 //! folders the document portal shared with a flatpak'ed app (from GNOME Files or
-//! the folder chooser) live under `$XDG_RUNTIME_DIR/doc`; this finds where they
+//! the folder chooser) live under `$XDG_RUNTIME_DIR/doc`. this finds where they
 //! really are, for showing them and for the desktop's thumbnails.
 
 use std::collections::HashMap;
