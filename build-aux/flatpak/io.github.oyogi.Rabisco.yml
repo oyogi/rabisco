@@ -20,8 +20,21 @@ cleanup:
   - /include
   - /lib/cmake
   - /lib/pkgconfig
+  - /share/cmake
+  - /share/pkgconfig
+  - /share/eigen3
+  - /share/cpuinfo
   - /share/doc
   - '*.a'
+  # build tools and libraries onnx runtime needed only while compiling
+  - /bin/flatc
+  - /bin/protoc*
+  - /bin/cpu-info
+  - /bin/isa-info
+  - /bin/cache-info
+  - /bin/cpuid-dump
+  - /lib/libprotoc*
+  - /lib/libprotobuf-lite*
 modules:
   - onnxruntime.yml
 
