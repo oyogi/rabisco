@@ -40,7 +40,7 @@ jobs:
       - run: cargo check -p rabisco-core -p rabisco-model --target aarch64-linux-android
 
   gnome:
-    name: GNOME (app, GNOME Files extension, data)
+    name: GNOME (app, data)
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:45
     steps:
@@ -48,7 +48,7 @@ jobs:
         run: >
           dnf -y install --setopt=install_weak_deps=False
           gcc meson ninja-build git rust cargo clippy gtk4-devel libadwaita-devel
-          nautilus-devel blueprint-compiler desktop-file-utils appstream gettext
+          blueprint-compiler desktop-file-utils appstream gettext
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy -p rabisco-gnome --all-targets
@@ -85,5 +85,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: uvx ruff check ml build-aux
-      - run: uvx ruff format --check ml build-aux
+      - run: uvx ruff check ml build-aux nautilus
+      - run: uvx ruff format --check ml build-aux nautilus

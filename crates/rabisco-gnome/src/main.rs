@@ -7,6 +7,7 @@ mod config;
 #[cfg(feature = "screenshots")]
 mod demo;
 mod engine;
+mod files;
 mod portal;
 mod preferences;
 mod results;

@@ -14,6 +14,8 @@ finish-args:
   - --filesystem=xdg-pictures:ro
   # reusing the desktop's thumbnails makes indexing several times faster
   - --filesystem=xdg-cache/thumbnails:ro
+  # only where gnome files loads the user's extensions: rabisco adds its menu items there when asked
+  - --filesystem=xdg-data/nautilus-python/extensions:create
 cleanup:
   - /include
   - /lib/cmake
@@ -31,8 +33,6 @@ modules:
         CARGO_HOME: /run/build/rabisco/cargo
         CARGO_NET_OFFLINE: 'true'
     config-opts:
-      # gnome files loads extensions only from the system; flatpak users get "open with" instead
-      - -Dnautilus=false
       - -Dmodel=siglip2-b32-256-w8
     sources:
       - type: dir

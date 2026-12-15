@@ -1,0 +1,102 @@
+//! the gnome files menu items: a nautilus-python extension that rabisco
+//! writes into the user's data folder, with the labels in the user's language.
+//! a flatpak cannot install anything system-wide, and this needs no root.
+
+use std::io;
+use std::path::PathBuf;
+use std::time::SystemTime;
+
+use gettextrs::gettext;
+
+use crate::config::APP_ID;
+
+const SOURCE: &str = include_str!("../../../nautilus/rabisco.py");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Missing,
+    /// written, but gnome files has not loaded it since
+    Waiting,
+    Active,
+}
+
+fn file() -> PathBuf {
+    // a python module name: no dots, one per app id
+    let module = APP_ID.to_lowercase().replace('.', "_");
+    rabisco_library::xdg::files_extensions_dir().join(format!("{module}.py"))
+}
+
+fn modified(path: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+pub fn state() -> State {
+    let Some(written) = modified(&file()) else { return State::Missing };
+    // the extension touches this file whenever gnome files loads it
+    match modified(&file().with_extension("loaded")) {
+        Some(loaded) if loaded >= written => State::Active,
+        _ => State::Waiting,
+    }
+}
+
+fn contents() -> String {
+    let literal = |s: String| s.replace('\\', "\\\\").replace('"', "\\\"");
+    SOURCE
+        .replace("@APP_ID@", APP_ID)
+        .replace("@SIMILAR@", &literal(gettext("Find Similar Pictures")))
+        .replace("@SKETCH@", &literal(gettext("Search by Sketch…")))
+}
+
+pub fn install() -> io::Result<()> {
+    let file = file();
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // written aside and renamed, so gnome files never loads half a file
+    let partial = file.with_extension("partial");
+    std::fs::write(&partial, contents())?;
+    std::fs::rename(partial, file)
+}
+
+/// keeps an installed extension in step with this version and language.
+pub fn refresh() {
+    let Ok(current) = std::fs::read_to_string(file()) else { return };
+    if current != contents()
+        && let Err(e) = install()
+    {
+        tracing::warn!("cannot update the gnome files extension: {e}");
+    }
+}
+
+pub fn remove() -> io::Result<()> {
+    let file = file();
+    let mut paths = vec![file.with_extension("loaded")];
+    // python's bytecode cache, named after the module
+    if let (Some(dir), Some(module)) = (file.parent(), file.file_stem().and_then(|m| m.to_str()))
+        && let Ok(cached) = std::fs::read_dir(dir.join("__pycache__"))
+    {
+        let prefix = format!("{module}.");
+        paths.extend(
+            cached
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix))),
+        );
+    }
+    paths.push(file);
+    for path in paths {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+pub fn describe(state: State) -> String {
+    match state {
+        State::Missing => gettext("Not added"),
+        State::Waiting => gettext("Added. Files picks them up the next time it starts: log out and back in."),
+        State::Active => gettext("Added and working"),
+    }
+}

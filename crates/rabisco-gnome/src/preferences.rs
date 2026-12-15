@@ -1,4 +1,4 @@
-//! preferences: which folders to index, and the paper.
+//! preferences: which folders to index, the paper, the gnome files menu items.
 
 use std::path::PathBuf;
 
@@ -21,6 +21,10 @@ mod imp {
         pub index_row: TemplateChild<adw::ActionRow>,
         #[template_child]
         pub paper_row: TemplateChild<adw::ComboRow>,
+        #[template_child]
+        pub files_row: TemplateChild<adw::ActionRow>,
+        #[template_child]
+        pub files_button: TemplateChild<gtk::Button>,
         pub window: glib::WeakRef<Window>,
     }
 
@@ -33,6 +37,7 @@ mod imp {
         fn class_init(klass: &mut Self::Class) {
             klass.bind_template();
             klass.install_action("prefs.add-folder", None, |prefs, _, _| prefs.add_folder());
+            klass.install_action("prefs.files", None, |prefs, _, _| prefs.toggle_files());
             klass.install_action("prefs.update", None, |prefs, _, _| {
                 if let Some(window) = prefs.imp().window.upgrade() {
                     window.refresh_index();
@@ -66,7 +71,48 @@ impl Preferences {
         prefs.imp().index_row.set_subtitle(&count);
         prefs.bind_paper();
         prefs.rebuild();
+        prefs.update_files();
+        // gnome files may load the extension while the dialog is open
+        glib::timeout_add_seconds_local(
+            2,
+            glib::clone!(
+                #[weak]
+                prefs,
+                #[upgrade_or]
+                glib::ControlFlow::Break,
+                move || {
+                    prefs.update_files();
+                    glib::ControlFlow::Continue
+                }
+            ),
+        );
         prefs
+    }
+
+    fn update_files(&self) {
+        let imp = self.imp();
+        let state = crate::files::state();
+        imp.files_row.set_subtitle(&crate::files::describe(state));
+        let missing = state == crate::files::State::Missing;
+        imp.files_button.set_label(&if missing { gettext("Add") } else { gettext("Remove") });
+        if missing {
+            imp.files_button.add_css_class("suggested-action");
+        } else {
+            imp.files_button.remove_css_class("suggested-action");
+        }
+    }
+
+    fn toggle_files(&self) {
+        let result = if crate::files::state() == crate::files::State::Missing {
+            crate::files::install()
+        } else {
+            crate::files::remove()
+        };
+        if let Err(e) = result {
+            tracing::warn!("gnome files extension: {e}");
+            self.add_toast(adw::Toast::new(&gettext("Cannot change the GNOME Files menu items")));
+        }
+        self.update_files();
     }
 
     fn bind_paper(&self) {

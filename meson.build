@@ -1,10 +1,8 @@
 project(
   'rabisco',
-  'c',
   version: '0.5.1',
   license: 'MIT',
   meson_version: '>= 1.4',
-  default_options: ['c_std=c11', 'warning_level=2'],
 )
 
 app_id = 'io.github.oyogi.Rabisco'
@@ -17,12 +15,6 @@ gnome = import('gnome')
 i18n = import('i18n')
 
 subdir('po')
-if get_option('nautilus')
-  subdir('nautilus')
-endif
-if not get_option('app')
-  subdir_done()
-endif
 subdir('data')
 
 # the rust workspace builds both binaries; meson only drives and installs it.

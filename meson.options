@@ -1,5 +1,2 @@
 option('profile', type: 'combo', choices: ['release', 'debug'], value: 'release', description: 'Cargo profile')
-option('app', type: 'boolean', value: true, description: 'Build the app; off builds only the GNOME Files extension')
-option('nautilus', type: 'boolean', value: true, description: 'Build the GNOME Files extension')
-option('nautilus_extension_dir', type: 'string', value: '', description: 'Override where the GNOME Files extension is installed')
 option('model', type: 'string', value: '', description: 'Model bundle directory to install (see build-aux/fetch-model.sh)')

@@ -35,6 +35,7 @@ mod imp {
             self.parent_startup();
             let obj = self.obj();
             obj.setup_actions();
+            crate::files::refresh();
             // searches from the shell keep the process alive only briefly
             obj.set_inactivity_timeout(60_000);
         }

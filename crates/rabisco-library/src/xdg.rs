@@ -31,6 +31,12 @@ pub fn thumbnails_dir() -> PathBuf {
     host_dir("XDG_CACHE_HOME", ".cache").join("thumbnails")
 }
 
+/// where gnome files (through nautilus-python) loads the user's extensions.
+#[must_use]
+pub fn files_extensions_dir() -> PathBuf {
+    host_dir("XDG_DATA_HOME", ".local/share").join("nautilus-python").join("extensions")
+}
+
 /// the user's pictures folder, localised (e.g. `~/Imagens`).
 #[must_use]
 pub fn pictures_dir() -> PathBuf {

@@ -109,6 +109,27 @@ template $RabiscoWelcome: Adw.Dialog {
             wrap: true;
             justify: center;
           }
+
+          Button files_button {
+            halign: center;
+            label: _("_Add to Files");
+            use-underline: true;
+            action-name: "welcome.add-to-files";
+
+            styles [
+              "pill",
+            ]
+          }
+
+          Label files_state {
+            wrap: true;
+            justify: center;
+
+            styles [
+              "dim-label",
+              "caption",
+            ]
+          }
         }
 
         Box {

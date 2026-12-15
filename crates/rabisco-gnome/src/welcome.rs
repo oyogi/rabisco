@@ -23,6 +23,10 @@ mod imp {
         pub files_art: TemplateChild<gtk::Image>,
         #[template_child]
         pub activities_art: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub files_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub files_state: TemplateChild<gtk::Label>,
     }
 
     #[glib::object_subclass]
@@ -34,6 +38,12 @@ mod imp {
         fn class_init(klass: &mut Self::Class) {
             klass.bind_template();
             klass.install_action("welcome.next", None, |dialog, _, _| dialog.next());
+            klass.install_action("welcome.add-to-files", None, |dialog, _, _| {
+                if let Err(e) = crate::files::install() {
+                    tracing::warn!("gnome files extension: {e}");
+                }
+                dialog.update_files();
+            });
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -46,6 +56,7 @@ mod imp {
             self.parent_constructed();
             let obj = self.obj();
             obj.update_art();
+            obj.update_files();
             self.carousel.connect_page_changed(glib::clone!(
                 #[weak]
                 obj,
@@ -88,6 +99,14 @@ impl Welcome {
         } else {
             self.close();
         }
+    }
+
+    fn update_files(&self) {
+        let imp = self.imp();
+        let state = crate::files::state();
+        imp.files_button.set_visible(state == crate::files::State::Missing);
+        imp.files_state.set_visible(state != crate::files::State::Missing);
+        imp.files_state.set_label(&crate::files::describe(state));
     }
 
     fn update_button(&self) {
