@@ -31,6 +31,52 @@
 .swatch.purple { background: #9141ac; }
 .swatch.brown { background: #986a44; }
 .swatch.white { background: #ffffff; }
+/* gnome's palette, in the popover of the colourful swatch */
+.swatch.c99c1f1 { background: #99c1f1; }
+.swatch.c62a0ea { background: #62a0ea; }
+.swatch.c3584e4 { background: #3584e4; }
+.swatch.c1c71d8 { background: #1c71d8; }
+.swatch.c1a5fb4 { background: #1a5fb4; }
+.swatch.c8ff0a4 { background: #8ff0a4; }
+.swatch.c57e389 { background: #57e389; }
+.swatch.c33d17a { background: #33d17a; }
+.swatch.c2ec27e { background: #2ec27e; }
+.swatch.c26a269 { background: #26a269; }
+.swatch.cf9f06b { background: #f9f06b; }
+.swatch.cf8e45c { background: #f8e45c; }
+.swatch.cf6d32d { background: #f6d32d; }
+.swatch.cf5c211 { background: #f5c211; }
+.swatch.ce5a50a { background: #e5a50a; }
+.swatch.cffbe6f { background: #ffbe6f; }
+.swatch.cffa348 { background: #ffa348; }
+.swatch.cff7800 { background: #ff7800; }
+.swatch.ce66100 { background: #e66100; }
+.swatch.cc64600 { background: #c64600; }
+.swatch.cf66151 { background: #f66151; }
+.swatch.ced333b { background: #ed333b; }
+.swatch.ce01b24 { background: #e01b24; }
+.swatch.cc01c28 { background: #c01c28; }
+.swatch.ca51d2d { background: #a51d2d; }
+.swatch.cdc8add { background: #dc8add; }
+.swatch.cc061cb { background: #c061cb; }
+.swatch.c9141ac { background: #9141ac; }
+.swatch.c813d9c { background: #813d9c; }
+.swatch.c613583 { background: #613583; }
+.swatch.ccdab8f { background: #cdab8f; }
+.swatch.cb5835a { background: #b5835a; }
+.swatch.c986a44 { background: #986a44; }
+.swatch.c865e3c { background: #865e3c; }
+.swatch.c63452c { background: #63452c; }
+.swatch.cffffff { background: #ffffff; }
+.swatch.cf6f5f4 { background: #f6f5f4; }
+.swatch.cdeddda { background: #deddda; }
+.swatch.cc0bfbc { background: #c0bfbc; }
+.swatch.c9a9996 { background: #9a9996; }
+.swatch.c77767b { background: #77767b; }
+.swatch.c5e5c64 { background: #5e5c64; }
+.swatch.c3d3846 { background: #3d3846; }
+.swatch.c241f31 { background: #241f31; }
+.swatch.c000000 { background: #000000; }
 .swatch.custom { background: conic-gradient(#e01b24, #f6d32d, #33d17a, #3584e4, #9141ac, #e01b24); }
 
 gridview.results > child {

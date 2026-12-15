@@ -34,6 +34,38 @@ const PALETTE: [(&str, [u8; 3]); 9] = [
     ("white", [0xff, 0xff, 0xff]),
 ];
 
+/// gnome's palette, lightest to darkest, behind the colourful swatch.
+const SHADES: [(&str, [&str; 5]); 9] = [
+    ("blue", ["99c1f1", "62a0ea", "3584e4", "1c71d8", "1a5fb4"]),
+    ("green", ["8ff0a4", "57e389", "33d17a", "2ec27e", "26a269"]),
+    ("yellow", ["f9f06b", "f8e45c", "f6d32d", "f5c211", "e5a50a"]),
+    ("orange", ["ffbe6f", "ffa348", "ff7800", "e66100", "c64600"]),
+    ("red", ["f66151", "ed333b", "e01b24", "c01c28", "a51d2d"]),
+    ("purple", ["dc8add", "c061cb", "9141ac", "813d9c", "613583"]),
+    ("brown", ["cdab8f", "b5835a", "986a44", "865e3c", "63452c"]),
+    ("light", ["ffffff", "f6f5f4", "deddda", "c0bfbc", "9a9996"]),
+    ("dark", ["77767b", "5e5c64", "3d3846", "241f31", "000000"]),
+];
+
+fn hex_rgb(hex: &str) -> [u8; 3] {
+    let channel = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0);
+    [channel(0), channel(2), channel(4)]
+}
+
+fn hue_name(hue: &str) -> String {
+    match hue {
+        "blue" => gettext("Blue"),
+        "green" => gettext("Green"),
+        "yellow" => gettext("Yellow"),
+        "orange" => gettext("Orange"),
+        "red" => gettext("Red"),
+        "purple" => gettext("Purple"),
+        "brown" => gettext("Brown"),
+        "light" => gettext("Light Grey"),
+        _ => gettext("Dark Grey"),
+    }
+}
+
 /// the picture a "more like this" search starts from.
 pub struct Example {
     path: Option<PathBuf>,
@@ -315,30 +347,46 @@ impl Window {
         }
     }
 
+    /// the rest of gnome's palette, five shades of each colour, in a popover on
+    /// the colourful swatch: no window to place or resize.
     fn choose_color(&self) {
-        let title = gettext("Brush Colour");
-        let initial = self
-            .imp()
-            .custom_color
-            .get()
-            .map(|[r, g, b]| gdk::RGBA::new(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0, 1.0));
+        let imp = self.imp();
+        // the swatch that was clicked: the inline palette or the one in its popover
+        let palette = if imp.palette.is_mapped() { &imp.palette } else { &imp.compact_palette };
+        let Some(anchor) = palette.last_child() else { return };
         // the toggle shows the action's state, not the click, until a colour is chosen
         self.update_color_state();
-        gtk::ColorDialog::builder().title(title).with_alpha(false).modal(true).build().choose_rgba(
-            Some(self),
-            initial.as_ref(),
-            gio::Cancellable::NONE,
-            glib::clone!(
-                #[weak(rename_to = win)]
-                self,
-                move |result| {
-                    if let Ok(rgba) = result {
-                        let channel = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
-                        win.set_custom_color([channel(rgba.red()), channel(rgba.green()), channel(rgba.blue())]);
+
+        let grid = gtk::Grid::builder().row_spacing(2).column_spacing(2).build();
+        let popover = gtk::Popover::builder().child(&grid).build();
+        for (column, (hue, shades)) in SHADES.iter().enumerate() {
+            let name = hue_name(hue);
+            for (row, hex) in shades.iter().enumerate() {
+                let label = format!("{name} {}", row + 1);
+                let swatch =
+                    gtk::Button::builder().css_classes(["swatch", &format!("c{hex}")]).tooltip_text(&label).build();
+                swatch.update_property(&[gtk::accessible::Property::Label(&label)]);
+                let rgb = hex_rgb(hex);
+                swatch.connect_clicked(glib::clone!(
+                    #[weak(rename_to = win)]
+                    self,
+                    #[weak]
+                    popover,
+                    move |_| {
+                        win.set_custom_color(rgb);
+                        popover.popdown();
                     }
-                }
-            ),
-        );
+                ));
+                grid.attach(&swatch, column as i32, row as i32, 1, 1);
+            }
+        }
+        popover.set_parent(&anchor);
+        popover.connect_closed(|popover| {
+            // a fresh popover each time; this one goes once closed
+            let popover = popover.clone();
+            glib::idle_add_local_once(move || popover.unparent());
+        });
+        popover.popup();
     }
 
     fn set_custom_color(&self, rgb: [u8; 3]) {
@@ -385,7 +433,7 @@ impl Window {
             swatch.update_property(&[gtk::accessible::Property::Label(&label)]);
             palette.append(&swatch);
         }
-        let label = gettext("Other Colour…");
+        let label = gettext("More Colours");
         let custom = gtk::ToggleButton::builder()
             .action_name("win.color")
             .action_target(&"custom".to_variant())
