@@ -178,13 +178,15 @@ impl Application {
             .translator_credits(gettext("translator-credits"))
             .build();
         about.add_css_class("rabisco-about");
+        // the dialog shows a section's own text only for custom licences, so the
+        // note on what was changed goes under the copyright line
+        let changes =
+            gettext("Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights and a 6-bit token table.");
         about.add_legal_section(
             "SigLIP 2",
-            Some("© Google"),
+            Some(&format!("© Google\n{}", glib::markup_escape_text(&changes))),
             gtk::License::Apache20,
-            Some(&gettext(
-                "Image and text encoder (ViT-B/32, 256 px), quantised to 8-bit weights and a 6-bit token table.",
-            )),
+            None,
         );
         about.add_acknowledgement_section(
             Some(&gettext("Data")),
