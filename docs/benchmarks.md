@@ -82,8 +82,9 @@ cosine of 0.9997 to it.
 ## Making the model smaller
 
 Each part of the bundle was quantised further and compared with the float
-model: on 96 photos and 96 sketches for the image tower, and on the 252
-category names of the validation split for text, centred as search uses them.
+model: on 96 photos and 96 validation sketches for the image tower, and on 252
+text queries for text (the 125 category names, alone and as *a photo of a …*,
+and two in Portuguese), centred as search uses them.
 
 | Part | Format | Size | Cosine to the float model | Decision |
 |------|--------|-----:|---------------------------|----------|
