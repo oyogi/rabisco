@@ -44,6 +44,9 @@ Flathub's rules decide what an agent may do here
 
 Before a submission, check: `flatpak run --command=flathub-build org.flatpak.Builder --install <manifest>`,
 then `flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest <manifest>` and `… repo repo`.
+A plain `flatpak-builder` build fails the `builddir` and `repo` lints on screenshot
+mirroring: `flathub-build` adds `--mirror-screenshots-url=https://dl.flathub.org/media`
+and `--compose-url-policy=full`, as Flathub does.
 Later releases only bump `tag` and `commit` in `flathub/io.github.oyogi.Rabisco`.
 
 Flathub's quality checks: summary of at most 35 characters, English screenshots

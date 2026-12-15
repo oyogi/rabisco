@@ -28,7 +28,7 @@ its name. File managers search names. Rabisco searches the pictures.
 | FR-5 | Update results while drawing | Must | NFR-1 |
 | FR-6 | Index folders incrementally, reusing desktop thumbnails | Must | `library`, `thumbnails` tests |
 | FR-7 | Restrict a search to one folder | Should | `scope_range` |
-| FR-8 | GNOME Files: *Find Similar Pictures*, *Search by Sketch…* | Must | Meson build, manual |
+| FR-8 | GNOME Files: *Find Similar Pictures*, *Search by Sketch…* | Must | `ruff`, manual |
 | FR-9 | Search from the Activities overview | Could | D-Bus, manual |
 | FR-10 | Open, show in folder, copy and drag results | Should | manual |
 | FR-11 | Command-line interface | Should | CLI |
