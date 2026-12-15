@@ -36,12 +36,12 @@ jobs:
       options: --privileged
     steps:
       - uses: actions/checkout@v7
-      # onnx runtime builds from source, as on flathub; the cache keeps it between releases
+      # onnx runtime builds from source, as on flathub, and the cache keeps it between releases
       - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
         with:
           manifest-path: build-aux/flatpak/io.github.oyogi.Rabisco.yml
           bundle: rabisco.flatpak
-          cache-key: flatpak-builder-${{ hashFiles('build-aux/flatpak/onnxruntime.yml') }}
+          cache-key: flatpak-builder-onnxruntime-1.24.1
 
   upload:
     name: Attach the bundle
