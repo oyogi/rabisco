@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 01:40+0000\n"
+"POT-Creation-Date: 2026-12-15 12:15+0000\n"
 "PO-Revision-Date: 2026-12-14 02:00-0300\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -192,11 +192,11 @@ msgstr "Um ícone novo e um papel igual nos estilos claro e escuro"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:103
 msgid ""
-"Every control has a screen reader name; result menus open from the keyboard "
-"and by touch"
+"Every control has a screen reader name, and result menus open from the "
+"keyboard and by touch"
 msgstr ""
-"Todo controle tem nome para leitores de tela; os menus dos resultados abrem "
-"pelo teclado e pelo toque"
+"Todo controle tem nome para leitores de tela, e os menus dos resultados "
+"abrem pelo teclado e pelo toque"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:104
 msgid "GNOME Files brings an open Rabisco window to the front"
@@ -387,7 +387,7 @@ msgid "Pictures in these folders are indexed and searched."
 msgstr "As imagens destas pastas são indexadas e pesquisadas."
 
 #: crates/rabisco-gnome/ui/preferences.blp:13
-#: crates/rabisco-gnome/src/preferences.rs:197
+#: crates/rabisco-gnome/src/preferences.rs:185
 msgid "Add Folder"
 msgstr "Adicionar pasta"
 
@@ -421,26 +421,27 @@ msgstr ""
 "pasta para buscar nela com um esboço."
 
 #: crates/rabisco-gnome/ui/preferences.blp:45
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:122
 msgid "Right-Click Menu Items"
 msgstr "Itens do menu de contexto"
 
-#: crates/rabisco-gnome/ui/preferences.blp:61
+#: crates/rabisco-gnome/ui/preferences.blp:49
 msgid "Needs the nautilus-python Package"
 msgstr "Precisa do pacote nautilus-python"
 
-#: crates/rabisco-gnome/ui/preferences.blp:70
+#: crates/rabisco-gnome/ui/preferences.blp:58
 msgid "Copy Command"
 msgstr "Copiar comando"
 
-#: crates/rabisco-gnome/ui/preferences.blp:79
+#: crates/rabisco-gnome/ui/preferences.blp:67
 msgid "Index"
 msgstr "Índice"
 
-#: crates/rabisco-gnome/ui/preferences.blp:82
+#: crates/rabisco-gnome/ui/preferences.blp:70
 msgid "Indexed Pictures"
 msgstr "Imagens indexadas"
 
-#: crates/rabisco-gnome/ui/preferences.blp:87
+#: crates/rabisco-gnome/ui/preferences.blp:75
 msgid "Update Now"
 msgstr "Atualizar agora"
 
@@ -525,15 +526,11 @@ msgstr ""
 "Clique com o botão direito numa imagem e escolha “Buscar imagens "
 "semelhantes”, ou numa pasta e escolha “Buscar por esboço…”."
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:115
-msgid "_Add to Files"
-msgstr "_Adicionar ao Arquivos"
-
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:154
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:141
 msgid "From the Activities Overview"
 msgstr "No panorama de Atividades"
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:164
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:151
 msgid ""
 "Press the Super key and type what you are looking for. Matching pictures "
 "appear next to your apps."
@@ -541,7 +538,7 @@ msgstr ""
 "Tecle Super e digite o que procura. As imagens que combinam aparecem junto "
 "dos seus aplicativos."
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:177
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:164
 #: crates/rabisco-gnome/src/welcome.rs:125
 msgid "_Next"
 msgstr "_Próximo"
@@ -576,46 +573,33 @@ msgstr "Buscar imagens semelhantes"
 msgid "Search by Sketch…"
 msgstr "Buscar por esboço…"
 
-#: crates/rabisco-gnome/src/files.rs:98
-msgid "Not added"
-msgstr "Não adicionados"
-
 #: crates/rabisco-gnome/src/files.rs:99
 msgid "Restart Files to finish: log out and back in"
 msgstr "Reinicie o Arquivos para concluir: saia da sessão e entre de novo"
 
 #: crates/rabisco-gnome/src/files.rs:100
-msgid "Ready: right-click a picture or a folder in Files"
-msgstr ""
-"Prontos: clique com o botão direito numa imagem ou numa pasta no Arquivos"
+msgid "Right-click a picture or a folder in Files"
+msgstr "Clique com o botão direito numa imagem ou numa pasta no Arquivos"
 
-#: crates/rabisco-gnome/src/preferences.rs:50
+#: crates/rabisco-gnome/src/preferences.rs:46
 msgid "Command copied"
 msgstr "Comando copiado"
 
-#: crates/rabisco-gnome/src/preferences.rs:82
+#: crates/rabisco-gnome/src/preferences.rs:78
 msgid "%d picture"
 msgid_plural "%d pictures"
 msgstr[0] "%d imagem"
 msgstr[1] "%d imagens"
 
-#: crates/rabisco-gnome/src/preferences.rs:121
+#: crates/rabisco-gnome/src/preferences.rs:117
 msgid "Install it with your distribution's software tools"
 msgstr "Instale-o com as ferramentas de software da sua distribuição"
 
-#: crates/rabisco-gnome/src/preferences.rs:125
-msgid "Add"
-msgstr "Adicionar"
-
-#: crates/rabisco-gnome/src/preferences.rs:125
-msgid "Remove"
-msgstr "Remover"
-
-#: crates/rabisco-gnome/src/preferences.rs:141
+#: crates/rabisco-gnome/src/preferences.rs:129
 msgid "Cannot change the GNOME Files menu items"
 msgstr "Não foi possível alterar os itens no menu do Arquivos"
 
-#: crates/rabisco-gnome/src/preferences.rs:176
+#: crates/rabisco-gnome/src/preferences.rs:164
 msgid "Stop Indexing This Folder"
 msgstr "Parar de indexar esta pasta"
 

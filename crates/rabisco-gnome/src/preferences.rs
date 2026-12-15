@@ -20,17 +20,16 @@ mod imp {
         #[template_child]
         pub index_row: TemplateChild<adw::ActionRow>,
         #[template_child]
+        pub paper_group: TemplateChild<adw::PreferencesGroup>,
+        #[template_child]
         pub paper_row: TemplateChild<adw::ComboRow>,
         #[template_child]
-        pub files_row: TemplateChild<adw::ActionRow>,
-        #[template_child]
-        pub files_button: TemplateChild<gtk::Button>,
-        #[template_child]
-        pub files_icon: TemplateChild<gtk::Image>,
+        pub files_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub requirement_row: TemplateChild<adw::ActionRow>,
         #[template_child]
         pub requirement_copy: TemplateChild<gtk::Button>,
+        pub files_updating: std::cell::Cell<bool>,
         pub window: glib::WeakRef<Window>,
     }
 
@@ -43,7 +42,6 @@ mod imp {
         fn class_init(klass: &mut Self::Class) {
             klass.bind_template();
             klass.install_action("prefs.add-folder", None, |prefs, _, _| prefs.add_folder());
-            klass.install_action("prefs.files", None, |prefs, _, _| prefs.toggle_files());
             klass.install_action("prefs.copy-requirement", None, |prefs, _, _| {
                 if let Some(command) = crate::files::requirement_command() {
                     prefs.clipboard().set_text(command);
@@ -83,6 +81,11 @@ impl Preferences {
         prefs.imp().index_row.set_subtitle(&count);
         prefs.bind_paper();
         prefs.rebuild();
+        prefs.imp().files_row.connect_active_notify(glib::clone!(
+            #[weak]
+            prefs,
+            move |row| prefs.set_files(row.is_active())
+        ));
         prefs.update_files();
         // gnome files may load the extension while the dialog is open
         glib::timeout_add_seconds_local(
@@ -104,16 +107,11 @@ impl Preferences {
     fn update_files(&self) {
         let imp = self.imp();
         let state = crate::files::state();
+        // shown as it is, without acting on it
+        imp.files_updating.set(true);
+        imp.files_row.set_active(state != crate::files::State::Missing);
+        imp.files_updating.set(false);
         imp.files_row.set_subtitle(&crate::files::describe(state));
-        imp.files_icon.set_visible(false);
-        for class in ["warning", "success"] {
-            imp.files_icon.remove_css_class(class);
-        }
-        if let Some((name, class)) = crate::files::icon(state) {
-            imp.files_icon.set_icon_name(Some(name));
-            imp.files_icon.add_css_class(class);
-            imp.files_icon.set_visible(true);
-        }
         // the package matters until gnome files has loaded the extension
         let command = crate::files::requirement_command();
         imp.requirement_row.set_visible(state != crate::files::State::Active);
@@ -121,21 +119,13 @@ impl Preferences {
             &command.map_or_else(|| gettext("Install it with your distribution's software tools"), str::to_owned),
         );
         imp.requirement_copy.set_visible(command.is_some());
-        let missing = state == crate::files::State::Missing;
-        imp.files_button.set_label(&if missing { gettext("Add") } else { gettext("Remove") });
-        if missing {
-            imp.files_button.add_css_class("suggested-action");
-        } else {
-            imp.files_button.remove_css_class("suggested-action");
-        }
     }
 
-    fn toggle_files(&self) {
-        let result = if crate::files::state() == crate::files::State::Missing {
-            crate::files::install()
-        } else {
-            crate::files::remove()
-        };
+    fn set_files(&self, on: bool) {
+        if self.imp().files_updating.get() || on == (crate::files::state() != crate::files::State::Missing) {
+            return;
+        }
+        let result = if on { crate::files::install() } else { crate::files::remove() };
         if let Err(e) = result {
             tracing::warn!("gnome files extension: {e}");
             self.add_toast(adw::Toast::new(&gettext("Cannot change the GNOME Files menu items")));
@@ -147,7 +137,7 @@ impl Preferences {
         const CHOICES: [&str; 3] = ["auto", "light", "dark"];
         let row = &self.imp().paper_row;
         let Some(settings) = crate::config::settings() else {
-            row.set_visible(false);
+            self.imp().paper_group.set_visible(false);
             return;
         };
         let current = settings.string("paper");

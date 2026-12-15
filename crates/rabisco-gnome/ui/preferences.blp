@@ -21,7 +21,7 @@ template $RabiscoPreferences: Adw.PreferencesDialog {
       }
     }
 
-    Adw.PreferencesGroup {
+    Adw.PreferencesGroup paper_group {
       title: _("Drawing");
 
       Adw.ComboRow paper_row {
@@ -41,20 +41,8 @@ template $RabiscoPreferences: Adw.PreferencesDialog {
       title: _("GNOME Files");
       description: _("Right-click a picture to find similar ones, or a folder to search it by sketch.");
 
-      Adw.ActionRow files_row {
+      Adw.SwitchRow files_row {
         title: _("Right-Click Menu Items");
-
-        [prefix]
-        Image files_icon {
-          visible: false;
-          accessible-role: presentation;
-        }
-
-        [suffix]
-        Button files_button {
-          valign: center;
-          action-name: "prefs.files";
-        }
       }
 
       Adw.ActionRow requirement_row {

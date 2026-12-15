@@ -110,29 +110,16 @@ template $RabiscoWelcome: Adw.Dialog {
             justify: center;
           }
 
-          Button files_button {
-            halign: center;
-            label: _("_Add to Files");
-            use-underline: true;
-            action-name: "welcome.add-to-files";
+          ListBox {
+            selection-mode: none;
+            margin-top: 6;
 
             styles [
-              "pill",
+              "boxed-list",
             ]
-          }
 
-          Box files_state {
-            halign: center;
-            spacing: 6;
-
-            Image files_icon {
-              valign: start;
-              accessible-role: presentation;
-            }
-
-            Label files_label {
-              wrap: true;
-              justify: center;
+            Adw.SwitchRow files_row {
+              title: _("Right-Click Menu Items");
             }
           }
         }

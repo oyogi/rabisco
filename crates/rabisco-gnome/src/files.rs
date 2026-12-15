@@ -95,24 +95,15 @@ pub fn remove() -> io::Result<()> {
 
 pub fn describe(state: State) -> String {
     match state {
-        State::Missing => gettext("Not added"),
+        State::Missing => String::new(),
         State::Waiting => gettext("Restart Files to finish: log out and back in"),
-        State::Active => gettext("Ready: right-click a picture or a folder in Files"),
-    }
-}
-
-/// a symbolic icon and its colour class, so the state reads at a glance.
-pub fn icon(state: State) -> Option<(&'static str, &'static str)> {
-    match state {
-        State::Missing => None,
-        State::Waiting => Some(("view-refresh-symbolic", "warning")),
-        State::Active => Some(("object-select-symbolic", "success")),
+        State::Active => gettext("Right-click a picture or a folder in Files"),
     }
 }
 
 /// how to install nautilus-python on the host, when the distribution is known.
 pub fn requirement_command() -> Option<&'static str> {
-    // a flatpak sees the host's os-release here; a native build reads its own
+    // a flatpak sees the host's os-release here, a native build reads its own
     let text = ["/run/host/os-release", "/etc/os-release"].iter().find_map(|p| std::fs::read_to_string(p).ok())?;
     let field = |key: &str| {
         text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('=')).map(|v| v.trim_matches('"').to_owned())
