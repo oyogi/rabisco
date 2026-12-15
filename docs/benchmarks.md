@@ -10,14 +10,14 @@ Intel Core i5-1335U (15 W, 10 cores), Fedora 45.
   <img src="charts/sketches.svg" alt="Bar chart: how often the photo drawn from memory comes first, in the first 10 and in the first 50 results, with Rabisco and with the AI model alone. Rabisco finds it more often in all three.">
 </picture>
 
-*Figure 1. Table 1 as a chart: the AI model alone is its first row, Rabisco its last. Source: Yogi Nam (2026), on the Sketchy database.*
+*Figure 1. How often Rabisco and the AI model on its own find the photo that was drawn (Table 1). Source: Yogi Nam (2026), on the Sketchy database.*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/words-dark.svg">
   <img src="charts/words.svg" alt="Bar chart: the share of the first 10 results that match a word typed in English, Portuguese, Spanish, French or German. All five are close to 100 %.">
 </picture>
 
-*Figure 2. The top-10 share of Table 3 as a chart. Source: Yogi Nam (2026), on the Sketchy database.*
+*Figure 2. How many of the first 10 results match a word typed in each language (Table 3). Source: Yogi Nam (2026), on the Sketchy database.*
 
 `build-aux/charts.py` draws the charts from the tables below.
 
@@ -99,7 +99,7 @@ Semantic cue only, modality gap closed, same protocol:
   <img src="charts/encoders.svg" alt="Bar chart: how often each of five AI models, on its own, puts the drawn photo in the first 10 results. SigLIP 2, which Rabisco uses, does it most often.">
 </picture>
 
-*Figure 3. The top-10 column of Table 4 as a chart. Source: Yogi Nam (2026), on the Sketchy database.*
+*Figure 3. How often each AI model on its own finds the drawn photo in its first 10 results (Table 4). Source: Yogi Nam (2026), on the Sketchy database.*
 
 Measured in PyTorch (`ml/`) before export. The shipped 8-bit model keeps a
 cosine of 0.9997 to it.

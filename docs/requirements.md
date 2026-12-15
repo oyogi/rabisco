@@ -60,7 +60,7 @@ its name. File managers search names. Rabisco searches the pictures.
   <img src="charts/limits.svg" alt="Bar chart: search time, index size, and memory while searching and while indexing, each as the part of its limit that Rabisco uses. All four stay under their limits.">
 </picture>
 
-*Figure 2. The limits in Table 3, and how much of each Rabisco uses. Source: Yogi Nam (2026).*
+*Figure 2. How much of each limit in Table 3 Rabisco uses. Source: Yogi Nam (2026).*
 
 ## Priorities
 
