@@ -25,7 +25,58 @@ start from a picture you have and get the ones like it, with how similar each
 is. Rabisco ranks the pictures in your folders while you draw. Nothing leaves
 your computer.
 
-## Why Rabisco
+## Install
+
+<a href="https://flathub.org/apps/io.github.oyogi.Rabisco"><img width="180" alt="Get it on Flathub" src="https://flathub.org/api/badge?locale=en"></a>
+
+```sh
+flatpak install flathub io.github.oyogi.Rabisco
+```
+
+**Without Flathub:** download `rabisco.flatpak` from the
+[latest release](https://github.com/oyogi/rabisco/releases/latest), then
+
+```sh
+flatpak install --user ./rabisco.flatpak
+```
+
+**From source** (GNOME 51 SDK; ONNX Runtime is built on the first run):
+
+```sh
+flatpak run org.flatpak.Builder --user --install build build-aux/flatpak/io.github.oyogi.Rabisco.yml
+```
+
+## Use
+
+- **Draw.** Pen (<kbd>P</kbd>) for outlines, brush (<kbd>B</kbd>) for colours,
+  eraser (<kbd>E</kbd>) removes whole strokes. Results follow every stroke.
+- **Start from a picture.** Open (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drop or paste
+  (<kbd>Ctrl</kbd>+<kbd>V</kbd>) one; each result shows how similar it is.
+- **GNOME Files.** Add the menu items from the tour or *Preferences → GNOME
+  Files* (needs `nautilus-python`). Then right-click a picture → *Find Similar
+  Pictures*, or a folder → *Search by Sketch…*
+- **Activities.** Type a description, in any language.
+- **Terminal.**
+
+  ```sh
+  alias rabisco-cli='flatpak run --command=rabisco-cli io.github.oyogi.Rabisco'
+  rabisco-cli search --sketch drawing.png --text "at the beach"
+  rabisco-cli search --like ~/Pictures/photo.jpg
+  ```
+- **AI agents.** `rabisco-cli mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+  server with one read-only tool, `search_pictures`: a description, an example
+  picture, or both; optionally a folder and how many results.
+
+  ```sh
+  claude mcp add rabisco -- flatpak run --command=rabisco-cli io.github.oyogi.Rabisco mcp
+  ```
+
+  Other agents take the same command and arguments in their `mcpServers`
+  setting. Example pictures must be in Pictures.
+
+## More
+
+### Features
 
 |  | Rabisco | digiKam | rclip | Immich |
 |--|:-------:|:-------:|:-----:|:------:|
@@ -45,11 +96,11 @@ your computer.
   **2.6×** a plain CLIP-style search.
 - **Native on GNOME.** GTK 4 and libadwaita, adaptive layout, dark mode,
   GNOME Files menu items, Activities search, a first-run tour, screen reader
-  labels, Brazilian Portuguese.
+  labels, eleven languages.
 - **Light.** 2 KB per picture, 130 ms per query on a 15 W laptop CPU, no
   daemon: zero memory when you are not searching.
 
-## Accuracy
+### Accuracy
 
 | Cues | Top-1 | Top-10 | Median rank |
 |------|------:|-------:|------------:|
@@ -65,68 +116,43 @@ category name, 98.9 % belong to it in English and 94.8 % in Portuguese.
 Protocol, text in five languages, model selection and costs:
 [benchmarks](docs/benchmarks.md).
 
-## Install
-
-**Fedora:** download the RPMs from the [latest release](https://github.com/oyogi/rabisco/releases/latest), then
-
-```sh
-sudo dnf install ./rabisco-*.rpm
-```
-
-With the Flatpak, `rabisco-nautilus` alone adds the GNOME Files menu items.
-
-**From source** (Rust ≥ 1.92, Meson, GTK 4, libadwaita, ONNX Runtime, `nautilus-devel`; `-Dapp=false` builds only the GNOME Files extension):
-
-```sh
-build-aux/fetch-model.sh models
-meson setup build -Dmodel=models/siglip2-b32-256-w8
-meson compile -C build && sudo meson install -C build
-```
-
-**Flatpak** (GNOME 51 SDK): `flatpak run org.flatpak.Builder --user --install build build-aux/flatpak/io.github.oyogi.Rabisco.yml`
-
-## Use
-
-- **Draw.** Pen (<kbd>P</kbd>) for outlines, brush (<kbd>B</kbd>) for colours,
-  eraser (<kbd>E</kbd>) removes whole strokes. Results follow every stroke.
-- **Start from a picture.** Open (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drop or paste
-  (<kbd>Ctrl</kbd>+<kbd>V</kbd>) one; each result shows how similar it is.
-- **GNOME Files.** Right-click a picture → *Find Similar Pictures*; right-click
-  a folder → *Search by Sketch…*
-- **Activities.** Type a description, in any language.
-- **Terminal.**
-
-  ```sh
-  rabisco-cli index ~/Pictures
-  rabisco-cli search --sketch drawing.png --text "at the beach"
-  rabisco-cli search --like photo.jpg
-  ```
-- **AI agents.** `rabisco-cli mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
-  server with one read-only tool, `search_pictures`: a description, an example
-  picture, or both; optionally a folder and how many results. Register it with
-  your agent:
-
-  ```json
-  { "mcpServers": { "rabisco": { "command": "rabisco-cli", "args": ["mcp"] } } }
-  ```
-
-  With the Flatpak, the command is `flatpak` and the arguments are
-  `["run", "--command=rabisco-cli", "io.github.oyogi.Rabisco", "mcp"]`; it
-  searches the app's index, and example pictures must be in Pictures. In
-  Claude Code: `claude mcp add rabisco -- rabisco-cli mcp`.
-
-## How it works
+### Architecture
 
 ![A sketch becomes three cues that rank the memory-mapped index](docs/diagrams/pipeline.drawio.svg)
 
 *Figure 2. How a search runs. Source: Yogi Nam (2026).*
 
-Rust engine, platform-neutral core, thin frontends.
-[Architecture](docs/architecture.md) ·
-[requirements](docs/requirements.md) ·
-[testing](docs/testing.md) ·
-[decisions](docs/architecture.md#decisions) ·
-[contributing](CONTRIBUTING.md)
+A Rust engine with a platform-neutral core and thin frontends: the GTK app, the
+command line and MCP server, the GNOME Files extension. Components, classes,
+sequences and deployment: [architecture](docs/architecture.md); what it must
+do: [requirements](docs/requirements.md).
+
+### Tests
+
+| Level | Covers | Command |
+|-------|--------|---------|
+| Unit, property, integration | descriptors, index, ranking, tokenizer, kernels, decoding, MCP | `cargo test --workspace --exclude rabisco-gnome` |
+| Desktop data | `.desktop`, AppStream, GSettings | `meson setup build && meson test -C build` |
+| Parity, runtime | Rust encoders equal PyTorch; ONNX Runtime loads | `cargo test -p rabisco-model -- --ignored` |
+| Accuracy | Sketchy memory recall, text in five languages | `rabisco-cli bench --split test` |
+
+*Table 3. Test levels. Source: Yogi Nam (2026).*
+
+Details and the test pyramid: [testing](docs/testing.md).
+
+### Decisions
+
+| Decision | Why |
+|----------|-----|
+| SigLIP 2 ViT-B/32 with 8-bit weights | Most accurate of five encoders on memory recall; multilingual; 0.9997 cosine to the float model |
+| Queries centred on their modality's mean | Sketches embed far from photos; top-1 doubles |
+| One memory-mapped, immutable index | 2 KB per picture, instant opening, atomic updates, no database |
+| No daemon | Zero memory when unused; D-Bus starts it on demand |
+| Flatpak only, extension written by the app | One build for every distribution; GNOME Files items with one click, no root |
+
+*Table 4. Main decisions. Source: Yogi Nam (2026).*
+
+All decisions, with their consequences: [architecture](docs/architecture.md#decisions).
 
 ## Credits
 

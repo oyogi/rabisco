@@ -18,7 +18,7 @@ never touches the network.
 | `rabisco-library` | Folders, desktop thumbnails, incremental index | core, model | Linux / Unix |
 | `rabisco-cli` | `index`, `search`, `bench`; `mcp`, a server for AI agents | library | Linux / Unix |
 | `rabisco-gnome` | GTK 4 + libadwaita app, Shell search provider | library | GNOME |
-| `nautilus/` | GNOME Files menu items (C) | — (D-Bus only) | GNOME Files |
+| `nautilus/` | GNOME Files menu items (Python, written by the app) | — (D-Bus only) | GNOME Files |
 
 *Table 1. Crates and their boundaries. Source: Yogi Nam (2026).*
 
@@ -114,6 +114,7 @@ rejected, never trusted.
 | One memory-mapped, immutable index file | Append-mostly data that fits in memory; no database needed | Instant opening, no locks, atomic updates |
 | No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused; D-Bus activation for the Shell |
 | Agents reach the engine over MCP on stdio, from the CLI | Agents start local tools as child processes; no port, no daemon | Read-only and offline; the Flatpak serves it with `flatpak run --command=rabisco-cli` |
-| GNOME Files extension in C, packaged apart | Extensions load into GNOME Files itself, outside any sandbox | No interpreter in the file manager; one `rabisco-nautilus` serves the RPM and the Flatpak, lending folders through the document portal |
+| Ship only as a Flatpak | One build for every distribution, sandboxed, updated by the store | ONNX Runtime is built from source with the app; each release also attaches a `.flatpak` bundle |
+| GNOME Files extension in Python, written by the app | A Flatpak cannot install system files; nautilus-python loads extensions from the user's data folder | One click to add, no root; needs nautilus-python; folders outside Pictures are lent through the document portal |
 
 *Table 5. Architecture decisions. Source: Yogi Nam (2026).*
