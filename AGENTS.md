@@ -1,7 +1,8 @@
 # AGENTS.md
 
-Rabisco finds pictures from a sketch: a Rust engine, a GTK 4 app, a C extension
-for GNOME Files, and Python tooling that builds the model bundle.
+Rabisco finds pictures from a sketch: a Rust engine, a GTK 4 app shipped as a
+Flatpak, a Python extension for GNOME Files, and Python tooling that builds the
+model bundle.
 
 ## Map
 
@@ -12,7 +13,7 @@ for GNOME Files, and Python tooling that builds the model bundle.
 | `crates/rabisco-library` | Folder scans, desktop thumbnails, decoding, incremental refresh, `search` |
 | `crates/rabisco-cli` | `index`, `search`, `bench` |
 | `crates/rabisco-gnome` | GTK 4 / libadwaita app; UI in `ui/*.blp` (Blueprint) |
-| `nautilus/` | GNOME Files extension (C); only launches the app |
+| `nautilus/` | GNOME Files extension (nautilus-python), written to the user's data folder by the app; only launches it |
 | `data/`, `po/` | Desktop integration files; translations |
 | `ml/` | Model export and sweeps (`uv`) |
 | `build-aux/flatpak` | Flathub manifest, ONNX Runtime from source, offline crate sources |

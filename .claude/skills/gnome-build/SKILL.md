@@ -29,11 +29,12 @@ explicit folder argument: never publish personal pictures.
 **Accessibility**: with the app running on a real display,
 `build-aux/a11y-check.py` lists controls without a screen-reader name.
 
-**Integration** needs a system install (`sudo meson install -C build`): GNOME
-Files loads extensions from its system directory and GNOME Shell reads search
-providers from system data dirs. Restart GNOME Files with `nautilus -q`.
-`meson setup build -Dapp=false` builds only the extension, which also drives a
-Flatpak'ed app: test a folder outside `~/Pictures` against it.
+**Integration**: GNOME Shell reads search providers from the installed app
+(the Flatpak, see `flathub`). The GNOME Files extension is `nautilus/rabisco.py`;
+the app writes it to `~/.local/share/nautilus-python/extensions` (Preferences →
+GNOME Files → Add) with the labels in the UI language. Restart GNOME Files with
+`nautilus -q`; the extension touches `<module>.loaded` when it loads, which the
+app reads as "working". Test a folder outside `~/Pictures` against the Flatpak.
 
 Strings inside `glib::clone!` are invisible to xgettext: hoist them, then run
 `meson compile -C build rabisco-update-po`.

@@ -2,7 +2,8 @@
 
 ## Set up
 
-Fedora has everything packaged; elsewhere, use the container.
+Fedora has everything packaged; elsewhere, use the container. The app ships
+only as a Flatpak (`build-aux/flatpak`).
 
 ```sh
 docker build -t rabisco-dev -f build-aux/Containerfile build-aux
@@ -25,7 +26,7 @@ on the validation split and include the table in the pull request.
 [Conventional Commits](https://www.conventionalcommits.org): `feat(core): …`,
 `fix(gnome): …`, `docs: …`. Scopes: `core`, `model`, `library`, `cli`, `gnome`,
 `nautilus`, `ml`, `ci`, `build`. Pushing a `v*` tag publishes the release:
-notes come from the commits (git-cliff) and the RPMs are built in Fedora.
+notes come from the commits (git-cliff) and a Flatpak bundle is attached.
 
 ## Translations
 

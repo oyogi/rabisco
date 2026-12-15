@@ -25,24 +25,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ steps.changelog.outputs.changelog }}
 
-  rpm:
-    name: Fedora RPMs
+  flatpak:
+    name: Flatpak bundle
     needs: notes
     runs-on: ubuntu-latest
-    container: registry.fedoraproject.org/fedora:45
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
     steps:
-      - run: dnf -y install --setopt=install_weak_deps=False rpm-build dnf-plugins-core git gh
       - uses: actions/checkout@v7
-      - name: Sources
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          mkdir -p ~/rpmbuild/SOURCES
-          git config --global --add safe.directory "$PWD"
-          git archive --prefix="rabisco-$version/" -o ~/rpmbuild/SOURCES/rabisco-$version.tar.gz HEAD
-          build-aux/fetch-model.sh /tmp/models
-          cp /tmp/models/siglip2-b32-256-w8/* ~/rpmbuild/SOURCES/
-      - run: dnf -y builddep build-aux/rabisco.spec
-      - run: rpmbuild -bb build-aux/rabisco.spec
-      - run: gh release upload "$GITHUB_REF_NAME" ~/rpmbuild/RPMS/x86_64/rabisco-[0-9]*.rpm ~/rpmbuild/RPMS/x86_64/rabisco-nautilus-[0-9]*.rpm ~/rpmbuild/RPMS/noarch/rabisco-model-*.rpm --clobber
+      # onnx runtime builds from source, as on flathub; the cache keeps it between releases
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
+        with:
+          manifest-path: build-aux/flatpak/io.github.oyogi.Rabisco.yml
+          bundle: rabisco.flatpak
+          cache-key: flatpak-builder-${{ hashFiles('build-aux/flatpak/onnxruntime.yml') }}
+
+  upload:
+    name: Attach the bundle
+    needs: flatpak
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: rabisco-*
+          merge-multiple: true
+      - run: gh release upload "$GITHUB_REF_NAME" rabisco.flatpak --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}

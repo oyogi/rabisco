@@ -3,6 +3,6 @@
 FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y install --setopt=install_weak_deps=False \
       gcc pkgconf-pkg-config meson ninja-build git rust cargo clippy rustfmt \
-      gtk4-devel libadwaita-devel nautilus-devel glib2-devel blueprint-compiler \
-      desktop-file-utils appstream gettext-devel onnxruntime rpm-build \
+      gtk4-devel libadwaita-devel glib2-devel blueprint-compiler \
+      desktop-file-utils appstream gettext-devel onnxruntime \
     && dnf clean all
