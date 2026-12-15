@@ -58,6 +58,11 @@
     <binary>rabisco</binary>
   </provides>
   <releases>
+    <release version="0.8.1" date="2026-12-15">
+      <description>
+        <p>With no pictures to search, Rabisco now says so and offers to add a folder. Removing a folder takes its pictures out of the results, the colour palette opens over the paper and closes once you pick a colour, and undo works on the description while you type it.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-15">
       <description>
         <p>Pick brush colours from a palette that fits any window, and turn the GNOME Files menu items on or off with a switch. Rabisco is also 38 MB smaller, with the same search results.</p>

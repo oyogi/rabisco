@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.8.1](https://github.com/oyogi/rabisco/releases/tag/v0.8.1) (2026-12-15)
+
+### Features
+
+* **gnome:** offer to add a folder when there are no pictures
+* **library:** forget the pictures of a folder taken off the list
+
+### Fixes
+
+* **gnome:** a folder taken off the list leaves the results
+* **gnome:** the palette opens over the paper and closes once a colour is picked
+* **gnome:** undo, redo and Ctrl+Delete edit the description while typing it
+* **gnome:** one dialog at a time
+* **gnome:** About shows what was changed in the model
+
+### Documentation
+
+* charts anyone can read, in the benchmarks and the requirements
+* the comparison with other apps is dated and recommends trying them
+* install from the release bundle
+* the reference set behind the quantisation table, and diagram labels without semicolons
+
 ## [0.8.0](https://github.com/oyogi/rabisco/releases/tag/v0.8.0) (2026-12-15)
 
 ### Features
