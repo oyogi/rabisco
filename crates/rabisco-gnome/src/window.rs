@@ -266,6 +266,7 @@ impl Window {
                         canvas.set_color(*rgb);
                         action.set_state(&name.to_variant());
                         win.draw_again();
+                        win.close_palette();
                     }
                 }
             ))
@@ -358,7 +359,8 @@ impl Window {
         self.update_color_state();
 
         let grid = gtk::Grid::builder().row_spacing(2).column_spacing(2).build();
-        let popover = gtk::Popover::builder().child(&grid).build();
+        // up over the paper, like the toolbar it comes from
+        let popover = gtk::Popover::builder().child(&grid).position(gtk::PositionType::Top).build();
         for (column, (hue, shades)) in SHADES.iter().enumerate() {
             let name = hue_name(hue);
             for (row, hex) in shades.iter().enumerate() {
@@ -399,6 +401,16 @@ impl Window {
             action.set_state(&"custom".to_variant());
         }
         self.draw_again();
+        self.close_palette();
+    }
+
+    /// once a colour is picked, the narrow paper's palette makes way for drawing.
+    fn close_palette(&self) {
+        if let Some(popover) =
+            self.imp().compact_palette.ancestor(gtk::Popover::static_type()).and_downcast::<gtk::Popover>()
+        {
+            popover.popdown();
+        }
     }
 
     /// re-applies the action state to the toggles after a click that only opened the dialog.
