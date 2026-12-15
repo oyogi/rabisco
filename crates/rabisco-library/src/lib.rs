@@ -103,9 +103,13 @@ pub struct Stats {
 
 type Snapshot = Arc<Index<Mmap>>;
 
+/// reads formats this crate cannot (heic, avif, jpeg xl), lent by the app.
+pub type Decoder = dyn Fn(&Path) -> Option<decode::Decoded> + Send + Sync;
+
 pub struct Library {
     dir: PathBuf,
     thumbnails: Option<PathBuf>,
+    decoder: Option<Box<Decoder>>,
     snapshot: RwLock<Option<Snapshot>>,
 }
 
@@ -121,9 +125,16 @@ impl Library {
     pub fn open(dir: impl Into<PathBuf>, thumbnails: Option<PathBuf>) -> Result<Self> {
         let dir = dir.into();
         std::fs::create_dir_all(&dir)?;
-        let library = Self { dir, thumbnails, snapshot: RwLock::new(None) };
+        let library = Self { dir, thumbnails, decoder: None, snapshot: RwLock::new(None) };
         library.reload()?;
         Ok(library)
+    }
+
+    /// reads the formats left to desktop thumbnails when there is none yet.
+    #[must_use]
+    pub fn with_decoder(mut self, decoder: Box<Decoder>) -> Self {
+        self.decoder = Some(decoder);
+        self
     }
 
     fn reload(&self) -> Result<()> {
@@ -304,7 +315,10 @@ impl Library {
             return Ok(decode::Decoded { image, width, height });
         }
         if scan::needs_thumbnail(path) {
-            return Err(decode::DecodeError::Unsupported.into());
+            // a phone photo is ~12 mp; budget it like a full-size decode
+            let _share = decode::Share::take(12_000_000);
+            let decoded = self.decoder.as_ref().and_then(|d| d(path)).ok_or(decode::DecodeError::Unsupported)?;
+            return Ok(decode::Decoded { image: decode::shrink(decoded.image), ..decoded });
         }
         Ok(decode::load(path)?)
     }
@@ -410,4 +424,24 @@ fn partition<B: AsRef<[u8]>>(index: &Index<B>, before: impl Fn(&[u8]) -> bool) -
         if before(index.id(mid)) { lo = mid + 1 } else { hi = mid }
     }
     lo
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unthumbnailed_heic_goes_to_the_lent_decoder() {
+        let dir = tempfile::tempdir().unwrap();
+        let photo = dir.path().join("phone.heic");
+        std::fs::write(&photo, b"not decodable here").unwrap();
+        let bare = Library::open(dir.path().join("index"), None).unwrap();
+        assert!(bare.preview(&photo).is_err(), "no decoder, no thumbnail");
+
+        let lent = Library::open(dir.path().join("index"), None).unwrap().with_decoder(Box::new(|_| {
+            Some(decode::Decoded { image: RgbImage::filled(1024, 768, [10, 20, 30]), width: 4032, height: 3024 })
+        }));
+        let image = lent.preview(&photo).unwrap();
+        assert_eq!(image.height(), decode::TARGET, "shrunk like any other picture");
+    }
 }
