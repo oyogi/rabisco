@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rabisco\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 00:15+0000\n"
+"POT-Creation-Date: 2026-12-15 00:58+0000\n"
 "PO-Revision-Date: 2026-12-14 02:00-0300\n"
 "Last-Translator: Yogi\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -68,9 +68,10 @@ msgstr ""
 "com ela"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:13
-msgid "Open a picture with Rabisco from GNOME Files to find similar ones"
+msgid "Right-click a picture or a folder in GNOME Files to search from there"
 msgstr ""
-"Abra uma imagem com o Rabisco pelo Arquivos para achar outras parecidas"
+"Clique com o botão direito numa imagem ou numa pasta no Arquivos para buscar "
+"a partir dali"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:14
 msgid "Search by description from the Activities overview"
@@ -121,18 +122,21 @@ msgid "Pictures like one you have, and how similar each is"
 msgstr "Imagens parecidas com uma que você tem, e o quanto cada uma se parece"
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:46
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:102
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:101
 msgid "A short tour on the first launch"
 msgstr "Um guia rápido na primeira execução"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:70
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:69
 msgid ""
 "Add the GNOME Files menu items with one click, from Preferences or the "
 "getting started tour, and see whether they are working. Rabisco also turns "
 "up when you search for image search in your software store."
-msgstr "Adicione os itens no menu do Arquivos com um clique, nas Preferências ou nos primeiros passos, e veja se estão funcionando. O Rabisco também aparece quando você busca por busca de imagens na sua loja de aplicativos."
+msgstr ""
+"Adicione os itens no menu do Arquivos com um clique, nas Preferências ou nos "
+"primeiros passos, e veja se estão funcionando. O Rabisco também aparece "
+"quando você busca por busca de imagens na sua loja de aplicativos."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:75
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:74
 msgid ""
 "A picture searched for its look-alikes now always shows 100% for itself, "
 "even after its thumbnail changes."
@@ -140,7 +144,7 @@ msgstr ""
 "Ao buscar imagens parecidas, a própria imagem agora sempre aparece com 100%, "
 "mesmo depois que a miniatura dela muda."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:80
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:79
 msgid ""
 "Rabisco now speaks eleven languages, understands hyphenated words in text "
 "searches and lets AI agents search your pictures through the Model Context "
@@ -150,7 +154,7 @@ msgstr ""
 "texto e permite que agentes de IA pesquisem suas imagens pelo Model Context "
 "Protocol."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:85
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:84
 msgid ""
 "The GNOME Files menu items now come in their own package, rabisco-nautilus, "
 "and work with the Flatpak too: right-click a picture to find similar ones, "
@@ -160,7 +164,7 @@ msgstr ""
 "e também funcionam com o Flatpak: clique com o botão direito numa imagem "
 "para achar outras parecidas, ou numa pasta para buscar nela por esboço."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:90
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:89
 msgid ""
 "Choose the drawing paper: it follows the light or dark style, or stays light "
 "or dark."
@@ -168,21 +172,21 @@ msgstr ""
 "Escolha o papel de desenho: ele segue o estilo claro ou escuro, ou fica "
 "sempre claro ou escuro."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:92
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:91
 msgid "Searches from a picture leave out pictures that are not like it at all"
 msgstr ""
 "Buscas a partir de uma imagem deixam de fora imagens que não se parecem nada "
 "com ela"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:92
 msgid "No blinking cursor in the legal notice"
 msgstr "Sem cursor piscando no aviso legal"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:94
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:93
 msgid "Ready for Flathub"
 msgstr "Pronto para o Flathub"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:100
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:99
 msgid ""
 "Start from a picture: open, drop or paste one, and see how similar each "
 "result is."
@@ -190,11 +194,11 @@ msgstr ""
 "Comece de uma imagem: abra, solte ou cole uma e veja o quanto cada resultado "
 "se parece com ela."
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:103
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:102
 msgid "A new icon, and paper that looks the same in light and dark styles"
 msgstr "Um ícone novo e um papel igual nos estilos claro e escuro"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:104
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:103
 msgid ""
 "Every control has a screen reader name; result menus open from the keyboard "
 "and by touch"
@@ -202,18 +206,18 @@ msgstr ""
 "Todo controle tem nome para leitores de tela; os menus dos resultados abrem "
 "pelo teclado e pelo toque"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:105
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:104
 msgid "GNOME Files brings an open Rabisco window to the front"
 msgstr "O Arquivos traz para a frente uma janela do Rabisco já aberta"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:106
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:105
 msgid ""
 "Fixes a crash when ONNX Runtime is installed without its development files"
 msgstr ""
 "Corrige uma falha quando o ONNX Runtime está instalado sem os arquivos de "
 "desenvolvimento"
 
-#: data/io.github.oyogi.Rabisco.metainfo.xml.in:112
+#: data/io.github.oyogi.Rabisco.metainfo.xml.in:111
 msgid ""
 "First release: sketch, colour and text search with live results, GNOME Files "
 "and Activities integration."
@@ -391,7 +395,7 @@ msgid "Pictures in these folders are indexed and searched."
 msgstr "As imagens destas pastas são indexadas e pesquisadas."
 
 #: crates/rabisco-gnome/ui/preferences.blp:13
-#: crates/rabisco-gnome/src/preferences.rs:169
+#: crates/rabisco-gnome/src/preferences.rs:197
 msgid "Add Folder"
 msgstr "Adicionar pasta"
 
@@ -419,24 +423,32 @@ msgstr "Arquivos do GNOME"
 #: crates/rabisco-gnome/ui/preferences.blp:42
 msgid ""
 "Right-click a picture to find similar ones, or a folder to search it by "
-"sketch. Needs the nautilus-python package."
+"sketch."
 msgstr ""
 "Clique com o botão direito numa imagem para encontrar semelhantes, ou numa "
-"pasta para buscar nela com um esboço. Precisa do pacote nautilus-python."
+"pasta para buscar nela com um esboço."
 
 #: crates/rabisco-gnome/ui/preferences.blp:45
 msgid "Right-Click Menu Items"
 msgstr "Itens do menu de contexto"
 
-#: crates/rabisco-gnome/ui/preferences.blp:56
+#: crates/rabisco-gnome/ui/preferences.blp:61
+msgid "Needs the nautilus-python Package"
+msgstr "Precisa do pacote nautilus-python"
+
+#: crates/rabisco-gnome/ui/preferences.blp:70
+msgid "Copy Command"
+msgstr "Copiar comando"
+
+#: crates/rabisco-gnome/ui/preferences.blp:79
 msgid "Index"
 msgstr "Índice"
 
-#: crates/rabisco-gnome/ui/preferences.blp:59
+#: crates/rabisco-gnome/ui/preferences.blp:82
 msgid "Indexed Pictures"
 msgstr "Imagens indexadas"
 
-#: crates/rabisco-gnome/ui/preferences.blp:64
+#: crates/rabisco-gnome/ui/preferences.blp:87
 msgid "Update Now"
 msgstr "Atualizar agora"
 
@@ -461,7 +473,7 @@ msgid "General"
 msgstr "Geral"
 
 #: crates/rabisco-gnome/ui/shortcuts-dialog.blp:48
-#: crates/rabisco-gnome/src/window.rs:596
+#: crates/rabisco-gnome/src/window.rs:674
 msgid "Search With a Picture"
 msgstr "Buscar com uma imagem"
 
@@ -525,11 +537,11 @@ msgstr ""
 msgid "_Add to Files"
 msgstr "_Adicionar ao Arquivos"
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:149
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:154
 msgid "From the Activities Overview"
 msgstr "No panorama de Atividades"
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:159
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:164
 msgid ""
 "Press the Super key and type what you are looking for. Matching pictures "
 "appear next to your apps."
@@ -537,8 +549,8 @@ msgstr ""
 "Tecle Super e digite o que procura. As imagens que combinam aparecem junto "
 "dos seus aplicativos."
 
-#: crates/rabisco-gnome/ui/welcome-dialog.blp:172
-#: crates/rabisco-gnome/src/welcome.rs:114
+#: crates/rabisco-gnome/ui/welcome-dialog.blp:177
+#: crates/rabisco-gnome/src/welcome.rs:125
 msgid "_Next"
 msgstr "_Próximo"
 
@@ -572,40 +584,46 @@ msgstr "Buscar imagens semelhantes"
 msgid "Search by Sketch…"
 msgstr "Buscar por esboço…"
 
-#: crates/rabisco-gnome/src/files.rs:95
+#: crates/rabisco-gnome/src/files.rs:98
 msgid "Not added"
 msgstr "Não adicionados"
 
-#: crates/rabisco-gnome/src/files.rs:96
-msgid ""
-"Added. Files picks them up the next time it starts: log out and back in."
+#: crates/rabisco-gnome/src/files.rs:99
+msgid "Restart Files to finish: log out and back in"
+msgstr "Reinicie o Arquivos para concluir: saia da sessão e entre de novo"
+
+#: crates/rabisco-gnome/src/files.rs:100
+msgid "Ready: right-click a picture or a folder in Files"
 msgstr ""
-"Adicionados. O Arquivos os carrega na próxima vez que iniciar: saia da "
-"sessão e entre de novo."
+"Prontos: clique com o botão direito numa imagem ou numa pasta no Arquivos"
 
-#: crates/rabisco-gnome/src/files.rs:97
-msgid "Added and working"
-msgstr "Adicionados e funcionando"
+#: crates/rabisco-gnome/src/preferences.rs:50
+msgid "Command copied"
+msgstr "Comando copiado"
 
-#: crates/rabisco-gnome/src/preferences.rs:70
+#: crates/rabisco-gnome/src/preferences.rs:82
 msgid "%d picture"
 msgid_plural "%d pictures"
 msgstr[0] "%d imagem"
 msgstr[1] "%d imagens"
 
-#: crates/rabisco-gnome/src/preferences.rs:97
+#: crates/rabisco-gnome/src/preferences.rs:121
+msgid "Install it with your distribution's software tools"
+msgstr "Instale-o com as ferramentas de software da sua distribuição"
+
+#: crates/rabisco-gnome/src/preferences.rs:125
 msgid "Add"
 msgstr "Adicionar"
 
-#: crates/rabisco-gnome/src/preferences.rs:97
+#: crates/rabisco-gnome/src/preferences.rs:125
 msgid "Remove"
 msgstr "Remover"
 
-#: crates/rabisco-gnome/src/preferences.rs:113
+#: crates/rabisco-gnome/src/preferences.rs:141
 msgid "Cannot change the GNOME Files menu items"
 msgstr "Não foi possível alterar os itens no menu do Arquivos"
 
-#: crates/rabisco-gnome/src/preferences.rs:148
+#: crates/rabisco-gnome/src/preferences.rs:176
 msgid "Stop Indexing This Folder"
 msgstr "Parar de indexar esta pasta"
 
@@ -633,91 +651,99 @@ msgstr "_Copiar"
 msgid "Find _Similar"
 msgstr "Buscar _semelhantes"
 
-#: crates/rabisco-gnome/src/welcome.rs:114
+#: crates/rabisco-gnome/src/welcome.rs:125
 msgid "_Start"
 msgstr "_Começar"
 
-#: crates/rabisco-gnome/src/window.rs:267
+#: crates/rabisco-gnome/src/window.rs:281
 msgid "Copied"
 msgstr "Copiado"
 
-#: crates/rabisco-gnome/src/window.rs:300
+#: crates/rabisco-gnome/src/window.rs:319
+msgid "Brush Colour"
+msgstr "Cor do pincel"
+
+#: crates/rabisco-gnome/src/window.rs:368
 msgid "Ink"
 msgstr "Tinta"
 
-#: crates/rabisco-gnome/src/window.rs:301
+#: crates/rabisco-gnome/src/window.rs:369
 msgid "Blue"
 msgstr "Azul"
 
-#: crates/rabisco-gnome/src/window.rs:302
+#: crates/rabisco-gnome/src/window.rs:370
 msgid "Green"
 msgstr "Verde"
 
-#: crates/rabisco-gnome/src/window.rs:303
+#: crates/rabisco-gnome/src/window.rs:371
 msgid "Yellow"
 msgstr "Amarelo"
 
-#: crates/rabisco-gnome/src/window.rs:304
+#: crates/rabisco-gnome/src/window.rs:372
 msgid "Orange"
 msgstr "Laranja"
 
-#: crates/rabisco-gnome/src/window.rs:305
+#: crates/rabisco-gnome/src/window.rs:373
 msgid "Red"
 msgstr "Vermelho"
 
-#: crates/rabisco-gnome/src/window.rs:306
+#: crates/rabisco-gnome/src/window.rs:374
 msgid "Purple"
 msgstr "Roxo"
 
-#: crates/rabisco-gnome/src/window.rs:307
+#: crates/rabisco-gnome/src/window.rs:375
 msgid "Brown"
 msgstr "Marrom"
 
-#: crates/rabisco-gnome/src/window.rs:308
+#: crates/rabisco-gnome/src/window.rs:376
 msgid "White"
 msgstr "Branco"
 
-#: crates/rabisco-gnome/src/window.rs:534
+#: crates/rabisco-gnome/src/window.rs:388
+msgid "Other Colour…"
+msgstr "Outra cor…"
+
+#: crates/rabisco-gnome/src/window.rs:612
 msgid "This picture cannot be opened"
 msgstr "Não foi possível abrir esta imagem"
 
 #. / a picture without a file: pasted or dragged from another app.
-#: crates/rabisco-gnome/src/window.rs:557
+#: crates/rabisco-gnome/src/window.rs:635
 msgid "Pasted picture"
 msgstr "Imagem colada"
 
-#: crates/rabisco-gnome/src/window.rs:591
+#: crates/rabisco-gnome/src/window.rs:669
 msgid "Pictures"
 msgstr "Imagens"
 
-#: crates/rabisco-gnome/src/window.rs:597
+#: crates/rabisco-gnome/src/window.rs:675
 msgid "_Search"
 msgstr "_Buscar"
 
-#: crates/rabisco-gnome/src/window.rs:624
+#: crates/rabisco-gnome/src/window.rs:702
 msgid "The clipboard holds no picture"
 msgstr "Não há imagem na área de transferência"
 
-#: crates/rabisco-gnome/src/window.rs:671
+#: crates/rabisco-gnome/src/window.rs:749
 msgid "All Folders"
 msgstr "Todas as pastas"
 
-#: crates/rabisco-gnome/src/window.rs:699
+#: crates/rabisco-gnome/src/window.rs:777
 msgid "Search in Folder"
 msgstr "Buscar na pasta"
 
-#: crates/rabisco-gnome/src/window.rs:742
+#: crates/rabisco-gnome/src/window.rs:820
 msgid "Indexing %d new picture…"
 msgid_plural "Indexing %d new pictures…"
 msgstr[0] "Indexando %d imagem nova…"
 msgstr[1] "Indexando %d imagens novas…"
 
-#: crates/rabisco-gnome/src/window.rs:753
+#: crates/rabisco-gnome/src/window.rs:832
 msgid "%d picture ready to search"
 msgid_plural "%d pictures ready to search"
 msgstr[0] "%d imagem pronta para busca"
 msgstr[1] "%d imagens prontas para busca"
 
-#: crates/rabisco-gnome/src/window.rs:759
+#: crates/rabisco-gnome/src/window.rs:838
 msgid "Indexing failed: %s"
 msgstr "Falha ao indexar: %s"
