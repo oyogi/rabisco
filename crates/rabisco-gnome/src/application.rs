@@ -111,9 +111,18 @@ impl Application {
 
     fn setup_actions(&self) {
         let quit = gio::ActionEntry::builder("quit").activate(|app: &Self, _, _| app.quit()).build();
-        let about = gio::ActionEntry::builder("about").activate(|app: &Self, _, _| app.show_about()).build();
+        let about = gio::ActionEntry::builder("about")
+            .activate(|app: &Self, _, _| {
+                if !app.has_dialog() {
+                    app.show_about();
+                }
+            })
+            .build();
         let preferences = gio::ActionEntry::builder("preferences")
             .activate(|app: &Self, _, _| {
+                if app.has_dialog() {
+                    return;
+                }
                 let window = app.main_window();
                 let pictures = app.engine().map_or(0, |e| e.len());
                 crate::preferences::Preferences::new(&window, pictures).present(Some(&window));
@@ -121,6 +130,9 @@ impl Application {
             .build();
         let shortcuts = gio::ActionEntry::builder("shortcuts")
             .activate(|app: &Self, _, _| {
+                if app.has_dialog() {
+                    return;
+                }
                 let builder = gtk::Builder::from_resource(&format!("{RESOURCES}/shortcuts-dialog.ui"));
                 if let Some(dialog) = builder.object::<adw::ShortcutsDialog>("shortcuts_dialog") {
                     dialog.present(app.active_window().as_ref());
@@ -128,7 +140,11 @@ impl Application {
             })
             .build();
         let welcome = gio::ActionEntry::builder("welcome")
-            .activate(|app: &Self, _, _| Welcome::default().present(app.active_window().as_ref()))
+            .activate(|app: &Self, _, _| {
+                if !app.has_dialog() {
+                    Welcome::default().present(app.active_window().as_ref());
+                }
+            })
             .build();
         self.add_action_entries([quit, about, preferences, shortcuts, welcome]);
 
@@ -142,6 +158,11 @@ impl Application {
         self.set_accels_for_action("win.focus-description", &["<Control>f"]);
         self.set_accels_for_action("win.open-picture", &["<Control>o"]);
         self.set_accels_for_action("win.paste-picture", &["<Control>v"]);
+    }
+
+    /// one dialog at a time: a shortcut pressed twice must not stack a second copy.
+    fn has_dialog(&self) -> bool {
+        self.active_window().and_downcast::<adw::ApplicationWindow>().is_some_and(|w| w.visible_dialog().is_some())
     }
 
     fn show_about(&self) {
