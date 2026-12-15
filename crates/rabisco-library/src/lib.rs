@@ -189,6 +189,28 @@ impl Library {
         self.reconcile(model, scan::pictures(roots), &under_roots, progress, cancel)
     }
 
+    /// drops the pictures under `folder` that no folder in `keep` covers, so a
+    /// folder taken off the list leaves the results even while its files stay.
+    /// reads no picture. returns how many were dropped.
+    pub fn forget(&self, folder: &Path, keep: &[PathBuf]) -> Result<usize> {
+        let Some(old) = self.snapshot() else { return Ok(0) };
+        let within = |id: &[u8], dir: &Path| Path::new(std::ffi::OsStr::from_bytes(id)).starts_with(dir);
+        let mut builder = IndexBuilder::new(old.model(), old.dim());
+        let mut dropped = 0;
+        for i in 0..old.len() {
+            let id = old.id(i);
+            if within(id, folder) && !keep.iter().any(|k| within(id, k)) {
+                dropped += 1;
+            } else {
+                builder.push_existing(&old, i);
+            }
+        }
+        if dropped > 0 {
+            self.commit(builder)?;
+        }
+        Ok(dropped)
+    }
+
     /// makes the index hold exactly `files` (used by benchmarks and tests).
     pub fn index_files(
         &self,
@@ -443,5 +465,25 @@ mod tests {
         }));
         let image = lent.preview(&photo).unwrap();
         assert_eq!(image.height(), decode::TARGET, "shrunk like any other picture");
+    }
+
+    #[test]
+    fn a_forgotten_folder_leaves_only_what_another_folder_keeps() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(dir.path(), None).unwrap();
+        let image = RgbImage::filled(64, 64, [200, 120, 40]);
+        let sig = Signature { semantic: vec![0.0; 4], shape: ShapeMap::of_photo(&image), color: ColorGrid::of(&image) };
+        let mut builder = IndexBuilder::new("test", 4);
+        for id in ["/a/1.jpg", "/a/b/2.jpg", "/ab/3.jpg", "/c/4.jpg"] {
+            builder.push(id.as_bytes(), Meta::default(), &sig);
+        }
+        library.commit(builder).unwrap();
+
+        let dropped = library.forget(Path::new("/a"), &[PathBuf::from("/a/b")]).unwrap();
+        assert_eq!(dropped, 1, "only /a/1.jpg: /a/b is still listed, /ab is another folder");
+        let snapshot = library.snapshot().unwrap();
+        let left: Vec<&[u8]> = (0..snapshot.len()).map(|i| snapshot.id(i)).collect();
+        assert_eq!(left, [&b"/a/b/2.jpg"[..], &b"/ab/3.jpg"[..], &b"/c/4.jpg"[..]]);
+        assert_eq!(library.forget(Path::new("/a"), &[PathBuf::from("/a/b")]).unwrap(), 0, "nothing left to drop");
     }
 }
