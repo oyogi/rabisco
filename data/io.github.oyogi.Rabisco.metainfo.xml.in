@@ -64,6 +64,12 @@
     <binary>rabisco</binary>
   </provides>
   <releases>
+    <release version="0.7.0" date="2026-12-15">
+      <description>
+        <p>Pick any brush colour, see at a glance whether the GNOME Files menu items work, and search from a terminal with “rabisco search”. Indexing reads HEIC and AVIF photos, uses far less memory with large pictures and gives way to other apps.</p>
+        <p>Only English and Brazilian Portuguese remain, until native speakers review the other translations.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-15">
       <description>
         <p>Add the GNOME Files menu items with one click, from Preferences or the getting started tour, and see whether they are working. Rabisco also turns up when you search for image search in your software store.</p>

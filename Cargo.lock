@@ -1370,7 +1370,7 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "rabisco-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1384,7 +1384,7 @@ dependencies = [
 
 [[package]]
 name = "rabisco-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bytemuck",
  "multiversion",
@@ -1398,7 +1398,7 @@ dependencies = [
 
 [[package]]
 name = "rabisco-gnome"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-channel",
  "gettext-rs",
@@ -1418,7 +1418,7 @@ dependencies = [
 
 [[package]]
 name = "rabisco-library"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "image",
  "jpeg-decoder",
@@ -1436,7 +1436,7 @@ dependencies = [
 
 [[package]]
 name = "rabisco-model"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "fast_image_resize",
  "image",

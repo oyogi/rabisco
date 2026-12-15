@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.7.0](https://github.com/oyogi/rabisco/releases/tag/v0.7.0) (2026-12-15)
+
+### Features
+
+* **gnome:** any brush colour, through GNOME's colour chooser
+* **gnome:** the GNOME Files items show their state with an icon, and the command that installs nautilus-python, ready to copy
+* **gnome:** returning to the window after five minutes picks up new pictures
+* **library:** HEIC, AVIF and JPEG XL are read through GNOME's image loaders when there is no thumbnail yet
+* one `rabisco` binary for the window and the command line: `rabisco search`, `rabisco index`, `rabisco mcp`
+
+### Performance
+
+* large pictures are decoded on a shared memory budget: 2.8 GB → 674 MB peak on 48 pictures of 12–24 MP
+* indexing runs at low priority, and the runtime's idle threads sleep instead of spinning
+
+### Other
+
+* **i18n:** only translations by native speakers ship: English and Brazilian Portuguese
+* **build:** compile-only tools leave the Flatpak (−13 MB)
+* **ci:** least-privilege workflow permissions
+
 ## [0.6.0](https://github.com/oyogi/rabisco/releases/tag/v0.6.0) (2026-12-15)
 
 ### Features
