@@ -84,11 +84,15 @@ New to Flatpak? [Set it up](https://flathub.org/setup) first.
 | Works without a server | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Where you use it | Desktop | Desktop | Terminal | Browser, phone | Browser | Browser |
 
-*Table 2. Rabisco and similar apps. Source: Yogi Nam (2026), from each project's documentation.*
+*Table 2. Rabisco and similar apps, checked on 15 December 2026. Source: Yogi Nam (2026), from each project's documentation.*
 
 On a standard test where people draw a photo from memory, Rabisco puts the
 right photo first 2.6 times as often as a search that only compares meanings
 ([benchmarks](docs/benchmarks.md)).
+
+The other apps are good too, and each does things Rabisco does not, such as
+editing photos or keeping a whole library on a home server for every device.
+I recommend trying them yourself to see which suits you best.
 
 ## Learn more
 
