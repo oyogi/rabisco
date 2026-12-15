@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Yogi Nam -->
 <component type="desktop-application">
   <id>@app_id@</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>MIT AND Apache-2.0</project_license>
   <name>Rabisco</name>
   <summary>Find pictures by sketching</summary>
   <description>
@@ -15,15 +16,6 @@
       <li>Works offline: your pictures never leave your computer</li>
     </ul>
   </description>
-  <keywords>
-    <keyword>image search</keyword>
-    <keyword>photo search</keyword>
-    <keyword>find images</keyword>
-    <keyword>search images</keyword>
-    <keyword>similar images</keyword>
-    <keyword>reverse image search</keyword>
-    <keyword>sketch</keyword>
-  </keywords>
   <launchable type="desktop-id">@app_id@.desktop</launchable>
   <developer id="io.github.oyogi">
     <name>Yogi Nam</name>
@@ -31,21 +23,23 @@
   <url type="homepage">https://github.com/oyogi/rabisco</url>
   <url type="bugtracker">https://github.com/oyogi/rabisco/issues</url>
   <url type="vcs-browser">https://github.com/oyogi/rabisco</url>
+  <url type="translate">https://github.com/oyogi/rabisco/blob/main/CONTRIBUTING.md#translations</url>
   <url type="contribute">https://github.com/oyogi/rabisco/blob/main/CONTRIBUTING.md</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/oyogi/rabisco/main/data/screenshots/main.png</image>
+      <image>https://raw.githubusercontent.com/oyogi/rabisco/v0.7.0/data/screenshots/main.png</image>
       <caption>A sketch and the pictures it found</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oyogi/rabisco/main/data/screenshots/similar.png</image>
+      <image>https://raw.githubusercontent.com/oyogi/rabisco/v0.7.0/data/screenshots/similar.png</image>
       <caption>Pictures like one you have, and how similar each is</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oyogi/rabisco/main/data/screenshots/tour.png</image>
+      <image>https://raw.githubusercontent.com/oyogi/rabisco/v0.7.0/data/screenshots/tour.png</image>
       <caption>A short tour on the first launch</caption>
     </screenshot>
   </screenshots>
+  <translation type="gettext">rabisco</translation>
   <content_rating type="oars-1.1"/>
   <branding>
     <color type="primary" scheme_preference="light">#99c1f1</color>
