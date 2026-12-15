@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.8.0](https://github.com/oyogi/rabisco/releases/tag/v0.8.0) (2026-12-15)
+
+### Features
+
+* **gnome:** more colours in a popover instead of the colour dialog
+* **gnome:** switches for the GNOME Files menu items
+
+### Performance
+
+* **model:** a 6-bit token table, 38 MB smaller, with the same text search
+
+### Fixes
+
+* **data:** follow Flathub's metainfo guidelines
+
+### Documentation
+
+* a comparison with five other apps, and plainer wording
+
+### Other
+
+* **build:** one Flatpak manifest that installs every module's licence
+* **build:** ruff and type annotations for all Python tooling
+
 ## [0.7.0](https://github.com/oyogi/rabisco/releases/tag/v0.7.0) (2026-12-15)
 
 ### Features
