@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="270" viewBox="0 0 720 270" font-family="system-ui, -apple-system, Segoe UI, Cantarell, Noto Sans, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Words find the right pictures in five languages</title>
+<desc id="desc">Bar chart of the right results among the first 10: English 99 %, Portuguese 95 %, Spanish 96 %, French 99 %, German 96 %.</desc>
+<text x="24" y="34" fill="#efefef" font-size="17" font-weight="600">Words find the right pictures in five languages</text>
+<text x="24" y="56" fill="#9c9c9c" font-size="13">Of the first 10 results, the share that matches the word typed, over 63 words</text>
+<path d="M188 78V234" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<path d="M188 234H628" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<path d="M188 234v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="188" y="254" fill="#9c9c9c" font-size="12" text-anchor="middle">0 %</text>
+<path d="M408 234v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="408" y="254" fill="#9c9c9c" font-size="12" text-anchor="middle">50 %</text>
+<path d="M628 234v5" stroke="#474747" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="628" y="254" fill="#9c9c9c" font-size="12" text-anchor="middle">100 %</text>
+<text x="176" y="98.5" fill="#efefef" font-size="13" text-anchor="end">English</text>
+<path d="M188 84h431.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-431.6z" fill="#338ced"/>
+<text x="629.6" y="98.5" fill="#efefef" font-size="12">99 %</text>
+<text x="176" y="128.5" fill="#efefef" font-size="13" text-anchor="end">Portuguese</text>
+<path d="M188 114h414.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-414.4z" fill="#338ced"/>
+<text x="612.44" y="128.5" fill="#efefef" font-size="12">95 %</text>
+<text x="176" y="158.5" fill="#efefef" font-size="13" text-anchor="end">Spanish</text>
+<path d="M188 144h419.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-419.7z" fill="#338ced"/>
+<text x="617.72" y="158.5" fill="#efefef" font-size="12">96 %</text>
+<text x="176" y="188.5" fill="#efefef" font-size="13" text-anchor="end">French</text>
+<path d="M188 174h430.3a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-430.3z" fill="#338ced"/>
+<text x="628.28" y="188.5" fill="#efefef" font-size="12">99 %</text>
+<text x="176" y="218.5" fill="#efefef" font-size="13" text-anchor="end">German</text>
+<path d="M188 204h417.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-417.1z" fill="#338ced"/>
+<text x="615.08" y="218.5" fill="#efefef" font-size="12">96 %</text>
+</svg>

@@ -3,6 +3,24 @@
 All numbers come from the shipped engine (`rabisco bench`) on a 13th-gen
 Intel Core i5-1335U (15 W, 10 cores), Fedora 45.
 
+## At a glance
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/sketches-dark.svg">
+  <img src="charts/sketches.svg" alt="Bar chart: how often the photo drawn from memory comes first, in the first 10 and in the first 50 results, with Rabisco and with the AI model alone. Rabisco finds it more often in all three.">
+</picture>
+
+*Figure 1. Table 1 as a chart: the AI model alone is its first row, Rabisco its last. Source: Yogi Nam (2026), on the Sketchy database.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/words-dark.svg">
+  <img src="charts/words.svg" alt="Bar chart: the share of the first 10 results that match a word typed in English, Portuguese, Spanish, French or German. All five are close to 100 %.">
+</picture>
+
+*Figure 2. The top-10 share of Table 3 as a chart. Source: Yogi Nam (2026), on the Sketchy database.*
+
+`build-aux/benchmark-charts.py` draws both charts from the tables below.
+
 ## Protocol
 
 [Sketchy](https://doi.org/10.1145/2897824.2925954) asked people to draw a photo
