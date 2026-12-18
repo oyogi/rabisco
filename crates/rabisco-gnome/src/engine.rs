@@ -11,6 +11,8 @@ use rabisco_library::decode::Decoded;
 use rabisco_library::{Found, Library, Progress, Request, Stats, xdg};
 use rabisco_model::Model;
 
+use crate::canvas::Drawing;
+
 #[derive(Debug)]
 pub enum Indexing {
     Progress(Progress),
@@ -114,19 +116,20 @@ impl Engine {
         self.0.indexing.lock().expect("index queue").forgotten.push(folder);
     }
 
-    pub async fn search(&self, request: Request, k: usize) -> Result<Vec<Found>, String> {
+    pub async fn search(&self, mut request: Request, drawing: Option<Drawing>, k: usize) -> Result<Vec<Found>, String> {
         let me = self.clone();
         let folders = crate::config::folders();
         gio::spawn_blocking(move || {
+            request.sketch = drawing.map(Drawing::render);
             me.0.library.search_with_folders(&me.0.model, &request, Some(&folders), k).map_err(|e| e.to_string())
         })
         .await
         .unwrap_or_else(|_| Err("search thread panicked".to_owned()))
     }
 
-    pub async fn preview(&self, path: PathBuf) -> Option<RgbImage> {
-        let me = self.clone();
-        gio::spawn_blocking(move || me.0.library.preview(&path).ok()).await.ok().flatten()
+    /// Decode on a worker so the caller can also resize off the main loop.
+    pub fn load_preview(&self, path: &Path) -> Option<RgbImage> {
+        self.0.library.preview(path).ok()
     }
 
     /// releases the inference sessions (they reload on the next search) and

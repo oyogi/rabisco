@@ -21,6 +21,19 @@ const BRUSH_WIDTH: f32 = 0.05;
 const ERASER_RADIUS: f32 = 14.0;
 const CORNER: f32 = 14.0;
 
+/// Owned strokes and dimensions, safe to rasterise on the search worker.
+pub struct Drawing {
+    sketch: Sketch,
+    width: u32,
+    height: u32,
+}
+
+impl Drawing {
+    pub fn render(self) -> RgbaImage {
+        self.sketch.render(self.width, self.height, 2.0)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tool {
     #[default]
@@ -361,15 +374,16 @@ impl SketchCanvas {
         self.emit_by_name::<()>("changed", &[]);
     }
 
-    /// the drawing as the engine sees it: transparent paper, ~512 px.
-    pub fn render(&self) -> Option<RgbaImage> {
+    /// Capture the drawing without painting it on the GTK thread.
+    pub fn drawing(&self) -> Option<Drawing> {
         if self.is_blank() {
             return None;
         }
         let (w, h) = (self.width().max(1) as f32, self.height().max(1) as f32);
         let scale = 512.0 / w.max(h);
         let sketch = Sketch { aspect: w / h, strokes: self.imp().strokes.borrow().clone() };
-        Some(sketch.render((w * scale).round() as u32, (h * scale).round() as u32, 2.0))
+        let pixels = |side: f32| (side * scale).round().max(1.0) as u32;
+        Some(Drawing { sketch, width: pixels(w), height: pixels(h) })
     }
 
     pub fn connect_changed<F: Fn(&Self) + 'static>(&self, f: F) -> glib::SignalHandlerId {

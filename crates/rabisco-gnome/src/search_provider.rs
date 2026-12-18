@@ -108,7 +108,7 @@ fn search(app: &Application, terms: &[String], invocation: gio::DBusMethodInvoca
     glib::spawn_future_local(async move {
         let request = Request { text: Some(text), ..Request::default() };
         let ids = engine
-            .search(request, RESULTS)
+            .search(request, None, RESULTS)
             .await
             .map(|found| {
                 // Preferences can change while the model is running.

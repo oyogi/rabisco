@@ -22,6 +22,31 @@ const DEBOUNCE: Duration = Duration::from_millis(120);
 /// idle time after which the encoders' memory goes back to the system.
 const UNLOAD_AFTER: Duration = Duration::from_secs(90);
 
+/// At most one window search runs at a time. Changes invalidate its results
+/// immediately, but queue a replacement only once the input settles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum SearchState {
+    #[default]
+    Idle,
+    Running,
+    Stale,
+    Queued,
+}
+
+impl SearchState {
+    fn invalidate(&mut self) {
+        if *self != Self::Idle {
+            *self = Self::Stale;
+        }
+    }
+
+    fn start(&mut self) -> bool {
+        let ready = *self == Self::Idle;
+        *self = if ready { Self::Running } else { Self::Queued };
+        ready
+    }
+}
+
 const PALETTE: [(&str, [u8; 3]); 9] = [
     ("ink", INK),
     ("blue", [0x35, 0x84, 0xe4]),
@@ -124,7 +149,7 @@ mod imp {
         pub example: RefCell<Option<Example>>,
         pub debounce: RefCell<Option<glib::SourceId>>,
         pub unload: RefCell<Option<glib::SourceId>>,
-        pub generation: Cell<u64>,
+        pub(super) search: RefCell<SearchState>,
         pub example_generation: Cell<u64>,
         pub refresh_generation: Cell<u64>,
         pub indexed_at: Cell<Option<Instant>>,
@@ -480,7 +505,8 @@ impl Window {
                 win.schedule_search();
             }
         ));
-        imp.description.connect_search_changed(glib::clone!(
+        // SearchEntry's search-changed signal adds a second delay.
+        imp.description.connect_changed(glib::clone!(
             #[weak(rename_to = win)]
             self,
             move |_| win.schedule_search()
@@ -554,7 +580,7 @@ impl Window {
 
     fn schedule_search(&self) {
         let imp = self.imp();
-        imp.generation.set(imp.generation.get() + 1);
+        imp.search.borrow_mut().invalidate();
         if let Some(id) = imp.debounce.take() {
             id.remove();
         }
@@ -574,40 +600,51 @@ impl Window {
 
     fn search(&self) {
         let imp = self.imp();
+        if let Some(id) = imp.debounce.take() {
+            id.remove();
+        }
         let Some(engine) = self.engine() else { return };
         let text = imp.description.text().trim().to_owned();
+        if text.is_empty() && imp.example.borrow().is_none() && imp.canvas.is_blank() {
+            imp.search.borrow_mut().invalidate();
+            if let Some(store) = imp.results.borrow().as_ref() {
+                store.remove_all();
+            }
+            let page = if self.count(&engine) == 0 { empty_page(&engine) } else { "hint" };
+            imp.results_stack.set_visible_child_name(page);
+            return;
+        }
+        if !imp.search.borrow_mut().start() {
+            return;
+        }
+        if let Some(id) = imp.unload.take() {
+            id.remove();
+        }
         let (example, example_path) =
             imp.example.borrow().as_ref().map_or((None, None), |e| (Some(e.image.clone()), e.path.clone()));
+        let drawing = if example.is_some() { None } else { imp.canvas.drawing() };
         let request = Request {
-            // a picture replaces the drawing, and words refine either
-            sketch: if example.is_some() { None } else { imp.canvas.render() },
             example,
             example_path,
             text: (!text.is_empty()).then_some(text),
             scope: imp.scope.borrow().clone(),
             ..Request::default()
         };
-        // newer searches supersede older ones still running
-        let generation = imp.generation.get() + 1;
-        imp.generation.set(generation);
-        if request.sketch.is_none() && request.example.is_none() && request.text.is_none() {
-            let page = if self.count(&engine) == 0 { empty_page(&engine) } else { "hint" };
-            imp.results_stack.set_visible_child_name(page);
-            return;
-        }
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = win)]
             self,
             async move {
-                let found = engine.search(request, RESULTS + 1).await;
-                if win.imp().generation.get() != generation {
-                    return;
-                }
-                match found {
-                    Ok(found) => win.show_results(found),
-                    Err(e) => win.show_error(&e),
-                }
+                let found = engine.search(request, drawing, RESULTS + 1).await;
+                let state = win.imp().search.take();
                 win.schedule_unload();
+                match state {
+                    SearchState::Queued => win.search(),
+                    SearchState::Running => match found {
+                        Ok(found) => win.show_results(found),
+                        Err(e) => win.show_error(&e),
+                    },
+                    SearchState::Idle | SearchState::Stale => {}
+                }
             }
         ));
     }
@@ -622,7 +659,7 @@ impl Window {
             .into_iter()
             .filter(|f| own.as_ref() != Some(&f.path) && f.similarity.is_none_or(|s| s >= 0.005))
             .take(RESULTS)
-            .map(|f| ResultObject::new(f.path, f.similarity))
+            .map(ResultObject::new)
             .collect();
         store.splice(0, store.n_items(), &items);
         let page = match self.engine() {
@@ -655,7 +692,7 @@ impl Window {
                 move || {
                     win.imp().unload.take();
                     if let Some(engine) = win.engine() {
-                        engine.unload();
+                        drop(gio::spawn_blocking(move || engine.unload()));
                     }
                 }
             ),
@@ -694,25 +731,29 @@ impl Window {
             #[weak(rename_to = win)]
             self,
             async move {
-                let preview = engine.preview(path.clone()).await;
+                let file = path.clone();
+                let preview = gio::spawn_blocking(move || {
+                    let image = engine.load_preview(&file)?;
+                    let texture = results::texture(&image);
+                    Some((image, texture))
+                })
+                .await;
                 if win.imp().example_generation.get() != generation {
                     return;
                 }
-                let Some(image) = preview else {
+                let Ok(Some((image, texture))) = preview else {
                     win.toast(&unreadable);
                     return;
                 };
-                let sharp = path.clone();
-                let texture = gio::spawn_blocking(move || display_texture(&sharp))
-                    .await
-                    .ok()
-                    .flatten()
-                    .unwrap_or_else(|| results::texture(&image));
-                if win.imp().example_generation.get() != generation {
-                    return;
-                }
+                // Start matching immediately. The full preview can arrive later.
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                win.show_example(Example { path: Some(path), image }, &texture, &name);
+                win.show_example(Example { path: Some(path.clone()), image }, &texture, &name);
+                if let Ok(Some(sharp)) = gio::spawn_blocking(move || display_texture(&path)).await
+                    && win.imp().example_generation.get() == generation
+                {
+                    win.imp().example_frame.set_ratio(sharp.width() as f32 / sharp.height().max(1) as f32);
+                    win.imp().example_picture.set_paintable(Some(&sharp));
+                }
             }
         ));
     }
@@ -1071,4 +1112,33 @@ fn rgb_of_texture(texture: &gdk::Texture) -> RgbImage {
     let (nw, nh) = ((w * 256).div_ceil(shortest), (h * 256).div_ceil(shortest));
     let data = image.resample(nw, nh).iter().map(|&v| v.round() as u8).collect();
     RgbImage::from_raw(nw, nh, data).unwrap_or(image)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SearchState;
+
+    #[test]
+    fn a_busy_window_runs_only_the_latest_settled_input() {
+        let mut state = SearchState::default();
+        assert!(state.start());
+        for _ in 0..5 {
+            state.invalidate();
+            assert_eq!(state, SearchState::Stale);
+            assert!(!state.start());
+        }
+        assert_eq!(std::mem::take(&mut state), SearchState::Queued);
+        assert!(state.start());
+        assert_eq!(std::mem::take(&mut state), SearchState::Running);
+    }
+
+    #[test]
+    fn clearing_a_pending_search_discards_the_running_result_too() {
+        let mut state = SearchState::default();
+        assert!(state.start());
+        assert!(!state.start());
+        state.invalidate();
+        assert_eq!(std::mem::take(&mut state), SearchState::Stale);
+        assert!(state.start());
+    }
 }

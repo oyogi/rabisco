@@ -30,9 +30,10 @@ never touches the network.
 
 ## Searching while drawing
 
-Every stroke schedules a search after 120 ms of quiet. Searches run off the
-main loop, and a generation counter drops results that a newer search has
-superseded. Each encoder remembers one input in RAM. Typing can reuse the
+Strokes and keystrokes share one 120 ms delay. The window runs one search
+at a time, rendering the sketch and ranking matches off the main loop. If
+the input changes, the window discards the old results and searches only
+the latest settled input. Each encoder remembers one input in RAM. Typing can reuse the
 picture and drawing can reuse the text. The image cache is capped at 1 MiB.
 Unloading the encoders clears both entries.
 

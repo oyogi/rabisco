@@ -8,7 +8,8 @@ use std::rc::Rc;
 use gettextrs::gettext;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib, prelude::*};
-use rabisco_core::RgbImage;
+use rabisco_core::{Meta, RgbImage};
+use rabisco_library::Found;
 
 use crate::engine::Engine;
 
@@ -22,6 +23,7 @@ mod imp {
     #[derive(Default)]
     pub struct ResultObject {
         pub path: RefCell<PathBuf>,
+        pub meta: Cell<Meta>,
         pub similarity: Cell<Option<f32>>,
     }
 
@@ -55,10 +57,11 @@ glib::wrapper! {
 }
 
 impl ResultObject {
-    pub fn new(path: PathBuf, similarity: Option<f32>) -> Self {
+    pub fn new(found: Found) -> Self {
         let obj: Self = glib::Object::new();
-        obj.imp().path.replace(path);
-        obj.imp().similarity.set(similarity);
+        obj.imp().path.replace(found.path);
+        obj.imp().meta.set(found.meta);
+        obj.imp().similarity.set(found.similarity);
         obj
     }
 
@@ -108,19 +111,19 @@ impl Tile {
 
 #[derive(Default)]
 pub struct Thumbnails {
-    textures: RefCell<HashMap<PathBuf, gdk::Texture>>,
+    textures: RefCell<HashMap<PathBuf, (Meta, gdk::Texture)>>,
     order: RefCell<VecDeque<PathBuf>>,
 }
 
 impl Thumbnails {
-    fn get(&self, path: &Path) -> Option<gdk::Texture> {
-        self.textures.borrow().get(path).cloned()
+    fn get(&self, path: &Path, meta: Meta) -> Option<gdk::Texture> {
+        self.textures.borrow().get(path).filter(|(old, _)| *old == meta).map(|(_, texture)| texture.clone())
     }
 
-    fn insert(&self, path: PathBuf, texture: gdk::Texture) {
+    fn insert(&self, path: PathBuf, meta: Meta, texture: gdk::Texture) {
         let mut order = self.order.borrow_mut();
         let mut textures = self.textures.borrow_mut();
-        if textures.insert(path.clone(), texture).is_none() {
+        if textures.insert(path.clone(), (meta, texture)).is_none() {
             order.push_back(path);
         }
         while order.len() > CACHE {
@@ -191,7 +194,8 @@ pub fn factory(engine: Engine, thumbnails: Rc<Thumbnails>) -> gtk::SignalListIte
         };
         percent.set_visible(result.percent().is_some());
         item.set_accessible_label(&label);
-        if let Some(texture) = thumbnails.get(&path) {
+        let meta = result.imp().meta.get();
+        if let Some(texture) = thumbnails.get(&path, meta) {
             picture.set_paintable(Some(&texture));
             return;
         }
@@ -199,12 +203,17 @@ pub fn factory(engine: Engine, thumbnails: Rc<Thumbnails>) -> gtk::SignalListIte
         let item = item.downgrade();
         let (engine, thumbnails) = (engine.clone(), thumbnails.clone());
         glib::spawn_future_local(async move {
-            let Some(image) = engine.preview(path.clone()).await else { return };
-            let texture = texture(&image);
-            thumbnails.insert(path, texture.clone());
-            // the widget may have been recycled for another result meanwhile
+            // Scrolling or a new search can recycle the tile before its
+            // worker starts, or while a large picture is decoding.
+            if item.upgrade().and_then(|i| i.item()).as_ref() != Some(result.upcast_ref()) {
+                return;
+            }
+            let file = path.clone();
+            let preview = gio::spawn_blocking(move || engine.load_preview(&file).map(|image| texture(&image)));
+            let Ok(Some(texture)) = preview.await else { return };
             let Some(item) = item.upgrade() else { return };
             if item.item().as_ref() == Some(result.upcast_ref()) {
+                thumbnails.insert(path, meta, texture.clone());
                 picture.set_paintable(Some(&texture));
             }
         });
