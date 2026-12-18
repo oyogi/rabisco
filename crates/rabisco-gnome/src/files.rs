@@ -7,10 +7,22 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use gettextrs::gettext;
+use gtk::{gio, prelude::*};
 
 use crate::config::APP_ID;
 
 const SOURCE: &str = include_str!("../../../nautilus/rabisco.py");
+
+/// The optional host extension can be disabled by the Flatpak sandbox.
+/// Do not offer its switch or try to install anything without access.
+pub fn available() -> bool {
+    if !std::path::Path::new("/.flatpak-info").exists() {
+        return true;
+    }
+    gio::File::for_path(rabisco_library::xdg::files_extensions_dir())
+        .query_info("standard::type,access::can-write", gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE)
+        .is_ok_and(|info| info.file_type() == gio::FileType::Directory && info.boolean("access::can-write"))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -48,18 +60,31 @@ fn contents() -> String {
 }
 
 pub fn install() -> io::Result<()> {
+    if !available() {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
     let file = file();
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
     // written aside and renamed, so gnome files never loads half a file
-    let partial = file.with_extension("partial");
-    std::fs::write(&partial, contents())?;
-    std::fs::rename(partial, file)
+    gio::File::for_path(file)
+        .replace_contents(
+            contents().as_bytes(),
+            None,
+            false,
+            gio::FileCreateFlags::PRIVATE | gio::FileCreateFlags::REPLACE_DESTINATION,
+            gio::Cancellable::NONE,
+        )
+        .map(|_| ())
+        .map_err(io::Error::other)
 }
 
 /// keeps an installed extension in step with this version and language.
 pub fn refresh() {
+    if !available() {
+        return;
+    }
     let Ok(current) = std::fs::read_to_string(file()) else { return };
     if current != contents()
         && let Err(e) = install()
@@ -76,12 +101,10 @@ pub fn remove() -> io::Result<()> {
         && let Ok(cached) = std::fs::read_dir(dir.join("__pycache__"))
     {
         let prefix = format!("{module}.");
-        paths.extend(
-            cached
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix))),
-        );
+        paths.extend(cached.flatten().map(|e| e.path()).filter(|p| {
+            p.extension().is_some_and(|ext| ext == "pyc")
+                && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix))
+        }));
     }
     paths.push(file);
     for path in paths {

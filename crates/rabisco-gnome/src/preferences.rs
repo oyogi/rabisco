@@ -24,6 +24,8 @@ mod imp {
         #[template_child]
         pub paper_row: TemplateChild<adw::ComboRow>,
         #[template_child]
+        pub files_group: TemplateChild<adw::PreferencesGroup>,
+        #[template_child]
         pub files_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub requirement_row: TemplateChild<adw::ActionRow>,
@@ -81,6 +83,10 @@ impl Preferences {
         prefs.imp().index_row.set_subtitle(&count);
         prefs.bind_paper();
         prefs.rebuild();
+        if !crate::files::available() {
+            prefs.imp().files_group.set_visible(false);
+            return prefs;
+        }
         prefs.imp().files_row.connect_active_notify(glib::clone!(
             #[weak]
             prefs,

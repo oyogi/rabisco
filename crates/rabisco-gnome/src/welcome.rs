@@ -20,6 +20,8 @@ mod imp {
         #[template_child]
         pub words_art: TemplateChild<gtk::Image>,
         #[template_child]
+        pub files_page: TemplateChild<gtk::Box>,
+        #[template_child]
         pub files_art: TemplateChild<gtk::Image>,
         #[template_child]
         pub activities_art: TemplateChild<gtk::Image>,
@@ -49,12 +51,16 @@ mod imp {
             self.parent_constructed();
             let obj = self.obj();
             obj.update_art();
-            obj.update_files();
-            self.files_row.connect_active_notify(glib::clone!(
-                #[weak]
-                obj,
-                move |row| obj.set_files(row.is_active())
-            ));
+            if crate::files::available() {
+                obj.update_files();
+                self.files_row.connect_active_notify(glib::clone!(
+                    #[weak]
+                    obj,
+                    move |row| obj.set_files(row.is_active())
+                ));
+            } else {
+                self.carousel.remove(&*self.files_page);
+            }
             self.carousel.connect_page_changed(glib::clone!(
                 #[weak]
                 obj,

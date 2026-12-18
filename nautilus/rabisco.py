@@ -45,8 +45,10 @@ def folder_uri(folder: Gio.File, flatpak_id: str) -> str:
     try:
         fd = os.open(folder.get_path(), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         fds = Gio.UnixFDList.new()
-        handle = fds.append(fd)
-        os.close(fd)
+        try:
+            handle = fds.append(fd)
+        finally:
+            os.close(fd)
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         mount = bus.call_sync(
             DOCUMENTS,
@@ -108,13 +110,18 @@ def item(name: str, label: str, file: Nautilus.FileInfo) -> Nautilus.MenuItem:
 
 class RabiscoMenuProvider(GObject.GObject, Nautilus.MenuProvider):
     def get_file_items(self, files: list[Nautilus.FileInfo]) -> list[Nautilus.MenuItem]:
-        if len(files) != 1 or rabisco() is None:
+        if len(files) != 1 or not files[0].get_location().is_native():
+            return []
+        app = rabisco()
+        if app is None:
             return []
         file = files[0]
         if file.is_directory():
             return [item("Rabisco::SketchIn", SKETCH, file)]
-        is_picture = (file.get_mime_type() or "").startswith("image/")
-        if is_picture and file.get_location().is_native():
+        # Match the formats declared by the installed version, including MIME aliases.
+        mime = file.get_mime_type() or ""
+        types = app.get_supported_types() or ()
+        if mime.startswith("image/") and any(Gio.content_type_equals(mime, t) for t in types):
             return [item("Rabisco::Similar", SIMILAR, file)]
         return []
 
