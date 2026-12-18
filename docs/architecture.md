@@ -75,6 +75,12 @@ search the full index.
 
 *Figure 5. Deployment on a GNOME desktop (UML 2.5). Source: Yogi Nam (2026).*
 
+At build time, `build-aux/pack-model.py` keeps every token reachable from
+normalised characters, special tokens and byte fallbacks through any sequence
+of tokenizer merges. The installed `tokens.bin` maps original IDs to these rows.
+The graphs, scales, weights of retained rows and image index ID stay unchanged.
+The engine also reads the full table from the pinned model download.
+
 ## Agents
 
 `rabisco mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io)

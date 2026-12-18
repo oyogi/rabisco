@@ -40,11 +40,23 @@ if get_option('model') != ''
   # The model NOTICE describes the changes to SigLIP 2. Include its full
   # licence alongside the application's licence in offline installations.
   install_data('LICENSES/Apache-2.0.txt', install_dir: datadir / 'licenses' / app_id / 'rabisco')
-  install_subdir(
-    get_option('model'),
-    install_dir: datadir / 'rabisco' / 'models',
-    strip_directory: false,
-  )
+  model = get_option('model')
+  models_dir = datadir / 'rabisco' / 'models'
+  fs = import('fs')
+  if fs.name(model) == 'siglip2-b32-256-w8-t6'
+    model_dir = models_dir / fs.name(model)
+    install_data(model / 'image.onnx', model / 'text.onnx', model / 'tokenizer.bin', install_dir: model_dir)
+    custom_target(
+      'pack-model',
+      input: [model / 'model.json', model / 'tokens.bin', model / 'tokenizer.bin', model / 'NOTICE'],
+      output: ['model.json', 'tokens.bin', 'NOTICE'],
+      command: [find_program('python3'), files('build-aux/pack-model.py'), meson.project_source_root() / model, '@OUTDIR@'],
+      install: true,
+      install_dir: model_dir,
+    )
+  else
+    install_subdir(model, install_dir: models_dir, strip_directory: false)
+  endif
 endif
 
 gnome.post_install(

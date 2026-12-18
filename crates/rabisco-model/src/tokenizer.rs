@@ -174,4 +174,46 @@ mod tests {
         f.write_all(b"definitely not a tokenizer").unwrap();
         assert!(Tokenizer::open(f.path()).is_err());
     }
+
+    #[test]
+    #[ignore = "needs the model bundle"]
+    fn all_tokens_reachable_after_normalisation_have_embeddings() {
+        let dir = std::path::PathBuf::from(std::env::var_os("RABISCO_MODEL_DIR").unwrap());
+        let tokenizer = Tokenizer::open(&dir.join("tokenizer.bin")).unwrap();
+        let table = crate::Table::open(&dir.join("tokens.bin")).unwrap();
+        // Derive the possible characters from the actual Rust normaliser,
+        // independently of the packaging script. Include every byte fallback.
+        let mut possible = vec![false; char::MAX as usize + 1];
+        for c in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+            for letter in canonicalize(&c.to_string()).chars() {
+                possible[letter as usize] = true;
+            }
+        }
+        possible[0x2581] = true;
+        let mut active = std::collections::HashSet::from([tokenizer.pad, tokenizer.eos]);
+        active.extend((0..=255).map(|b| tokenizer.byte_id(b)));
+        for i in 0..tokenizer.chars {
+            let at = HEADER + i * 8;
+            if possible[tokenizer.u32_at(at) as usize] {
+                active.insert(tokenizer.u32_at(at + 4));
+            }
+        }
+        let base = HEADER + tokenizer.chars * 8;
+        loop {
+            let count = active.len();
+            for i in 0..tokenizer.merges {
+                let at = base + i * 16;
+                if active.contains(&tokenizer.u32_at(at)) && active.contains(&tokenizer.u32_at(at + 4)) {
+                    active.insert(tokenizer.u32_at(at + 12));
+                }
+            }
+            if count == active.len() {
+                break;
+            }
+        }
+        let mut row = vec![0.0; table.dim];
+        for id in active {
+            table.row(id as usize, &mut row).unwrap_or_else(|e| panic!("token {id}: {e}"));
+        }
+    }
 }

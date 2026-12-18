@@ -56,7 +56,7 @@ pub struct ImageSpec {
 pub struct TextSpec {
     /// graph from token embeddings to the pooled, normalised embedding.
     pub file: String,
-    /// token embedding table (`RBTOKENS` int8 rows, or `RBTOKIN6` 6-bit groups).
+    /// token embedding table (int8 rows, 6-bit groups or indexed 6-bit groups).
     pub tokens: String,
     /// tokenizer tables (`RBTOKENZ`).
     pub tokenizer: String,
@@ -123,8 +123,11 @@ impl Model {
     pub fn open(dir: impl AsRef<Path>, threads: usize) -> Result<Self> {
         let dir = dir.as_ref().to_path_buf();
         let spec: Spec = serde_json::from_slice(&std::fs::read(dir.join("model.json"))?)?;
-        if spec.means.sketch.len() != spec.dim || spec.means.text.len() != spec.dim {
+        if spec.dim == 0 || spec.means.sketch.len() != spec.dim || spec.means.text.len() != spec.dim {
             return Err(ModelError::Invalid("mean vectors must have `dim` entries"));
+        }
+        if spec.text.as_ref().is_some_and(|t| t.context == 0) {
+            return Err(ModelError::Invalid("text context must include the end token"));
         }
         Ok(Self { spec, dir, threads: threads.max(1), image: Mutex::new(None), text: Mutex::new(None) })
     }
@@ -223,7 +226,7 @@ impl Model {
         let dim = self.spec.dim;
         let mut embeddings = vec![0.0f32; context * dim];
         for (row, &id) in embeddings.chunks_exact_mut(dim).zip(&ids) {
-            encoder.table.row(id as usize, row);
+            encoder.table.row(id as usize, row)?;
         }
         let input = tensor([1, context, dim], embeddings)?;
         let mut session = encoder.session.lock().expect("lock");
@@ -235,7 +238,8 @@ impl Model {
 
 /// the token embedding table, memory-mapped so only the rows of the words
 /// actually typed are ever read: int8 rows with one scale each (`RBTOKENS`),
-/// or 6-bit groups with one half-float scale each (`RBTOKIN6`, a fifth smaller).
+/// or 6-bit groups with one half-float scale each (`RBTOKIN6`). The installed
+/// copy (`RBTOK6IX`) maps the same token IDs to a dense subset of those rows.
 struct Table {
     map: Mmap,
     rows: usize,
@@ -243,6 +247,8 @@ struct Table {
     data: usize,
     /// 6-bit columns per scale, or `None` for int8 rows.
     group: Option<usize>,
+    /// Start of the optional little-endian u32 ID-to-row map.
+    lookup: Option<usize>,
 }
 
 impl Table {
@@ -255,29 +261,44 @@ impl Table {
             return Err(ModelError::Invalid("not a token table"));
         }
         let (rows, dim) = (field(8), field(12));
-        let (data, size, group) = match &map[..8] {
-            b"RBTOKENS" => {
-                let data = (64 + rows * 4).next_multiple_of(64);
-                (data, data + rows * dim, None)
-            }
-            b"RBTOKIN6" => {
+        let invalid = ModelError::Invalid("token table size mismatch");
+        if rows == 0 || dim == 0 {
+            return Err(invalid);
+        }
+        let (scale_bytes, row_bytes, group) = match &map[..8] {
+            b"RBTOKENS" => (4, dim, None),
+            b"RBTOKIN6" | b"RBTOK6IX" => {
                 let group = field(16);
                 if group == 0 || group % 4 != 0 || dim % group != 0 {
                     return Err(ModelError::Invalid("6-bit groups must hold a multiple of 4 and divide the width"));
                 }
-                let data = (64 + rows * (dim / group) * 2).next_multiple_of(64);
-                (data, data + rows * dim * 3 / 4, Some(group))
+                (dim / group * 2, dim / 4 * 3, Some(group))
             }
             _ => return Err(ModelError::Invalid("not a token table")),
         };
-        if map.len() != size {
-            return Err(ModelError::Invalid("token table size mismatch"));
+        let data =
+            rows.checked_mul(scale_bytes).and_then(|n| n.checked_add(64)).and_then(|n| n.checked_next_multiple_of(64));
+        let end = data.and_then(|at| rows.checked_mul(row_bytes)?.checked_add(at));
+        let (Some(data), Some(end)) = (data, end) else { return Err(invalid) };
+        let lookup = (&map[..8] == b"RBTOK6IX").then_some(end);
+        let ids = if lookup.is_some() { field(20) } else { 0 };
+        if (lookup.is_some() && ids < rows) || ids.checked_mul(4).and_then(|n| end.checked_add(n)) != Some(map.len()) {
+            return Err(invalid);
         }
-        Ok(Self { map, rows, dim, data, group })
+        Ok(Self { map, rows, dim, data, group, lookup })
     }
 
-    fn row(&self, id: usize, out: &mut [f32]) {
-        let id = id.min(self.rows - 1);
+    fn row(&self, id: usize, out: &mut [f32]) -> Result<()> {
+        let invalid = ModelError::Invalid("token ID missing from embedding table");
+        let id = if let Some(at) = self.lookup {
+            let Some(bytes) = self.map[at..].as_chunks::<4>().0.get(id) else { return Err(invalid) };
+            u32::from_le_bytes(*bytes) as usize
+        } else {
+            id
+        };
+        if id >= self.rows {
+            return Err(invalid);
+        }
         match self.group {
             None => {
                 let scale = f32::from_le_bytes(self.map[64 + id * 4..68 + id * 4].try_into().expect("4 bytes"));
@@ -289,7 +310,7 @@ impl Table {
             Some(group) => {
                 let groups = self.dim / group;
                 let scales = &self.map[64 + id * groups * 2..64 + (id + 1) * groups * 2];
-                let bytes = self.dim * 3 / 4;
+                let bytes = self.dim / 4 * 3;
                 let row = &self.map[self.data + id * bytes..self.data + (id + 1) * bytes];
                 for ((out, packed), scale) in
                     out.chunks_mut(group).zip(row.chunks(group * 3 / 4)).zip(scales.as_chunks::<2>().0)
@@ -306,6 +327,7 @@ impl Table {
                 }
             }
         }
+        Ok(())
     }
 }
 
@@ -394,9 +416,26 @@ mod tests {
         std::fs::write(file.path(), &bytes).unwrap();
         let table = Table::open(file.path()).unwrap();
         let mut row = [9.0f32; 8];
-        table.row(1, &mut row);
+        table.row(1, &mut row).unwrap();
         assert_eq!(row, [-15.5, -1.0, 0.0, 0.5, 1.0, 2.0, 15.0, 15.5]);
-        table.row(0, &mut row);
+        table.row(0, &mut row).unwrap();
         assert_eq!(row, [0.0; 8]);
+
+        // Same two rows stored for original IDs 0 and 2, with ID 1 omitted.
+        bytes[..8].copy_from_slice(b"RBTOK6IX");
+        bytes[20..24].copy_from_slice(&3u32.to_le_bytes());
+        for id in [0, u32::MAX, 1] {
+            bytes.extend(id.to_le_bytes());
+        }
+        let packed = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(packed.path(), &bytes).unwrap();
+        let compact = Table::open(packed.path()).unwrap();
+        compact.row(2, &mut row).unwrap();
+        assert_eq!(row, [-15.5, -1.0, 0.0, 0.5, 1.0, 2.0, 15.0, 15.5]);
+        assert!(compact.row(1, &mut row).is_err());
+        assert!(compact.row(3, &mut row).is_err());
+        let truncated = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(truncated.path(), &bytes[..bytes.len() - 1]).unwrap();
+        assert!(Table::open(truncated.path()).is_err());
     }
 }

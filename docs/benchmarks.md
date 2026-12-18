@@ -127,6 +127,10 @@ and two in Portuguese), centred as search uses them.
 table drops to 6 bits, 38 MB less, and text search on the test split keeps a
 mean AP of 93.8 % across the five languages (Table 3).
 
+The installed copy of that 160 MB table takes 114.2 MB. Packaging skips
+unreachable rows and keeps the original 6-bit values. All five languages
+gave the same test scores with the full and compact tables.
+
 ## Cost
 
 | | Value |

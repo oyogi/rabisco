@@ -89,6 +89,12 @@ jobs:
       - run: cargo test --release -p rabisco-model -- --ignored
         env:
           RABISCO_MODEL_DIR: ${{ github.workspace }}/models/siglip2-b32-256-w8-t6
+      - name: Check the installed token table against the same references
+        run: |
+          source=models/siglip2-b32-256-w8-t6
+          python3 build-aux/pack-model.py "$source" target/packed
+          cp "$source"/*.onnx "$source/tokenizer.bin" target/packed/
+          RABISCO_MODEL_DIR="$PWD/target/packed" cargo test --release -p rabisco-model -- --ignored
 
   ml:
     name: Python tooling (lint)
