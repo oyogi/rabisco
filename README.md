@@ -19,28 +19,30 @@ Forgot the file name but remember the picture? Draw it: the outlines where they
 were, the colours where they were. Or describe it in a few words, in any
 language. Rabisco looks through your photos while you draw.
 
-You can also start from a picture you have and find the ones like it, each with
-how similar it is. Everything happens on your computer: your pictures are never
-uploaded anywhere.
+You can also start from a picture you have and see how similar each result is.
+Rabisco searches on your computer and works offline.
 
 ## Install
 
-Download `rabisco.flatpak` from the [latest release](https://github.com/oyogi/rabisco/releases/latest)
-and open it: GNOME Software installs it. Or, in a terminal in the download folder:
+Download [rabisco.flatpak](https://github.com/oyogi/rabisco/releases/latest/download/rabisco.flatpak)
+for x86-64 Linux and open it in GNOME Software. You can also install it from
+the download folder in a terminal.
 
 ```sh
 flatpak install --user rabisco.flatpak
 ```
 
-New to Flatpak? [Set it up](https://flathub.org/setup) first.
+New to Flatpak? [Set it up](https://flathub.org/setup) first. For updates,
+download the new bundle from the [releases page](https://github.com/oyogi/rabisco/releases)
+and open it again.
 
 **From source:** see [CONTRIBUTING](CONTRIBUTING.md).
 
 ## Use
 
 - **Your pictures.** Rabisco searches your Pictures folder and the folders you
-  add in *Preferences*. It reads these formats and leaves out other files, such
-  as camera RAW and SVG:
+  add in *Preferences*. Use *Where to Search* to narrow a search or try
+  another folder. Rabisco skips hidden files and folders, camera RAW and SVG.
 
   | Format | Extensions |
   |--------|------------|
@@ -74,7 +76,8 @@ New to Flatpak? [Set it up](https://flathub.org/setup) first.
 
   *Table 2. Installing nautilus-python. Source: Yogi Nam (2026).*
 
-  Log out and back in once, and the menu items appear.
+  Log out and back in once for Files to load the extension. The switch only
+  appears when the app can write to the Files extensions folder.
 
 - **Terminal.** The app also runs from a terminal:
 
@@ -90,6 +93,22 @@ New to Flatpak? [Set it up](https://flathub.org/setup) first.
   ```sh
   claude mcp add rabisco -- flatpak run io.github.oyogi.Rabisco mcp
   ```
+
+## Privacy
+
+The Flatpak has no network access. It reads Pictures and the desktop thumbnail
+cache. Rabisco saves file paths, sizes, modification times, dimensions and
+visual descriptors in `~/.var/app/io.github.oyogi.Rabisco/cache/rabisco/index.rbx`.
+You can delete this file with the app closed. Rabisco rebuilds it on next launch.
+
+The window and Activities search the folders in *Preferences* by default.
+A folder opened for a single search can stay in the index. The command line
+and MCP search the entire index by default. An agent you connect can receive
+file paths and scores, so check its privacy settings before connecting it.
+
+The optional Files switch installs a Python extension in
+`~/.local/share/nautilus-python/extensions`. Turn it off before uninstalling
+Rabisco to remove the extension.
 
 ## Compared with other apps
 

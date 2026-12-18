@@ -16,7 +16,7 @@ build-aux/fetch-model.sh ~/.local/share/rabisco/models
 |-------|-----------------|-----|
 | Engine | descriptors, index format, ranking, tokenizer, SIMD kernels, decoding, the command line and MCP | `cargo test --workspace --exclude rabisco-gnome` |
 | Python | ruff lint and format, type annotations included | `uvx ruff check ml build-aux nautilus && uvx ruff format --check ml build-aux nautilus` |
-| Desktop data | `.desktop`, AppStream and GSettings files | `meson setup build -Dprofile=debug && meson test -C build` |
+| GNOME | queue, portals, desktop entry, AppStream, GSettings, D-Bus and version agreement | `cargo test -p rabisco-gnome && meson setup build -Dprofile=debug && meson test -C build` |
 | Model | Rust encoders match PyTorch, and ONNX Runtime loads | `cargo test -p rabisco-model -- --ignored` (needs the model) |
 | Accuracy | memory recall on Sketchy, text in five languages | `cargo run --release -p rabisco-cli -- bench --split val` |
 | Accessibility | every visible control has a screen-reader name | `build-aux/a11y-check.py` (app running) |
@@ -32,8 +32,18 @@ in the pull request.
 
 [Conventional Commits](https://www.conventionalcommits.org): `feat(core): …`,
 `fix(gnome): …`, `docs: …`. Scopes: `core`, `model`, `library`, `cli`, `gnome`,
-`nautilus`, `ml`, `ci`, `build`. Pushing a `v*` tag publishes the release:
-notes come from the commits (git-cliff) and a Flatpak bundle is attached.
+`nautilus`, `ml`, `ci`, `build`. Pushing a `v*` tag builds the Flatpak first.
+The release includes notes from git-cliff, the bundle and its SHA-256 checksum.
+With a finished flatpak-builder directory, run the following checks locally.
+
+```sh
+build-aux/check-search.sh BUILD_DIRECTORY
+build-aux/bundle.sh BUILD_DIRECTORY target/release-bundle
+```
+
+The first command checks the CLI and Activities against a temporary gallery
+on a private D-Bus session. The second builds a standalone download including
+the translations that a repository normally distributes in a Locale extension.
 
 ## Translations
 
