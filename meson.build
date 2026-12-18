@@ -37,6 +37,9 @@ custom_target(
 )
 
 if get_option('model') != ''
+  # The model NOTICE describes the changes to SigLIP 2. Include its full
+  # licence alongside the application's licence in offline installations.
+  install_data('LICENSES/Apache-2.0.txt', install_dir: datadir / 'licenses' / app_id / 'rabisco')
   install_subdir(
     get_option('model'),
     install_dir: datadir / 'rabisco' / 'models',

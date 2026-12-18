@@ -22,6 +22,7 @@
     <name>Yogi Nam</name>
   </developer>
   <url type="homepage">https://github.com/oyogi/rabisco</url>
+  <url type="help">https://github.com/oyogi/rabisco#use</url>
   <url type="bugtracker">https://github.com/oyogi/rabisco/issues</url>
   <url type="vcs-browser">https://github.com/oyogi/rabisco</url>
   <url type="translate">https://github.com/oyogi/rabisco/blob/main/CONTRIBUTING.md#translations</url>

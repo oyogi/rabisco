@@ -36,8 +36,20 @@ endif
 
 appstreamcli = find_program('appstreamcli', required: false)
 if appstreamcli.found()
-  test('validate-metainfo', appstreamcli, args: ['validate', '--no-net', '--explain', metainfo])
+  test('validate-metainfo', appstreamcli, args: ['validate', '--no-net', '--strict', '--explain', metainfo])
 endif
+
+test(
+  'desktop-integration',
+  find_program('python3'),
+  args: [
+    files('../build-aux/check-desktop.py'),
+    app_id,
+    meson.project_version(),
+    desktop,
+    metainfo,
+  ],
+)
 
 test(
   'validate-schema',

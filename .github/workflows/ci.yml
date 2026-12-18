@@ -27,6 +27,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
+      - name: Check offline dependencies against Cargo.lock
+        run: python3 build-aux/flatpak/cargo-sources.py Cargo.lock | diff -u build-aux/flatpak/cargo-sources.json -
       - run: cargo clippy --workspace --exclude rabisco-gnome --all-targets
       - run: cargo test --workspace --exclude rabisco-gnome
 
@@ -54,7 +56,13 @@ jobs:
           blueprint-compiler desktop-file-utils appstream gettext
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -p rabisco-gnome --all-targets
+      - run: cargo clippy -p rabisco-gnome --all-targets --all-features
+      - run: cargo test --locked -p rabisco-gnome
+      - name: Validate translations
+        run: |
+          for lang in $(cat po/LINGUAS); do
+            msgfmt --check -o /dev/null "po/$lang.po"
+          done
       - run: meson setup build -Dprofile=debug
       - run: meson compile -C build
       - run: meson test -C build --print-errorlogs
