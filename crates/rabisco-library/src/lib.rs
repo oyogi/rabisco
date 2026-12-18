@@ -14,6 +14,7 @@ use std::fs::File;
 use std::io::BufWriter;
 use std::ops::Range;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
@@ -165,6 +166,15 @@ impl Library {
         self.snapshot.read().expect("snapshot lock").clone()
     }
 
+    /// Serialise CLI and background writers on a stable inode. The index
+    /// itself changes inode at every checkpoint. Readers never take the lock.
+    fn begin_write(&self) -> Result<File> {
+        let directory = File::open(&self.dir)?;
+        directory.lock()?;
+        self.reload()?;
+        Ok(directory)
+    }
+
     #[must_use]
     pub fn len(&self) -> usize {
         self.snapshot().map_or(0, |s| s.len())
@@ -199,6 +209,7 @@ impl Library {
         progress: &(dyn Fn(Progress) + Sync),
         cancel: &AtomicBool,
     ) -> Result<Stats> {
+        let _writer = self.begin_write()?;
         let under_roots = |p: &[u8]| roots.iter().any(|r| Path::new(std::ffi::OsStr::from_bytes(p)).starts_with(r));
         self.reconcile(model, scan::pictures(roots), &under_roots, progress, cancel)
     }
@@ -207,6 +218,7 @@ impl Library {
     /// folder taken off the list leaves the results even while its files stay.
     /// reads no picture. returns how many were dropped.
     pub fn forget(&self, folder: &Path, keep: &[PathBuf]) -> Result<usize> {
+        let _writer = self.begin_write()?;
         let Some(old) = self.snapshot() else { return Ok(0) };
         let within = |id: &[u8], dir: &Path| Path::new(std::ffi::OsStr::from_bytes(id)).starts_with(dir);
         let mut builder = IndexBuilder::new(old.model(), old.dim());
@@ -233,6 +245,7 @@ impl Library {
         progress: &(dyn Fn(Progress) + Sync),
         cancel: &AtomicBool,
     ) -> Result<Stats> {
+        let _writer = self.begin_write()?;
         let found = files.iter().filter_map(|p| scan::stat(p).map(|m| (p.clone(), m))).collect();
         self.reconcile(model, found, &|_| true, progress, cancel)
     }
@@ -248,9 +261,9 @@ impl Library {
         let model_id = model.spec().index_id();
         let old = self.snapshot().filter(|s| s.model() == model_id && s.dim() == model.spec().dim);
 
-        let mut builder = IndexBuilder::new(model_id, model.spec().dim);
         let mut stats = Stats { pictures: found.len(), ..Stats::default() };
         let mut kept = vec![false; old.as_ref().map_or(0, |o| o.len())];
+        let mut reuse = Vec::with_capacity(kept.len());
         let mut todo = Vec::new();
         for (path, meta) in found {
             let id = path.as_os_str().as_bytes();
@@ -260,8 +273,7 @@ impl Library {
             }
             match previous {
                 Some((o, i)) if o.meta(i).mtime == meta.mtime && o.meta(i).size == meta.size => {
-                    builder.push_existing(o, i);
-                    stats.reused += 1;
+                    reuse.push(i);
                 }
                 _ => todo.push((path, meta)),
             }
@@ -270,17 +282,28 @@ impl Library {
             for (i, kept) in kept.iter_mut().enumerate() {
                 let id = o.id(i);
                 if !*kept && !under_roots(id) && scan::stat(Path::new(std::ffi::OsStr::from_bytes(id))).is_some() {
-                    builder.push_existing(o, i);
+                    reuse.push(i);
                     *kept = true;
                     stats.pictures += 1;
-                    stats.reused += 1;
                 }
             }
         }
         stats.removed = kept.iter().filter(|k| !**k).count();
+        stats.reused = reuse.len();
 
         let total = todo.len();
         progress(Progress { done: 0, total });
+        let mut builder = IndexBuilder::new(model_id, model.spec().dim);
+        if let Some(o) = &old {
+            // A normal startup should neither copy the descriptors into RAM
+            // nor rewrite the file. Upgrade older, non-private files once.
+            if total == 0 && stats.removed == 0 && self.dir.join(INDEX_FILE).metadata()?.mode() & 0o777 == 0o600 {
+                return Ok(stats);
+            }
+            for i in reuse {
+                builder.push_existing(o, i);
+            }
+        }
         let mut checkpoint = Instant::now();
         for (n, batch) in todo.chunks(BATCH).enumerate() {
             if cancel.load(Ordering::Relaxed) {
@@ -518,6 +541,7 @@ mod tests {
     fn refresh_keeps_siblings_and_search_counts_only_selected_folders() {
         let dir = tempfile::tempdir().unwrap();
         let library = Library::open(dir.path(), None).unwrap();
+        let background = Library::open(dir.path(), None).unwrap();
         let model = test_model(dir.path());
         let image = RgbImage::filled(32, 32, [30, 40, 50]);
         let sig = Signature { semantic: vec![0.0; 4], shape: ShapeMap::of_photo(&image), color: ColorGrid::of(&image) };
@@ -530,9 +554,13 @@ mod tests {
             builder.push(path.as_os_str().as_bytes(), scan::stat(&path).unwrap(), &sig);
         }
         library.commit(builder).unwrap();
+        let file = dir.path().join(INDEX_FILE);
+        let before = file.metadata().unwrap().ino();
         let pictures = dir.path().join("Pictures");
         let selected = [pictures.join("trip"), dir.path().join("Downloads"), pictures.clone()];
-        let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
+        let stats = background.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!(background.len(), 4, "use the other writer's snapshot");
+        assert_eq!(file.metadata().unwrap().ino(), before, "no rewrite if nothing changed");
         assert_eq!(stats.reused, 4);
         assert_eq!(stats.removed, 0);
         assert!(library.contains(&dir.path().join("Pictures-extra/a.png")));
@@ -544,6 +572,26 @@ mod tests {
             .map(|i| Path::new(std::ffi::OsStr::from_bytes(index.id(i as usize))).strip_prefix(dir.path()).unwrap())
             .collect();
         assert_eq!(paths, ["Downloads/a.png", "Pictures/a.png", "Pictures/trip/a.png"].map(Path::new));
+        background.forget(&dir.path().join("Downloads"), &[]).unwrap();
+        library.forget(&dir.path().join("Pictures-extra"), &[]).unwrap();
+        assert_eq!(library.len(), 2, "a second writer must not resurrect forgotten files");
+    }
+
+    #[test]
+    fn refresh_creates_an_empty_index_and_upgrades_insecure_permissions_once() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(dir.path(), None).unwrap();
+        let model = test_model(dir.path());
+        let refresh = || library.refresh(&model, &[], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!(refresh(), Stats::default());
+        let file = dir.path().join(INDEX_FILE);
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        refresh();
+        let private = file.metadata().unwrap();
+        assert_eq!(private.mode() & 0o077, 0);
+        refresh();
+        assert_eq!(file.metadata().unwrap().ino(), private.ino());
     }
 
     #[test]

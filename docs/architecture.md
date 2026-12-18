@@ -65,6 +65,10 @@ picture also scores that picture as if it were in the index: its fused score is
 
 *Figure 4. Indexing (UML 2.5 activity diagram). Source: Yogi Nam (2026).*
 
+Writers lock the cache directory and reload the latest snapshot before
+scanning. An unchanged private index stays in place, without copying the
+descriptors. Readers continue to use their existing mapping during updates.
+
 If folders change during a scan, the next scan uses the latest selection and
 processes all removals. The window and Activities restrict candidates to the
 selected folders before ranking. Overlapping folders count once. An explicit
@@ -126,7 +130,7 @@ rejected, never trusted.
 | 8-bit weights, float activations | Dynamic int8 fell to cosine 0.77 (activation outliers) | Cosine 0.9997 to the float model, and the 256k-token table is memory-mapped |
 | A 6-bit token table, 8-bit towers | 4-bit weights lose too much of the image tower, while the token table keeps its accuracy at 6 bits ([Table 5](benchmarks.md#making-the-model-smaller)) | 38 MB smaller, text search unchanged |
 | Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles, and photo embeddings never change |
-| One memory-mapped, immutable index file | Append-mostly data that fits in memory, so no database is needed | Instant opening, no locks, atomic updates |
+| One memory-mapped, immutable index file | Append-mostly data that fits in memory, so no database is needed | Instant opening, lock-free reads, atomic updates |
 | No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused, D-Bus activation for the Shell |
 | One binary for the window and the command line | `rabisco search` reads like any other command, and scripts and agents need no display | GTK starts only without a subcommand |
 | Indexing at low priority, decodes on a memory budget | A first run over thousands of photos must not slow the desktop or exhaust memory | Nice 10 for every indexing thread, at most ~24 MP decoded at full size at once |
