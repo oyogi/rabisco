@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/flatpak-cache.yml
+      - build-aux/ci-flatpak.sh
       - build-aux/flatpak/*.yml
       - build-aux/flatpak/*.patch
 
@@ -22,9 +23,10 @@ jobs:
       options: --privileged
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@933e9e8ca36e85046ebca8e211f0785c6becac40
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          manifest-path: build-aux/flatpak/io.github.oyogi.Rabisco.yml
-          stop-at-module: rabisco
-          build-bundle: false
-          cache-key: flatpak-deps-${{ hashFiles('build-aux/flatpak/*.yml', 'build-aux/flatpak/*.patch') }}
+          path: |
+            target/flatpak-state/cache
+            target/flatpak-state/downloads
+          key: flatpak-deps-${{ runner.arch }}-${{ hashFiles('build-aux/ci-flatpak.sh', 'build-aux/flatpak/*.yml', 'build-aux/flatpak/*.patch') }}
+      - run: build-aux/ci-flatpak.sh --stop-at=rabisco
