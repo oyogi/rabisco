@@ -62,6 +62,27 @@ fn image_embeddings_match_reference() {
 
 #[test]
 #[ignore = "needs the model bundle"]
+fn repeated_queries_match_uncached_encodings() {
+    let (model, _) = bundle();
+    let photo = gradient(model.spec().image.size);
+    let other = RgbImage::filled(256, 256, [0, 30, 130]);
+    let expected = model.embed_photos(&[&photo]).unwrap().remove(0);
+    let sketch = rabisco_core::semantic::center(&expected, &model.spec().means.sketch);
+    let apple = model.embed_text("red apple").unwrap();
+    for _ in 0..2 {
+        assert_eq!(model.embed_example(&photo).unwrap(), expected);
+        assert_eq!(model.embed_sketch(&photo).unwrap(), sketch);
+        assert_eq!(model.embed_text("Red apple!").unwrap(), apple);
+        assert_ne!(model.embed_example(&other).unwrap(), expected);
+        assert_ne!(model.embed_text("ocean").unwrap(), apple);
+    }
+    model.unload();
+    assert_eq!(model.embed_example(&photo).unwrap(), expected);
+    assert_eq!(model.embed_text("red apple").unwrap(), apple);
+}
+
+#[test]
+#[ignore = "needs the model bundle"]
 fn tokenizer_matches_reference() {
     let (model, reference) = bundle();
     for t in &reference.texts {

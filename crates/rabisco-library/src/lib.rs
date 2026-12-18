@@ -435,12 +435,13 @@ pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
     let mut query = Query::default();
     if let Some(sketch) = &request.sketch {
         let shape = ShapeMap::of_sketch(sketch);
-        if shape.is_some() || ColorQuery::of_sketch(sketch).is_some() {
+        let color = ColorQuery::of_sketch(sketch);
+        if shape.is_some() || color.is_some() {
             let embedding = model.embed_sketch(&sketch.on_paper())?;
             query.probes.push(Probe { embedding, weight: w.semantic });
         }
         query.shape = shape.map(|s| (ShapeQuery::new(s), w.shape));
-        query.color = ColorQuery::of_sketch(sketch).map(|c| {
+        query.color = color.map(|c| {
             // confidence grows with the painted area.
             let weight = w.color * (c.coverage() * 4.0).min(1.0);
             (c, weight)
@@ -448,11 +449,11 @@ pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
     }
     let text = request.text.as_deref().map(str::trim).filter(|t| !t.is_empty() && model.has_text());
     if let Some(example) = &request.example {
-        let embedding = model.embed_photos(&[example])?.remove(0);
+        let embedding = model.embed_example(example)?;
         let shape = ShapeMap::of_photo(example);
         query.probes.push(Probe { embedding: embedding.clone(), weight: w.semantic * 2.0 });
-        query.shape.get_or_insert((ShapeQuery::new(shape), w.shape * 0.5));
-        query.color.get_or_insert((ColorQuery::of_photo(example), w.color * 0.5));
+        query.shape.get_or_insert_with(|| (ShapeQuery::new(shape), w.shape * 0.5));
+        query.color.get_or_insert_with(|| (ColorQuery::of_photo(example), w.color * 0.5));
         // a percentage only means something when the picture is the whole query
         if request.sketch.is_none() && text.is_none() {
             query.reference = Some(Signature { semantic: embedding, shape, color: ColorGrid::of(example) });

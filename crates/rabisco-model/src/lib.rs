@@ -88,8 +88,22 @@ pub enum ModelError {
 
 pub type Result<T, E = ModelError> = std::result::Result<T, E>;
 
+/// Keep one exact input per interactive encoder. Reusing a sketch while
+/// typing (or the text while drawing) skips a full forward pass. Unloading
+/// the session also drops the input and its embedding.
+struct Encoder<K> {
+    session: Session,
+    last: Option<(K, Vec<f32>)>,
+}
+
+impl<K: Eq> Encoder<K> {
+    fn cached(&self, input: &K) -> Option<Vec<f32>> {
+        self.last.as_ref().filter(|(key, _)| key == input).map(|(_, result)| result.clone())
+    }
+}
+
 struct Text {
-    session: Mutex<Session>,
+    encoder: Mutex<Encoder<Vec<i64>>>,
     tokenizer: tokenizer::Tokenizer,
     table: Table,
 }
@@ -99,7 +113,7 @@ pub struct Model {
     spec: Spec,
     dir: PathBuf,
     threads: usize,
-    image: Mutex<Option<Session>>,
+    image: Mutex<Option<Encoder<RgbImage>>>,
     text: Mutex<Option<std::sync::Arc<Text>>>,
 }
 
@@ -162,21 +176,43 @@ impl Model {
     }
 
     /// embeds photographs (batched). photos are the reference modality and
-    /// are not centred.
+    /// are not centred. Indexing never retains photos in the query cache.
     pub fn embed_photos(&self, photos: &[&RgbImage]) -> Result<Vec<Vec<f32>>> {
-        self.embed_images(photos)
+        if photos.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.with_image_encoder(|encoder| self.embed_images(&mut encoder.session, photos))
+    }
+
+    /// Embeds the picture used as a search example.
+    pub fn embed_example(&self, image: &RgbImage) -> Result<Vec<f32>> {
+        self.with_image_encoder(|encoder| {
+            if let Some(result) = encoder.cached(image) {
+                return Ok(result);
+            }
+            let result = self.embed_images(&mut encoder.session, &[image])?.remove(0);
+            // An unusually wide panorama or a large clipboard image can
+            // otherwise keep tens of megabytes alive between searches.
+            encoder.last = (image.as_raw().len() <= 1024 * 1024).then(|| (image.clone(), result.clone()));
+            Ok(result)
+        })
     }
 
     /// embeds a drawing rendered on white paper, centred with the sketch mean.
     pub fn embed_sketch(&self, sketch: &RgbImage) -> Result<Vec<f32>> {
-        let raw = self.embed_images(&[sketch])?;
-        Ok(rabisco_core::semantic::center(&raw[0], &self.spec.means.sketch))
+        let raw = self.embed_example(sketch)?;
+        Ok(rabisco_core::semantic::center(&raw, &self.spec.means.sketch))
     }
 
-    fn embed_images(&self, images: &[&RgbImage]) -> Result<Vec<Vec<f32>>> {
-        if images.is_empty() {
-            return Ok(Vec::new());
+    fn with_image_encoder<T>(&self, run: impl FnOnce(&mut Encoder<RgbImage>) -> Result<T>) -> Result<T> {
+        let mut guard = self.image.lock().expect("lock");
+        if guard.is_none() {
+            *guard = Some(Encoder { session: self.session(&self.spec.image.file)?, last: None });
         }
+        run(guard.as_mut().expect("just loaded"))
+    }
+
+    fn embed_images(&self, session: &mut Session, images: &[&RgbImage]) -> Result<Vec<Vec<f32>>> {
         let spec = &self.spec.image;
         let s = spec.size as usize;
         let mut pixels = Vec::with_capacity(images.len() * 3 * s * s);
@@ -184,11 +220,6 @@ impl Model {
             preprocess::tensor(image, spec, &mut pixels);
         }
         let input = tensor([images.len(), 3, s, s], pixels)?;
-        let mut guard = self.image.lock().expect("lock");
-        if guard.is_none() {
-            *guard = Some(self.session(&spec.file)?);
-        }
-        let session = guard.as_mut().expect("just loaded");
         let outputs = session.run(ort::inputs!["pixels" => input])?;
         let (_, values) = outputs["embedding"].try_extract_tensor::<f32>()?;
         Ok(values.chunks_exact(self.spec.dim).map(<[f32]>::to_vec).collect())
@@ -205,7 +236,7 @@ impl Model {
             return Err(ModelError::Invalid("token table width differs from `dim`"));
         }
         let text = std::sync::Arc::new(Text {
-            session: Mutex::new(self.session(&spec.file)?),
+            encoder: Mutex::new(Encoder { session: self.session(&spec.file)?, last: None }),
             tokenizer: tokenizer::Tokenizer::open(&self.dir.join(&spec.tokenizer))?,
             table,
         });
@@ -220,19 +251,26 @@ impl Model {
 
     /// embeds a description (any language), centred with the text mean.
     pub fn embed_text(&self, text: &str) -> Result<Vec<f32>> {
-        let encoder = self.text_encoder()?;
+        let text_model = self.text_encoder()?;
         let context = self.spec.text.as_ref().ok_or(ModelError::NoText)?.context;
-        let ids = encoder.tokenizer.encode(text, context);
+        let ids = text_model.tokenizer.encode(text, context);
+        let mut state = text_model.encoder.lock().expect("lock");
+        if let Some(result) = state.cached(&ids) {
+            return Ok(result);
+        }
         let dim = self.spec.dim;
         let mut embeddings = vec![0.0f32; context * dim];
         for (row, &id) in embeddings.chunks_exact_mut(dim).zip(&ids) {
-            encoder.table.row(id as usize, row)?;
+            text_model.table.row(id as usize, row)?;
         }
         let input = tensor([1, context, dim], embeddings)?;
-        let mut session = encoder.session.lock().expect("lock");
-        let outputs = session.run(ort::inputs!["embeddings" => input])?;
-        let (_, values) = outputs["embedding"].try_extract_tensor::<f32>()?;
-        Ok(rabisco_core::semantic::center(values, &self.spec.means.text))
+        let result = {
+            let outputs = state.session.run(ort::inputs!["embeddings" => input])?;
+            let (_, values) = outputs["embedding"].try_extract_tensor::<f32>()?;
+            rabisco_core::semantic::center(values, &self.spec.means.text)
+        };
+        state.last = Some((ids, result.clone()));
+        Ok(result)
     }
 }
 

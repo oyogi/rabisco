@@ -32,7 +32,9 @@ never touches the network.
 
 Every stroke schedules a search after 120 ms of quiet. Searches run off the
 main loop, and a generation counter drops results that a newer search has
-superseded, so the UI never shows stale matches.
+superseded. Each encoder remembers one input in RAM. Typing can reuse the
+picture and drawing can reuse the text. The image cache is capped at 1 MiB.
+Unloading the encoders clears both entries.
 
 ![Sequence diagram](diagrams/sequence-search.drawio.svg)
 
@@ -85,8 +87,8 @@ The engine also reads the full table from the pinned model download.
 
 `rabisco mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io)
 to an agent that starts it, one JSON-RPC message per line on stdin and stdout.
-It answers each request on its own, remembering only the revision an older
-client chose with `initialize`, and loads the model at the first search.
+It answers each request independently, remembers the revision the client
+chose with `initialize` and loads the model at the first search.
 
 | Method | Answer |
 |--------|--------|
