@@ -17,11 +17,22 @@ template $RabiscoWindow: Adw.ApplicationWindow {
     }
   }
 
+  Adw.Breakpoint {
+    condition ("max-width: 480sp")
+
+    setters {
+      layout.orientation: vertical;
+      results_pane.width-request: -1;
+      header.show-title: false;
+      description.placeholder-text: _("Describe the Picture");
+    }
+  }
+
   content: Adw.ToastOverlay toasts {
     Overlay {
       child: Adw.ToolbarView {
         [top]
-        Adw.HeaderBar {
+        Adw.HeaderBar header {
           [start]
           MenuButton scope_button {
             tooltip-text: _("Where to Search");
@@ -95,7 +106,7 @@ template $RabiscoWindow: Adw.ApplicationWindow {
 
           Adw.BreakpointBin {
             width-request: 300;
-            height-request: 260;
+            height-request: 240;
 
             Adw.Breakpoint {
               condition ("max-width: 600px")

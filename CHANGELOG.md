@@ -11,6 +11,7 @@
 * Keep searches within selected folders and queue changes during indexing (`gnome`)
 * Offer local supported files and respect extension permissions (`nautilus`)
 * Ship translations and the model licence in verified standalone bundles (`build`)
+* Fit the search controls in a 360 × 560 window (`gnome`)
 
 ### Performance
 
