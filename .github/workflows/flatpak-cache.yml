@@ -1,0 +1,30 @@
+name: Flatpak dependencies
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/flatpak-cache.yml
+      - build-aux/flatpak/*.yml
+      - build-aux/flatpak/*.patch
+
+permissions:
+  contents: read
+
+# Tags can read caches from the default branch, but not from earlier tags.
+jobs:
+  dependencies:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@933e9e8ca36e85046ebca8e211f0785c6becac40
+        with:
+          manifest-path: build-aux/flatpak/io.github.oyogi.Rabisco.yml
+          stop-at-module: rabisco
+          build-bundle: false
+          cache-key: flatpak-deps-${{ hashFiles('build-aux/flatpak/*.yml', 'build-aux/flatpak/*.patch') }}
