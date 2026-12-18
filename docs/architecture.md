@@ -1,142 +1,179 @@
-# Architecture
+# How Rabisco works
 
-Rabisco is a Rust engine with thin platform frontends. The engine turns a
-drawing, a picture or a phrase into three cues (*what*, *where the outlines
-are*, *where the colours are*), ranks a memory-mapped index with them, and
-never touches the network.
+[Search](#ranking) · [Components](#components) · [Live results](#searching-while-drawing) · [Index](#indexing) · [GNOME](#deployment) · [CLI](#command-line) · [MCP](#agents)
 
-## Components
-
-![Component diagram](diagrams/components.drawio.svg)
-
-*Figure 1. Components (UML 2.5). Source: Yogi Nam (2026).*
-
-| Crate | Responsibility | Depends on | Runs on |
-|-------|----------------|------------|---------|
-| `rabisco-core` | Descriptors, index format, ranking | none | anywhere, incl. `wasm32`, Android |
-| `rabisco-model` | SigLIP 2 encoders, Gemma tokenizer | core, ONNX Runtime | anywhere ONNX Runtime runs |
-| `rabisco-library` | Folders, desktop thumbnails, incremental index | core, model | Linux / Unix |
-| `rabisco-cli` | The command line: `index`, `search`, `bench`, and `mcp`, a server for AI agents. The app binary runs it as `rabisco <command>` | library | Linux / Unix |
-| `rabisco-gnome` | GTK 4 + libadwaita app, Shell search provider | library | GNOME |
-| `nautilus/` | GNOME Files menu items (Python, written by the app) | none (D-Bus only) | GNOME Files |
-
-*Table 1. Crates and their boundaries. Source: Yogi Nam (2026).*
-
-## Domain model
-
-![Class diagram](diagrams/classes.drawio.svg)
-
-*Figure 2. Domain model (UML 2.5 class diagram). Source: Yogi Nam (2026).*
-
-## Searching while drawing
-
-Strokes and keystrokes share one 120 ms delay. The window runs one search
-at a time, rendering the sketch and ranking matches off the main loop. If
-the input changes, the window discards the old results and searches only
-the latest settled input. Each encoder remembers one input in RAM. Typing can reuse the
-picture and drawing can reuse the text. The image cache is capped at 1 MiB.
-Unloading the encoders clears both entries.
-
-![Sequence diagram](diagrams/sequence-search.drawio.svg)
-
-*Figure 3. A search while drawing (UML 2.5 sequence diagram). Source: Yogi Nam (2026).*
+Rabisco does the expensive work when it indexes a folder. Each photo gets
+a compact description of its subject, edges and colours. A new search reads
+those descriptions from disk through a memory map. It only needs to encode
+the query.
 
 ## Ranking
 
-Each cue scores every candidate, scores are standardised (z-scores) over the
-candidates, and the weighted sum ranks them. Standardising makes cues with
-unrelated units comparable and lets any subset of cues be present.
+![Sketches and photos provide subject, shape and colour scores. Text adds a subject score. The engine standardises and combines scores over the selected pictures.](diagrams/pipeline.drawio.svg)
 
-| Cue | Descriptor | Size | Score |
-|-----|-----------|-----:|-------|
-| Semantic | SigLIP 2 embedding, `i8` + scale | 772 B | cosine, queries centred on their modality's mean |
-| Shape | 6 orientations × 32 × 32 edge bits, dilated | 768 B | matches minus chance, binomial z-score |
-| Colour | 12 × 12 CIE L\*a\*b\* grid | 432 B | painted cells only, best of 3 × 3 neighbours, Gaussian in ΔE |
+*Figure 1. From search input to ranked photos. Source: Yogi Nam and Codex (2026).*
 
-*Table 2. The three cues. Source: Yogi Nam (2026).*
+| Cue | Stored per photo | Comparison |
+|---|---:|---|
+| [Subject](../crates/rabisco-core/src/semantic.rs) | 772 B | Cosine similarity of 768-dimensional SigLIP 2 vectors |
+| [Shape](../crates/rabisco-core/src/shape.rs) | 768 B | Edge overlap above chance in six directions on a 32 × 32 grid |
+| [Colour](../crates/rabisco-core/src/color.rs) | 432 B | Perceptual distance in a 12 × 12 Lab grid, allowing a one-cell shift |
 
-Default weights (semantic 1, shape 0.3, colour 1, text 1) were picked on the
-validation split (see [benchmarks](benchmarks.md)). A search that starts from a
-picture also scores that picture as if it were in the index: its fused score is
-100 %, so every result gets a similarity that follows the ranking.
+*Table 1. Descriptors for one indexed photo. Source: Yogi Nam (2026).*
+
+For the [laptop sketch](../README.md#use), the screen outline favours photos
+with edges in the same places. Brown strokes favour wood tones in the painted
+areas. Blank paper adds no colour constraint. Adding “laptop” supplies a
+second subject score alongside the drawing.
+
+[Query construction](../crates/rabisco-library/src/lib.rs) asks the
+[encoders](../crates/rabisco-model/src/lib.rs) to centre sketch and text
+vectors on their respective means. Photo vectors stay unchanged.
+The [ranker](../crates/rabisco-core/src/search.rs) converts
+each score to a z-score over the selected photos, skips constant scores and
+sums the weighted values.
+
+- Sketches use weights of 1 for subject and 0.3 for shape. Colour rises with
+  painted coverage, reaching 1 at 25% coverage. Text has weight 1.
+- Example photos use 2 for subject, 0.15 for shape and 0.5 for colour. With
+  a photo alone, the example's own score sets the 100% reference. If the
+  reference score is too close to zero, Rabisco omits the percentage.
+
+See the [benchmark protocol and results](benchmarks.md#protocol).
+
+## Components
+
+![The GTK app and command line share the library, which calls the model and core. The Files extension launches the app.](diagrams/components.drawio.svg)
+
+*Figure 2. Components and their interfaces. Source: Yogi Nam (2026).*
+
+| Code | Responsibility |
+|---|---|
+| [rabisco-gnome](../crates/rabisco-gnome/src) | GTK 4 and libadwaita window, drawing tools and GNOME Shell search provider |
+| [nautilus](../nautilus/rabisco.py) | Optional Python menu items that open Rabisco from GNOME Files |
+| [rabisco-cli](../crates/rabisco-cli/src) | Terminal commands, benchmarks and the MCP server |
+| [rabisco-library](../crates/rabisco-library/src) | Folder scans, desktop thumbnails, snapshots and search scope |
+| [rabisco-model](../crates/rabisco-model/src) | ONNX Runtime sessions and a memory-mapped Gemma tokenizer |
+| [rabisco-core](../crates/rabisco-core/src) | Descriptors, index layout and ranking without I/O or a model runtime |
+
+*Table 2. Source map. Source: Yogi Nam (2026).*
+
+## Domain model
+
+![Library holds an index snapshot. A Request becomes a Query with optional subject, shape and colour comparisons. Each Hit identifies a row in the index.](diagrams/classes.drawio.svg)
+
+*Figure 3. Main types and relationships, with selected fields and methods. Source: Yogi Nam and Codex (2026).*
+
+## Searching while drawing
+
+![The window waits for a pause, runs one search in a worker, then displays its results only if the input is still current.](diagrams/sequence-search.drawio.svg)
+
+*Figure 4. A stroke from the canvas to the results grid. Source: Yogi Nam and Codex (2026).*
+
+The [window](../crates/rabisco-gnome/src/window.rs) waits for 120 ms of
+quiet after a stroke or keystroke. A worker renders the sketch and ranks
+the matches. If input changes during a search, the window discards the old
+results and runs only the latest settled query.
+
+Each interactive encoder remembers its last input. Editing the description
+can reuse the picture vector and drawing can reuse the text vector. Pictures
+larger than 1 MiB bypass this cache. After 90 seconds without a window search,
+the app unloads the encoders and clears both entries.
 
 ## Indexing
 
-![Activity diagram](diagrams/activity-indexing.drawio.svg)
+![A scan reuses unchanged entries, processes new or modified files in batches and atomically replaces the index when needed.](diagrams/activity-indexing.drawio.svg)
 
-*Figure 4. Indexing (UML 2.5 activity diagram). Source: Yogi Nam (2026).*
+*Figure 5. Incremental indexing and checkpoints. Source: Yogi Nam and Codex (2026).*
 
-Writers lock the cache directory and reload the latest snapshot before
-scanning. An unchanged private index stays in place, without copying the
-descriptors. Readers continue to use their existing mapping during updates.
+The app indexes at low priority using a separate model. It tries desktop
+thumbnails first. Large decodes share a 24-megapixel budget. A larger picture
+can run alone. During a long scan, checkpoints make partial results available.
 
-If folders change during a scan, the next scan uses the latest selection and
-processes all removals. The window and Activities restrict candidates to the
-selected folders before ranking. Overlapping folders count once. An explicit
-folder search in the window applies only to that search. The CLI and MCP can
-search the full index.
-
-## Deployment
-
-![Deployment diagram](diagrams/deployment.drawio.svg)
-
-*Figure 5. Deployment on a GNOME desktop (UML 2.5). Source: Yogi Nam (2026).*
-
-At build time, `build-aux/pack-model.py` keeps every token reachable from
-normalised characters, special tokens and byte fallbacks through any sequence
-of tokenizer merges. The installed `tokens.bin` maps original IDs to these rows.
-The graphs, scales, weights of retained rows and image index ID stay unchanged.
-The engine also reads the full table from the pinned model download.
-
-## Agents
-
-`rabisco mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io)
-to an agent that starts it, one JSON-RPC message per line on stdin and stdout.
-It answers each request independently, remembers the revision the client
-chose with `initialize` and loads the model at the first search.
-
-| Method | Answer |
-|--------|--------|
-| `server/discover`, `initialize` | Revisions 2026-07-28 to 2024-11-05, tools only |
-| `tools/list` | `search_pictures`: `text`, `example`, `folder`, `n` (1 to 100). Read-only, closed world |
-| `tools/call` | `results`: `path`, `score` and, with an example, `similarity`. A bad argument or an empty index returns `isError` and a hint |
-
-*Table 3. The MCP server. Source: Yogi Nam (2026).*
+Writers lock the cache directory and reload the latest snapshot before scanning.
+An unchanged private index stays in place. A pending scan uses the latest
+folder selection and keeps track of every removal. Readers can keep using
+their previous snapshot throughout the update.
 
 ## Index file
 
-One file, columns aligned to 64 bytes, read through a memory map and replaced
-atomically.
+| Section | Encoding | Per picture |
+|---|---|---:|
+| Header | Magic `RABISCO\0`, version, layout, model ID and offsets | Shared |
+| Sorted paths | `u64` offsets and raw bytes | Path length + 8 B |
+| Metadata | Modification time, size, width and height | 24 B |
+| Subject | 768 signed bytes and a 32-bit scale | 772 B |
+| Shape | 96 × `u64` | 768 B |
+| Colour | 432 × `u8` | 432 B |
 
-| Section | Type | Per picture |
-|---------|------|-------------|
-| header | magic `RABISCO\0`, version, layout, model id, offsets | none |
-| id offsets / ids | `u64` / bytes (sorted paths) | path length + 8 |
-| metadata | `mtime`, `size`, `width`, `height` | 24 |
-| semantic | `i8` × 768 + `f32` scale | 772 |
-| shape | `u64` × 96 | 768 |
-| colour | `u8` × 432 | 432 |
+*Table 3. Columns in index.rbx. Source: Yogi Nam (2026).*
 
-*Table 4. Index file layout. Source: Yogi Nam (2026).*
+The [index reader](../crates/rabisco-core/src/index.rs) checks the header,
+layout and bounds before exposing the 64-byte-aligned columns. Writers sync
+a private temporary file, then rename it over the previous file.
 
-Readers validate every bound before use. A truncated or foreign file is
-rejected, never trusted.
+## Deployment
+
+![GNOME Shell and Files communicate with the Flatpak over D-Bus. The document portal grants access to selected folders. MCP clients use standard input and output.](diagrams/deployment.drawio.svg)
+
+*Figure 6. Rabisco on a GNOME desktop. Source: Yogi Nam (2026).*
+
+The Flatpak bundles the model and ONNX Runtime. The [packing script](../build-aux/pack-model.py)
+retains every token reachable after normalisation, including special tokens,
+byte fallbacks and possible merges. It maps original IDs to 181,338 rows
+instead of storing all 256,000. The installed table takes 114.2 MB. The
+retained weights, graphs and image index ID stay unchanged, so existing
+photo indexes remain usable.
+
+The window and Activities restrict candidates to selected folders before
+ranking. Overlapping folders count once. A one-off folder search overrides
+the window's default selection. See [storage and permissions](guide.md#privacy).
+
+## Command line
+
+```sh
+flatpak run io.github.oyogi.Rabisco index
+flatpak run io.github.oyogi.Rabisco info
+flatpak run io.github.oyogi.Rabisco search --text "a dog on the beach"
+flatpak run io.github.oyogi.Rabisco search --like ~/Pictures/photo.jpg
+```
+
+The first command refreshes Pictures. Searches cover the entire index by
+default. Use `--in` to limit the folder, `-n` for the number of matches and
+`--json` for one JSON object per result. Run `flatpak run io.github.oyogi.Rabisco search --help`
+for all options.
+
+## Agents
+
+| Method | Behaviour |
+|---|---|
+| `server/discover`, `initialize` | Stateless revision 2026-07-28 or negotiated revisions back to 2024-11-05 |
+| `tools/list` | Read-only `search_pictures` tool with `text`, `example`, `folder` and `n` (1 to 100) |
+| `tools/call` | Returns paths, scores and, for a photo alone, similarity when available |
+
+*Table 4. Model Context Protocol methods. Source: Yogi Nam (2026).*
+
+An [MCP](https://modelcontextprotocol.io) client can launch the
+[server](../crates/rabisco-cli/src/mcp.rs) over standard input and output.
+It searches the full index by default. The client receives file paths and
+scores, so check its privacy settings before connecting. To connect
+[Claude Code](https://code.claude.com/docs/en/mcp), run
+
+```sh
+claude mcp add --transport stdio rabisco -- flatpak run io.github.oyogi.Rabisco mcp
+```
 
 ## Decisions
 
-| Decision | Why | Consequence |
-|----------|-----|-------------|
-| Rust engine, thin frontends | One tested engine for desktop, web and mobile, with no I/O in the core | The core builds for `wasm32` and Android unchanged |
-| SigLIP 2 ViT-B/32, 256 px | Most accurate of five encoders on memory recall ([Table 4](benchmarks.md#choosing-the-encoder)), with multilingual text | Text search in Portuguese and other languages |
-| 8-bit weights, float activations | Dynamic int8 fell to cosine 0.77 (activation outliers) | Cosine 0.9997 to the float model, and the 256k-token table is memory-mapped |
-| A 6-bit token table, 8-bit towers | 4-bit weights lose too much of the image tower, while the token table keeps its accuracy at 6 bits ([Table 5](benchmarks.md#making-the-model-smaller)) | 38 MB smaller, text search unchanged |
-| Centre queries on their modality's mean | Sketches embed far from photos (mean norm 0.88) | Top-1 doubles, and photo embeddings never change |
-| One memory-mapped, immutable index file | Append-mostly data that fits in memory, so no database is needed | Instant opening, lock-free reads, atomic updates |
-| No daemon | A resident model costs memory all day for an occasional tool | Zero memory when unused, D-Bus activation for the Shell |
-| One binary for the window and the command line | `rabisco search` reads like any other command, and scripts and agents need no display | GTK starts only without a subcommand |
-| Indexing at low priority, decodes on a memory budget | A first run over thousands of photos must not slow the desktop or exhaust memory | Nice 10 for every indexing thread, at most ~24 MP decoded at full size at once |
-| Agents reach the engine over MCP on stdio, from the CLI | Agents start local tools as child processes, with no port and no daemon | Read-only and offline. The Flatpak serves it with `flatpak run io.github.oyogi.Rabisco mcp` |
-| Ship only as a Flatpak | One build for every distribution, sandboxed, updated by the store | ONNX Runtime is built from source with the app, and each release also attaches a `.flatpak` bundle |
-| GNOME Files extension in Python, written by the app | A Flatpak cannot install system files, and nautilus-python loads extensions from the user's data folder | One click to add, no root. It needs nautilus-python, and folders outside Pictures are lent through the document portal |
+| Decision | Reason |
+|---|---|
+| A shared Rust engine | The core builds for WebAssembly and Android without GTK. Only the Linux app ships as a Flatpak. |
+| [SigLIP 2](benchmarks.md#choosing-the-encoder) | It gave the best sketch recall of five encoders and supports multilingual text. |
+| [8-bit towers and a 6-bit token table](benchmarks.md#making-the-model-smaller) | Reduces download size while retaining the measured search quality. |
+| Immutable snapshots | Searches can continue while a writer publishes a new index. |
+| One executable, no permanent service | The desktop starts Rabisco on demand. Terminal commands run without a display. |
+| Optional Files extension | Users can install the menu items without system-wide changes. |
 
 *Table 5. Architecture decisions. Source: Yogi Nam (2026).*
+
+[User guide](guide.md) · [Requirements](requirements.md) · [Benchmarks](benchmarks.md) · [Contributing](../CONTRIBUTING.md)

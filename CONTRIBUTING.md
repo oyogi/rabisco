@@ -2,12 +2,24 @@
 
 ## Set up
 
-Fedora has everything packaged. Elsewhere, use the container. The app ships
-only as a Flatpak (`build-aux/flatpak`).
+To build the GNOME app locally, use the dependencies listed in the
+[Fedora Containerfile](build-aux/Containerfile). Run these commands from
+the repository root.
+
+```sh
+export RABISCO_MODEL_DIR="$(build-aux/fetch-model.sh ~/.local/share/rabisco/models)"
+meson setup build -Dprofile=debug
+meson compile -C build
+build/rabisco --version
+```
+
+The model download is needed for search and inference tests. The build
+and unit tests work without it. For a container build, use
 
 ```sh
 docker build -t rabisco-dev -f build-aux/Containerfile build-aux
-build-aux/fetch-model.sh ~/.local/share/rabisco/models
+docker run --rm -v "$PWD:/src" -w /src rabisco-dev \
+  sh -ec 'meson setup /tmp/build -Dprofile=debug && meson compile -C /tmp/build && meson test -C /tmp/build'
 ```
 
 ## Build and test
@@ -16,23 +28,25 @@ build-aux/fetch-model.sh ~/.local/share/rabisco/models
 |-------|-----------------|-----|
 | Engine | descriptors, index format, ranking, tokenizer, SIMD kernels, decoding, the command line and MCP | `cargo test --workspace --exclude rabisco-gnome` |
 | Python | ruff lint and format, type annotations included | `uvx ruff check ml build-aux nautilus && uvx ruff format --check ml build-aux nautilus` |
-| GNOME | queue, portals, desktop entry, AppStream, GSettings, D-Bus and version agreement | `cargo test -p rabisco-gnome && meson setup build -Dprofile=debug && meson test -C build` |
-| Model | Rust encoders match PyTorch, and ONNX Runtime loads | `cargo test -p rabisco-model -- --ignored` (needs the model) |
-| Accuracy | memory recall on Sketchy, text in five languages | `cargo run --release -p rabisco-cli -- bench --split val` |
+| GNOME | queue, portals, desktop entry, AppStream, GSettings, D-Bus and version agreement | `cargo test -p rabisco-gnome && meson test -C build` |
+| Model | Rust encoders match PyTorch, and ONNX Runtime loads | `cargo test --release -p rabisco-model -- --ignored` (set `RABISCO_MODEL_DIR` as above) |
+| Accuracy | memory recall on Sketchy, colour and text in five languages | [Benchmark commands](docs/benchmarks.md#reproduce) |
 | Accessibility | every visible control has a screen-reader name | `build-aux/a11y-check.py` (app running) |
 
 *Table 1. Tests. Source: Yogi Nam (2026).*
 
-CI runs the first four on every push, with `cargo clippy --workspace --all-targets`
-(zero warnings) and builds of the core for `wasm32` and Android. Changing descriptors, weights or the model? Run the
-[benchmarks](docs/benchmarks.md) on the validation split and include the table
-in the pull request.
+CI runs the first four groups on pushes to `main` and pull requests. It
+checks both full and packed token tables, runs Clippy and checks the core
+for `wasm32` and Android. Tune descriptors, weights and models on the
+validation split. Publish only test results.
 
 ## Commits and releases
 
-[Conventional Commits](https://www.conventionalcommits.org): `feat(core): …`,
-`fix(gnome): …`, `docs: …`. Scopes: `core`, `model`, `library`, `cli`, `gnome`,
-`nautilus`, `ml`, `ci`, `build`. Pushing a `v*` tag builds the Flatpak first.
+Use [Conventional Commits](https://www.conventionalcommits.org) such as
+`feat(core): …`, `fix(gnome): …` or `docs: …`. The scopes are `core`, `model`,
+`library`, `cli`, `gnome`, `nautilus`, `ml`, `ci` and `build`.
+
+Pushing a `v*` tag builds the Flatpak first.
 The release includes notes from git-cliff, the bundle and its SHA-256 checksum.
 With a finished flatpak-builder directory, run the following checks locally.
 
@@ -58,6 +72,8 @@ speakers only, because Flathub does not accept machine-translated ones.
 
 ## Diagrams and charts
 
-`docs/diagrams` follows the code: a change that alters the structure updates
-its diagram in the same commit. The charts in `docs/charts` follow the tables:
-run `build-aux/charts.py` after changing one.
+Open the editable SVGs in [docs/diagrams](docs/diagrams) with draw.io.
+Keep the embedded diagram and use plain text labels so readers that lack
+HTML support still display them. Update diagrams in the same commit as
+any structural change. Run `python3 build-aux/charts.py` after editing a
+table used by the [charts](docs/charts).

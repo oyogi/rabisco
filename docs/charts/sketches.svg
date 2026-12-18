@@ -23,8 +23,8 @@
 <text x="200" y="199.5" fill="#191919" font-size="13" text-anchor="end">In the first 10</text>
 <path d="M212 174h243.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-243.8z" fill="#257de0"/>
 <text x="465.8" y="188.5" fill="#191919" font-size="12">59 %</text>
-<path d="M212 196h152.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-152.7z" fill="#949494"/>
-<text x="374.66" y="210.5" fill="#666666" font-size="12">37 %</text>
+<path d="M212 196h153.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-153.1z" fill="#949494"/>
+<text x="375.08" y="210.5" fill="#666666" font-size="12">37 %</text>
 <text x="200" y="263.5" fill="#191919" font-size="13" text-anchor="end">In the first 50</text>
 <path d="M212 238h365.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-365.6z" fill="#257de0"/>
 <text x="587.6" y="252.5" fill="#191919" font-size="12">88 %</text>

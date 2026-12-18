@@ -28,10 +28,10 @@ RADIUS = 4  # rounded at the value end, square at the baseline
 NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 # quality requirements with a numeric limit, in plain words
 LIMITS = {
-    "NFR-1": "Search time",
-    "NFR-2": "Index size per picture",
-    "NFR-4": "Memory while searching",
-    "NFR-11": "Memory while indexing",
+    "NFR-1": ("Search time",),
+    "NFR-2": ("Index size per picture",),
+    "NFR-4": ("Memory, sketch", "Memory, sketch + text"),
+    "NFR-11": ("Memory while indexing",),
 }
 
 
@@ -44,13 +44,14 @@ class Theme:
     accent: str
     context: str
     track: str
+    over: str
 
 
 # the dataviz reference palette: blue for what matters, gray for context, and a
 # lighter blue (darker on dark) for the unused part of a limit
 THEMES = (
-    Theme("", "#191919", "#666666", "#c2c2c2", "#257de0", "#949494", "#cce3fd"),
-    Theme("-dark", "#efefef", "#9c9c9c", "#474747", "#338ced", "#6e6e6e", "#0e3d7e"),
+    Theme("", "#191919", "#666666", "#c2c2c2", "#257de0", "#949494", "#cce3fd", "#bf4c00"),
+    Theme("-dark", "#efefef", "#9c9c9c", "#474747", "#338ced", "#6e6e6e", "#0e3d7e", "#ffa348"),
 )
 
 
@@ -239,25 +240,32 @@ def limits(doc: str, theme: Theme) -> str:
         if row.cells[0] not in LIMITS:
             continue
         limit, unit = re.search(r"<\s*([\d.,]+)\s*(ms|KB|MB|GB)", row.cells[2]).groups()
-        used, used_unit = re.search(r"([\d.,]+)\s*(ms|KB|MB|GB)", row.cells[3]).groups()
-        top = float(limit.replace(",", "")) * (1000 if (unit, used_unit) == ("GB", "MB") else 1)
-        meters.append((LIMITS[row.cells[0]], float(used.replace(",", "")), top, used_unit))
-    full = 340
+        values = re.findall(r"([\d.,]+)\s*(ms|KB|MB|GB)", row.cells[3])
+        for name, (used, used_unit) in zip(LIMITS[row.cells[0]], values, strict=True):
+            top = float(limit.replace(",", "")) * (1000 if (unit, used_unit) == ("GB", "MB") else 1)
+            meters.append((name, float(used.replace(",", "")), top, used_unit))
+    # Keep every target aligned, leaving room for values above the target.
+    full = 340 / max(1, max(used / top for _, used, top, _ in meters))
     body = []
     for i, (name, used, top, unit) in enumerate(meters):
         y = 84 + i * 30
         body.append(text(LABELS_END, y + 14.5, name, theme.ink, text_anchor="end"))
         body.append(bar(y, 100, theme.track, full))
-        body.append(bar(y, 100 * used / top, theme.accent, full))
-        label = f"{number(used)} of {number(top)} {unit}"
-        body.append(text(PLOT_START + full + 8, y + 14.5, label, theme.ink, 12))
+        fill = theme.over if used > top else theme.accent
+        body.append(bar(y, 100 * used / top, fill, full))
+        body.append(
+            f'<path d="M{PLOT_START + full:.1f} {y - 2}v{BAR + 4}" '
+            f'stroke="{theme.ink}" stroke-width="1.5"/>'
+        )
+        label = f"{number(used)} / {number(top)} {unit}"
+        body.append(text(PLOT_START + 350, y + 14.5, label, theme.ink, 12))
     description = "Bar chart of what Rabisco uses against each limit. " + " ".join(
         f"{name}: {number(used)} of {number(top)} {unit}." for name, used, top, unit in meters
     )
     return svg(
         84 + len(meters) * 30 + 14,
-        "Rabisco stays within its limits",
-        "The blue part is what Rabisco uses, the full bar is the most it may use",
+        "Resource use against project targets",
+        "The vertical mark shows the target for each row. Orange bars exceed it.",
         description,
         body,
         theme,

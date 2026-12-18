@@ -1,61 +1,66 @@
 # Benchmarks
 
-All numbers come from the shipped engine (`rabisco bench`) on a 13th-gen
-Intel Core i5-1335U (15 W, 10 cores), Fedora 45.
+The search tests use the shipped engine (`rabisco bench`). The [cost measurements](#cost)
+come from a laptop running Fedora 45 with a 15 W Intel Core i5-1335U.
+Model selection and quantisation tests use the [export tools](../ml/README.md).
 
 ## At a glance
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/sketches-dark.svg">
-  <img src="charts/sketches.svg" alt="Bar chart: how often the photo drawn from memory comes first, in the first 10 and in the first 50 results, with Rabisco and with the AI model alone. Rabisco finds it more often in all three.">
+  <img src="charts/sketches.svg" alt="Rabisco finds the original photo among the first ten results for 59% of sketches, compared with 37.4% for the model alone.">
 </picture>
 
-*Figure 1. How often Rabisco and the AI model on its own find the photo that was drawn (Table 1). Source: Yogi Nam (2026), on the Sketchy database.*
+*Figure 1. Finding the original photo in Sketchy (Table 1). Source: Yogi Nam (2026).*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/words-dark.svg">
-  <img src="charts/words.svg" alt="Bar chart: the share of the first 10 results that match a word typed in English, Portuguese, Spanish, French or German. All five are close to 100 %.">
+  <img src="charts/words.svg" alt="In English, Portuguese, Spanish, French and German, at least 95% of the first ten results match the category on average.">
 </picture>
 
-*Figure 2. How many of the first 10 results match a word typed in each language (Table 3). Source: Yogi Nam (2026), on the Sketchy database.*
+*Figure 2. Share of the first 10 results matching each Sketchy category (Table 3). Source: Yogi Nam (2026).*
 
 `build-aux/charts.py` draws the charts from the tables below.
 
 ## Protocol
 
-[Sketchy](https://doi.org/10.1145/2897824.2925954) asked people to draw a photo
-from memory right after it was hidden, which is exactly how Rabisco is used.
+[Sketchy](https://faculty.cc.gatech.edu/~hays/tmp/sketchy-database.pdf) asked people to draw a photo
+from memory right after it was hidden.
 Photos are sorted per category. Every 10th photo is *test*, the next one
 *validation*. The gallery holds both splits (2,501 photos). Each query is the
-first sketch of a photo, and success means ranking *that* photo, not just one
-of its category.
+first sketch of a photo. A top-10 hit means the exact photo appears among
+the first ten results.
 
 ## Sketches (test split, 1,250 queries)
 
 | Cues | Top-1 | Top-10 | Top-50 | Median rank |
 |------|------:|-------:|-------:|------------:|
-| Semantic | 6.7 % | 37.3 % | 62.5 % | 22 |
+| Semantic | 6.7 % | 37.4 % | 62.5 % | 22 |
 | Semantic, modality gap closed | 13.2 % | 55.4 % | 86.7 % | 9 |
 | **+ shape (default)** | **17.2 %** | **59.0 %** | **88.0 %** | **8** |
 
-*Table 1. Sketch queries, test split. Source: Yogi Nam (2026), on the Sketchy database.*
+*Table 1. Sketchy test results for Rabisco 0.9.0. Source: Yogi Nam and Codex (2026).*
 
-Shape weight 0.3 was the best of `0, 0.1 … 1` on validation (Top-1 15.4 → 21.5 %).
+The validation sweep selected a shape weight of 0.3. Repeating the test
+with four encoder threads gave the same results for 0.8.1 and 0.9.0.
+The first row previously reported 37.3% for top-10. Both versions gave
+37.4% in the repeat run. The default ranking was unchanged.
 
 ## Colour paintings (test split)
 
-Queries are 4 × 4 blobs painted from each photo in the app's nine colours,
-slightly misplaced: a stand-in for "it was blue on top and brown below".
+The benchmark turns each photo into a 4 × 4 grid of slightly misplaced
+blobs using the app's nine colours. This simulates a rough memory of a
+scene, such as “blue on top and brown below”.
 
 | Cues | Top-10 | Median rank |
 |------|-------:|------------:|
 | Semantic + shape | 1.4 % | 1,086 |
 | **+ colour, weight 1 (default)** | **6.0 %** | **502** |
 
-*Table 2. Colour paintings, test split. Source: Yogi Nam (2026), on the Sketchy database.*
+*Table 2. Synthetic paintings from Sketchy test photos. Source: Yogi Nam (2026).*
 
-Colour turns an uninformative query into a useful one, and weight 1 was the knee
-of the validation sweep.
+Adding colour raised top-10 recall from 1.4% to 6.0%. These rough paintings
+still find the original photo much less often than the hand-drawn sketches.
 
 ## Text (test split, 63 categories)
 
@@ -72,7 +77,7 @@ up that category's 20 photos. Even categories are *test*, odd ones
 | French | épée | 100 % | 98.7 % | **95.2 %** | 93.6 % |
 | German | Schwert | 96.8 % | 95.7 % | 92.7 % | 92.7 % |
 
-*Table 3. Category names as text queries, test split. Top-10 share is the part of the first 10 results from the category, AP the mean average precision. Source: Yogi Nam (2026), on the Sketchy database.*
+*Table 3. Sketchy categories as text queries. Top-10 share measures the fraction of matching results in the first ten. AP is mean average precision. Source: Yogi Nam (2026).*
 
 SigLIP's text clean-up deletes punctuation, gluing *guarda-chuva* or *l'arbre*
 into words the model never learnt. Rabisco splits words there instead, which
@@ -82,7 +87,7 @@ consistent gain on validation and are not used.
 
 ## Choosing the encoder
 
-Semantic cue only, modality gap closed, same protocol:
+This experiment compares the semantic cue alone after centring the queries.
 
 | Model | Licence | Top-1 | Top-10 |
 |-------|---------|------:|-------:|
@@ -92,24 +97,25 @@ Semantic cue only, modality gap closed, same protocol:
 | DataComp CLIP ViT-B/32, 256 px | MIT | 12.2 % | 49.9 % |
 | **SigLIP 2 ViT-B/32, 256 px** | **Apache-2.0** | **12.2 %** | **55.3 %** |
 
-*Table 4. Candidate encoders, semantic cue only. Source: Yogi Nam (2026), on the Sketchy database.*
+*Table 4. Candidate encoders on Sketchy, semantic cue only. Source: Yogi Nam (2026).*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/encoders-dark.svg">
-  <img src="charts/encoders.svg" alt="Bar chart: how often each of five AI models, on its own, puts the drawn photo in the first 10 results. SigLIP 2, which Rabisco uses, does it most often.">
+  <img src="charts/encoders.svg" alt="SigLIP 2 led the five models with 55.3% top-10 recall, followed by DataComp CLIP at 49.9%.">
 </picture>
 
-*Figure 3. How often each AI model on its own finds the drawn photo in its first 10 results (Table 4). Source: Yogi Nam (2026), on the Sketchy database.*
+*Figure 3. Top-10 sketch retrieval by encoder (Table 4). Source: Yogi Nam (2026).*
 
 Measured in PyTorch (`ml/`) before export. The shipped 8-bit model keeps a
 cosine of 0.9997 to it.
 
 ## Making the model smaller
 
-Each part of the bundle was quantised further and compared with the float
-model: on 96 photos and 96 validation sketches for the image tower, and on 252
-text queries for text (the 125 category names, alone and as *a photo of a …*,
-and two in Portuguese), centred as search uses them.
+The experiment compares each quantised component with its floating-point
+equivalent. It uses 96 photos and 96 validation sketches for the image tower.
+The 252 text queries include the 125 category names both alone and in the
+phrase *a photo of a …*, plus two queries in Portuguese. The comparison
+centres text vectors the same way as search.
 
 | Part | Format | Size | Cosine to the float model | Decision |
 |------|--------|-----:|---------------------------|----------|
@@ -121,7 +127,7 @@ and two in Portuguese), centred as search uses them.
 | Token table | NF4, groups of 32 | 111 MB | 0.983, worst 0.803 | rejected |
 | Token table | 6-bit, groups of 32 | 160 MB | 0.998, worst 0.984 | kept |
 
-*Table 5. Quantising the bundle further, one part at a time, the rest at 8 bits. Source: Yogi Nam (2026), on the Sketchy database.*
+*Table 5. Quantising one part of the bundle at a time, with the rest at 8 bits. Source: Yogi Nam (2026).*
 
 4-bit weights lose too much of both towers, so they stay at 8 bits. The token
 table drops to 6 bits, 38 MB less, and text search on the test split keeps a
@@ -148,12 +154,13 @@ gave the same test scores with the full and compact tables.
 ## Reproduce
 
 ```sh
-uv --directory ml run python -m rabisco_ml.export ~/.local/share/rabisco/models/siglip2-b32-256-w8-t6
+build-aux/fetch-model.sh ~/.local/share/rabisco/models
 cargo run --release -p rabisco-cli -- bench --split val --sweep
-cargo run --release -p rabisco-cli -- bench --split test --sweep
-cargo run --release -p rabisco-cli -- bench --split test --queries paintings
 cargo run --release -p rabisco-cli -- bench --split val --queries text --sweep
-cargo run --release -p rabisco-cli -- bench --split test --queries text
+cargo run --release -p rabisco-cli -- --threads 4 bench --split test
+cargo run --release -p rabisco-cli -- --threads 4 bench --split test --queries paintings
+cargo run --release -p rabisco-cli -- --threads 4 bench --split test --queries text
 ```
 
-Set `SKETCHY_ROOT` to the folder holding `photo/` and `sketch/`.
+Set `SKETCHY_ROOT` to the folder holding `photo/` and `sketch/` before running
+the commands. The [engine](architecture.md#ranking) needs ONNX Runtime.

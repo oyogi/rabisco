@@ -1,22 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="218" viewBox="0 0 720 218" font-family="system-ui, -apple-system, Segoe UI, Cantarell, Noto Sans, sans-serif" role="img" aria-labelledby="title desc">
-<title id="title">Rabisco stays within its limits</title>
-<desc id="desc">Bar chart of what Rabisco uses against each limit. Search time: 130 of 250 ms. Index size per picture: 2.1 of 4 KB. Memory while searching: 330 of 400 MB. Memory while indexing: 674 of 1,000 MB.</desc>
-<text x="24" y="34" fill="#191919" font-size="17" font-weight="600">Rabisco stays within its limits</text>
-<text x="24" y="56" fill="#666666" font-size="13">The blue part is what Rabisco uses, the full bar is the most it may use</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="248" viewBox="0 0 720 248" font-family="system-ui, -apple-system, Segoe UI, Cantarell, Noto Sans, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Resource use against project targets</title>
+<desc id="desc">Bar chart of what Rabisco uses against each limit. Search time: 130 of 250 ms. Index size per picture: 2.1 of 4 KB. Memory, sketch: 330 of 400 MB. Memory, sketch + text: 434 of 400 MB. Memory while indexing: 674 of 1,000 MB.</desc>
+<text x="24" y="34" fill="#191919" font-size="17" font-weight="600">Resource use against project targets</text>
+<text x="24" y="56" fill="#666666" font-size="13">The vertical mark shows the target for each row. Orange bars exceed it.</text>
 <text x="200" y="98.5" fill="#191919" font-size="13" text-anchor="end">Search time</text>
-<path d="M212 84h336.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-336.0z" fill="#cce3fd"/>
-<path d="M212 84h172.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-172.8z" fill="#257de0"/>
-<text x="560" y="98.5" fill="#191919" font-size="12">130 of 250 ms</text>
+<path d="M212 84h309.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-309.4z" fill="#cce3fd"/>
+<path d="M212 84h158.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-158.9z" fill="#257de0"/>
+<path d="M525.4 82v24" stroke="#191919" stroke-width="1.5"/>
+<text x="562" y="98.5" fill="#191919" font-size="12">130 / 250 ms</text>
 <text x="200" y="128.5" fill="#191919" font-size="13" text-anchor="end">Index size per picture</text>
-<path d="M212 114h336.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-336.0z" fill="#cce3fd"/>
-<path d="M212 114h174.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-174.5z" fill="#257de0"/>
-<text x="560" y="128.5" fill="#191919" font-size="12">2.1 of 4 KB</text>
-<text x="200" y="158.5" fill="#191919" font-size="13" text-anchor="end">Memory while searching</text>
-<path d="M212 144h336.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-336.0z" fill="#cce3fd"/>
-<path d="M212 144h276.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-276.5z" fill="#257de0"/>
-<text x="560" y="158.5" fill="#191919" font-size="12">330 of 400 MB</text>
-<text x="200" y="188.5" fill="#191919" font-size="13" text-anchor="end">Memory while indexing</text>
-<path d="M212 174h336.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-336.0z" fill="#cce3fd"/>
-<path d="M212 174h225.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-225.2z" fill="#257de0"/>
-<text x="560" y="188.5" fill="#191919" font-size="12">674 of 1,000 MB</text>
+<path d="M212 114h309.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-309.4z" fill="#cce3fd"/>
+<path d="M212 114h160.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-160.5z" fill="#257de0"/>
+<path d="M525.4 112v24" stroke="#191919" stroke-width="1.5"/>
+<text x="562" y="128.5" fill="#191919" font-size="12">2.1 / 4 KB</text>
+<text x="200" y="158.5" fill="#191919" font-size="13" text-anchor="end">Memory, sketch</text>
+<path d="M212 144h309.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-309.4z" fill="#cce3fd"/>
+<path d="M212 144h254.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-254.5z" fill="#257de0"/>
+<path d="M525.4 142v24" stroke="#191919" stroke-width="1.5"/>
+<text x="562" y="158.5" fill="#191919" font-size="12">330 / 400 MB</text>
+<text x="200" y="188.5" fill="#191919" font-size="13" text-anchor="end">Memory, sketch + text</text>
+<path d="M212 174h309.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-309.4z" fill="#cce3fd"/>
+<path d="M212 174h336.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-336.0z" fill="#bf4c00"/>
+<path d="M525.4 172v24" stroke="#191919" stroke-width="1.5"/>
+<text x="562" y="188.5" fill="#191919" font-size="12">434 / 400 MB</text>
+<text x="200" y="218.5" fill="#191919" font-size="13" text-anchor="end">Memory while indexing</text>
+<path d="M212 204h309.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-309.4z" fill="#cce3fd"/>
+<path d="M212 204h207.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-207.2z" fill="#257de0"/>
+<path d="M525.4 202v24" stroke="#191919" stroke-width="1.5"/>
+<text x="562" y="218.5" fill="#191919" font-size="12">674 / 1,000 MB</text>
 </svg>

@@ -1,7 +1,7 @@
 # Requirements
 
-**Problem.** People remember what a picture looked like long after they forget
-its name. File managers search names. Rabisco searches the pictures.
+Rabisco helps people find a picture when they remember what it looked like
+but have forgotten its file name. See the [user guide](guide.md) for examples.
 
 | Stakeholder | Needs |
 |-------------|-------|
@@ -13,7 +13,7 @@ its name. File managers search names. Rabisco searches the pictures.
 
 ## Use cases
 
-![Use case diagram](diagrams/use-cases.drawio.svg)
+![Users search by sketch, photo or description. GNOME Shell and Files can start searches.](diagrams/use-cases.drawio.svg)
 
 *Figure 1. Use cases. Source: Yogi Nam (2026).*
 
@@ -23,13 +23,13 @@ its name. File managers search names. Rabisco searches the pictures.
 |----|-------------|:--------:|-------------|
 | FR-1 | Search by a free-hand sketch | Must | `rabisco bench`, `search` tests |
 | FR-2 | Paint colours where they were | Must | `color` tests, painting benchmark |
-| FR-3 | Refine with a description in any language | Should | parity tests, text benchmark |
+| FR-3 | Refine with a description in multiple languages | Should | parity tests, text benchmark |
 | FR-4 | Find pictures similar to a given one (open, drop, paste or right-click it), with a similarity percentage | Should | `search` tests, CLI `--like` |
 | FR-5 | Update results while drawing | Must | NFR-1 |
-| FR-6 | Index the [supported picture formats](../README.md#use) incrementally and reuse desktop thumbnails | Must | `library`, `scan`, `thumbnails` tests |
+| FR-6 | Index the [supported picture formats](guide.md#picture-formats) incrementally and reuse desktop thumbnails | Must | `library`, `scan`, `thumbnails` tests |
 | FR-7 | Restrict a search to one folder | Should | `scope_range` |
 | FR-8 | GNOME Files: *Find Similar Pictures*, *Search by Sketch…* | Must | `ruff`, manual |
-| FR-9 | Search from the Activities overview | Could | D-Bus, manual |
+| FR-9 | Search from the Activities overview | Could | [D-Bus integration test](../build-aux/check-search.sh) |
 | FR-10 | Open, show in folder, copy and drag results | Should | manual |
 | FR-11 | Command-line interface | Should | CLI |
 | FR-12 | First-run tour of drawing, GNOME Files and Activities | Could | manual |
@@ -41,10 +41,10 @@ its name. File managers search names. Rabisco searches the pictures.
 
 | ID | Attribute | Target | Measured |
 |----|-----------|--------|---------:|
-| NFR-1 | Query latency, 2,500 pictures, 15 W laptop CPU | median < 250 ms | 130 ms |
+| NFR-1 | Query latency, 2,501 pictures, 15 W laptop CPU | median < 250 ms | 130 ms |
 | NFR-2 | Index size | < 4 KB per picture | 2.1 KB |
 | NFR-3 | Memory when not in use | no resident process | 0 |
-| NFR-4 | Memory while searching, whole app | < 400 MB peak | 330 MB |
+| NFR-4 | Peak app memory, sketch / sketch with text | < 400 MB | 330 MB / 434 MB |
 | NFR-5 | Accuracy, Sketchy memory recall | Top-10 ≥ 50 % | 59.0 % |
 | NFR-6 | Privacy | no network access at run time | by design |
 | NFR-7 | Portability | core builds for `wasm32` and Android | CI |
@@ -57,10 +57,13 @@ its name. File managers search names. Rabisco searches the pictures.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/limits-dark.svg">
-  <img src="charts/limits.svg" alt="Bar chart: search time, index size, and memory while searching and while indexing, each as the part of its limit that Rabisco uses. All four stay under their limits.">
+  <img src="charts/limits.svg" alt="Searching with a sketch and text used 434 MB against a 400 MB target. Sketch alone used 330 MB. Search time, index size and indexing memory met their targets.">
 </picture>
 
-*Figure 2. How much of each limit in Table 3 Rabisco uses. Source: Yogi Nam (2026).*
+*Figure 2. Resource use against the targets in Table 3. Source: Yogi Nam and Codex (2026).*
+
+Loading both encoders for a sketch with text exceeded the memory target by
+34 MB in the [laptop measurements](benchmarks.md#cost).
 
 ## Priorities
 
@@ -68,4 +71,4 @@ its name. File managers search names. Rabisco searches the pictures.
 
 *Figure 3. Value and effort of each functional requirement. Source: Yogi Nam (2026).*
 
-**Out of scope for 0.1:** video, cloud storage, faces, editing pictures.
+Video, cloud storage, face recognition and picture editing are outside the scope of Rabisco.
