@@ -48,6 +48,10 @@ jobs:
     name: GNOME (app, data)
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:45
+    env:
+      # Meson uses this target directory too. Compile GTK dependencies once.
+      CARGO_TARGET_DIR: build/target
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - name: Install the GNOME stack
         run: >
@@ -55,7 +59,10 @@ jobs:
           gcc meson ninja-build git rust cargo clippy gtk4-devel libadwaita-devel
           blueprint-compiler desktop-file-utils appstream gettext
       - uses: actions/checkout@v7
+      - run: meson setup build -Dprofile=debug
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> build/target"
       - run: cargo clippy -p rabisco-gnome --all-targets --all-features
       - run: cargo test --locked -p rabisco-gnome
       - name: Validate translations
@@ -63,7 +70,6 @@ jobs:
           for lang in $(cat po/LINGUAS); do
             msgfmt --check -o /dev/null "po/$lang.po"
           done
-      - run: meson setup build -Dprofile=debug
       - run: meson compile -C build
       - run: meson test -C build --print-errorlogs
 
