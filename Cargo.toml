@@ -10,7 +10,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "0.8.1"
+version = "0.9.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
@@ -18,10 +18,10 @@ repository = "https://github.com/oyogi/rabisco"
 authors = ["Yogi"]
 
 [workspace.dependencies]
-rabisco-core = { path = "crates/rabisco-core", version = "0.8.1" }
-rabisco-model = { path = "crates/rabisco-model", version = "0.8.1" }
-rabisco-library = { path = "crates/rabisco-library", version = "0.8.1" }
-rabisco-cli = { path = "crates/rabisco-cli", version = "0.8.1" }
+rabisco-core = { path = "crates/rabisco-core", version = "0.9.0" }
+rabisco-model = { path = "crates/rabisco-model", version = "0.9.0" }
+rabisco-library = { path = "crates/rabisco-library", version = "0.9.0" }
+rabisco-cli = { path = "crates/rabisco-cli", version = "0.9.0" }
 anyhow = "1.0"
 bytemuck = { version = "1.25", features = ["derive"] }
 clap = { version = "4.6", features = ["derive", "env"] }

@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.9.0](https://github.com/oyogi/rabisco/releases/tag/v0.9.0) (2026-12-18)
+
+### Features
+
+* Read APNG, ICO, TGA, DDS, Netpbm, HDR, OpenEXR, QOI and XPM (`library`)
+
+### Fixes
+
+* Keep searches within selected folders and queue changes during indexing (`gnome`)
+* Offer local supported files and respect extension permissions (`nautilus`)
+* Ship translations and the model licence in verified standalone bundles (`build`)
+
+### Performance
+
+* Trim 45.6 MB of unreachable token rows from the installed model (`model`)
+* Reuse the last picture and text while refining a search (`model`)
+* Skip unchanged index writes and coordinate concurrent updates (`library`)
+* Keep drawing responsive and search only the latest input (`gnome`)
+
+### Documentation
+
+* Explain search privacy and testing standalone downloads
+
 ## [0.8.1](https://github.com/oyogi/rabisco/releases/tag/v0.8.1) (2026-12-15)
 
 ### Features

@@ -60,6 +60,11 @@
     <binary>rabisco</binary>
   </provides>
   <releases>
+    <release version="0.9.0" date="2026-12-18">
+      <description>
+        <p>Refine a search faster as you type or draw. Rabisco uses 46 MB less disk space, skips rewriting unchanged indexes and searches only your selected folders in Activities. You can also find pictures in APNG, ICO, TGA, DDS, Netpbm, HDR, OpenEXR, QOI and XPM formats.</p>
+      </description>
+    </release>
     <release version="0.8.1" date="2026-12-15">
       <description>
         <p>With no pictures to search, Rabisco now says so and offers to add a folder. Removing a folder takes its pictures out of the results, the colour palette opens over the paper and closes once you pick a colour, and undo works on the description while you type it.</p>

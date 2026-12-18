@@ -50,7 +50,7 @@ its name. File managers search names. Rabisco searches the pictures.
 | NFR-7 | Portability | core builds for `wasm32` and Android | CI |
 | NFR-8 | Robustness | corrupt or truncated index never trusted | `index` tests |
 | NFR-9 | Accessibility | every control named for screen readers, menus from keyboard and touch | `build-aux/a11y-check.py` |
-| NFR-10 | Translations | every string translatable, only native translations ship | pt-BR 100 % |
+| NFR-10 | Translations | every string translatable, only native translations ship | Brazilian Portuguese UI |
 | NFR-11 | Memory while indexing, 12 to 24 MP pictures | < 1 GB peak, other apps stay responsive | 674 MB, indexing at nice 10 |
 
 *Table 3. Quality requirements, with the values measured on a 15 W laptop. Source: Yogi Nam (2026).*
