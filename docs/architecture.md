@@ -63,6 +63,12 @@ picture also scores that picture as if it were in the index: its fused score is
 
 *Figure 4. Indexing (UML 2.5 activity diagram). Source: Yogi Nam (2026).*
 
+If folders change during a scan, the next scan uses the latest selection and
+processes all removals. The window and Activities restrict candidates to the
+selected folders before ranking. Overlapping folders count once. An explicit
+folder search in the window applies only to that search. The CLI and MCP can
+search the full index.
+
 ## Deployment
 
 ![Deployment diagram](diagrams/deployment.drawio.svg)

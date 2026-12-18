@@ -12,6 +12,7 @@ pub mod xdg;
 
 use std::fs::File;
 use std::io::BufWriter;
+use std::ops::Range;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,6 +26,7 @@ use rabisco_core::{
 };
 use rabisco_model::{Model, ModelError};
 use rayon::prelude::*;
+use tempfile::NamedTempFile;
 
 /// the encoder shipped with rabisco (see `ml/` for how it is built).
 pub const DEFAULT_MODEL: &str = "siglip2-b32-256-w8-t6";
@@ -173,6 +175,18 @@ impl Library {
         self.len() == 0
     }
 
+    /// Count only the selected folders, even when the shared index also holds
+    /// pictures from the command line or a one-off folder search.
+    #[must_use]
+    pub fn count_in(&self, folders: &[PathBuf]) -> usize {
+        self.snapshot().map_or(0, |index| folder_ranges(&index, folders).map(|r| r.len()).sum())
+    }
+
+    #[must_use]
+    pub fn contains(&self, path: &Path) -> bool {
+        self.snapshot().is_some_and(|index| index.find(path.as_os_str().as_bytes()).is_some())
+    }
+
     /// brings the index up to date with the pictures under `roots`.
     ///
     /// entries outside `roots` are kept while their file still exists, so
@@ -185,7 +199,7 @@ impl Library {
         progress: &(dyn Fn(Progress) + Sync),
         cancel: &AtomicBool,
     ) -> Result<Stats> {
-        let under_roots = |p: &[u8]| roots.iter().any(|r| p.starts_with(r.as_os_str().as_bytes()));
+        let under_roots = |p: &[u8]| roots.iter().any(|r| Path::new(std::ffi::OsStr::from_bytes(p)).starts_with(r));
         self.reconcile(model, scan::pictures(roots), &under_roots, progress, cancel)
     }
 
@@ -318,15 +332,12 @@ impl Library {
     }
 
     fn commit(&self, builder: IndexBuilder) -> Result<()> {
-        let tmp = self.dir.join(format!("{INDEX_FILE}.tmp"));
-        {
-            let file = File::create(&tmp)?;
-            let mut out = BufWriter::new(&file);
-            builder.write(&mut out)?;
-            drop(out);
-            file.sync_all()?;
-        }
-        std::fs::rename(&tmp, self.dir.join(INDEX_FILE))?;
+        // Never share a temporary inode with another process. A rename by
+        // either writer must leave every reader's mapping immutable.
+        let tmp = NamedTempFile::new_in(&self.dir)?;
+        builder.write(&mut BufWriter::new(tmp.as_file()))?;
+        tmp.as_file().sync_all()?;
+        tmp.persist(self.dir.join(INDEX_FILE)).map_err(|e| e.error)?;
         self.reload()
     }
 
@@ -352,20 +363,42 @@ impl Library {
     }
 
     pub fn search(&self, model: &Model, request: &Request, k: usize) -> Result<Vec<Found>> {
+        self.search_with_folders(model, request, None, k)
+    }
+
+    /// An explicit scope takes precedence over the default folders. Without
+    /// either, the command line searches the entire index.
+    pub fn search_with_folders(
+        &self,
+        model: &Model,
+        request: &Request,
+        defaults: Option<&[PathBuf]>,
+        k: usize,
+    ) -> Result<Vec<Found>> {
+        let Some(index) = self.snapshot() else { return Ok(Vec::new()) };
+        if index.model() != model.spec().index_id() || index.dim() != model.spec().dim {
+            return Err(IndexError::Layout.into());
+        }
+        let candidates = match &request.scope {
+            Some(scope) => Some(scope_range(&index, scope).collect::<Vec<_>>()),
+            None => defaults.map(|folders| folder_ranges(&index, folders).flatten().collect()),
+        };
+        if index.is_empty() || candidates.as_ref().is_some_and(Vec::is_empty) {
+            return Ok(Vec::new());
+        }
         let mut query = build_query(model, request)?;
         // an indexed picture is its own 100%, even if a newer thumbnail now
         // decodes slightly differently from the one it was indexed from
         if query.reference.is_some()
-            && let Some(own) = request.example_path.as_deref().and_then(|p| self.indexed(p))
+            && let Some(own) = request.example_path.as_deref().and_then(|p| Self::indexed(&index, p))
         {
             query.reference = Some(own);
         }
-        Ok(self.run(&query, request.scope.as_deref(), k))
+        Ok(Self::rank(&index, &query, candidates.as_deref(), k))
     }
 
     /// `path` as indexed, unless the file changed since.
-    fn indexed(&self, path: &Path) -> Option<Signature> {
-        let index = self.snapshot()?;
+    fn indexed(index: &Index<Mmap>, path: &Path) -> Option<Signature> {
         let i = index.find(path.as_os_str().as_bytes())?;
         let now = scan::stat(path)?;
         let then = index.meta(i);
@@ -375,8 +408,12 @@ impl Library {
     #[must_use]
     pub fn run(&self, query: &Query, scope: Option<&Path>, k: usize) -> Vec<Found> {
         let Some(index) = self.snapshot() else { return Vec::new() };
-        let candidates = scope.map(|scope| scope_range(&index, scope));
-        let hits: Vec<Hit> = query.run(&index, candidates.as_deref(), k);
+        let candidates = scope.map(|scope| scope_range(&index, scope).collect::<Vec<_>>());
+        Self::rank(&index, query, candidates.as_deref(), k)
+    }
+
+    fn rank(index: &Index<Mmap>, query: &Query, candidates: Option<&[u32]>, k: usize) -> Vec<Found> {
+        let hits: Vec<Hit> = query.run(index, candidates, k);
         hits.into_iter()
             .map(|h| Found {
                 path: PathBuf::from(std::ffi::OsStr::from_bytes(index.id(h.index))),
@@ -428,14 +465,26 @@ pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
 }
 
 /// candidates whose path lies under `scope` (ids are sorted, so it is a range).
-fn scope_range<B: AsRef<[u8]>>(index: &Index<B>, scope: &Path) -> Vec<u32> {
+fn scope_range<B: AsRef<[u8]>>(index: &Index<B>, scope: &Path) -> Range<u32> {
     let mut prefix = scope.as_os_str().as_bytes().to_vec();
     if prefix.last() != Some(&b'/') {
         prefix.push(b'/');
     }
     let start = partition(index, |id| id < prefix.as_slice());
     let end = partition(index, |id| id < prefix.as_slice() || id.starts_with(&prefix));
-    (start as u32..end as u32).collect()
+    start as u32..end as u32
+}
+
+/// Disjoint ranges in index order, so nested folders never count twice.
+fn folder_ranges<B: AsRef<[u8]>>(index: &Index<B>, folders: &[PathBuf]) -> impl Iterator<Item = Range<u32>> {
+    let mut ranges: Vec<_> = folders.iter().map(|folder| scope_range(index, folder)).collect();
+    ranges.sort_unstable_by_key(|r| r.start);
+    let mut end = 0;
+    ranges.into_iter().filter_map(move |r| {
+        let start = r.start.max(end);
+        end = end.max(r.end);
+        (start < r.end).then_some(start..r.end)
+    })
 }
 
 /// first index for which `before` is false (it must be monotonic).
@@ -451,6 +500,82 @@ fn partition<B: AsRef<[u8]>>(index: &Index<B>, before: impl Fn(&[u8]) -> bool) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_model(dir: &Path) -> Model {
+        // A refresh with only unchanged pictures never needs an ONNX session.
+        std::fs::write(
+            dir.join("model.json"),
+            r#"{"id":"test","dim":4,"means":{"sketch":[0,0,0,0],"text":[0,0,0,0]},
+                "image":{"file":"unused","size":4,"mean":[0,0,0],"std":[1,1,1],
+                         "interpolation":"bicubic","resize":"squash"}}"#,
+        )
+        .unwrap();
+        Model::open(dir, 1).unwrap()
+    }
+
+    #[test]
+    fn refresh_keeps_siblings_and_search_counts_only_selected_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(dir.path(), None).unwrap();
+        let model = test_model(dir.path());
+        let image = RgbImage::filled(32, 32, [30, 40, 50]);
+        let sig = Signature { semantic: vec![0.0; 4], shape: ShapeMap::of_photo(&image), color: ColorGrid::of(&image) };
+        let mut builder = IndexBuilder::new("test", 4);
+        for name in ["Pictures", "Pictures/trip", "Pictures-extra", "Downloads"] {
+            let folder = dir.path().join(name);
+            std::fs::create_dir_all(&folder).unwrap();
+            let path = folder.join("a.png");
+            std::fs::write(&path, b"unchanged").unwrap();
+            builder.push(path.as_os_str().as_bytes(), scan::stat(&path).unwrap(), &sig);
+        }
+        library.commit(builder).unwrap();
+        let pictures = dir.path().join("Pictures");
+        let selected = [pictures.join("trip"), dir.path().join("Downloads"), pictures.clone()];
+        let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!(stats.reused, 4);
+        assert_eq!(stats.removed, 0);
+        assert!(library.contains(&dir.path().join("Pictures-extra/a.png")));
+        assert_eq!(library.count_in(&selected), 3);
+        assert_eq!(library.count_in(&[]), 0);
+        let index = library.snapshot().unwrap();
+        let paths: Vec<_> = folder_ranges(&index, &selected)
+            .flatten()
+            .map(|i| Path::new(std::ffi::OsStr::from_bytes(index.id(i as usize))).strip_prefix(dir.path()).unwrap())
+            .collect();
+        assert_eq!(paths, ["Downloads/a.png", "Pictures/a.png", "Pictures/trip/a.png"].map(Path::new));
+    }
+
+    #[test]
+    fn a_new_model_never_searches_an_incompatible_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(dir.path(), None).unwrap();
+        let model = test_model(dir.path());
+        for builder in [IndexBuilder::new("previous", 4), IndexBuilder::new("test", 8)] {
+            library.commit(builder).unwrap();
+            assert!(matches!(library.search(&model, &Request::default(), 1), Err(Error::Index(IndexError::Layout))));
+        }
+    }
+
+    #[test]
+    fn replacing_an_index_keeps_old_mappings_and_private_files_intact() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(dir.path(), None).unwrap();
+        let other = dir.path().join("index.rbx.tmp");
+        std::fs::write(&other, b"another writer").unwrap();
+        let image = RgbImage::filled(16, 16, [10, 20, 30]);
+        let sig = Signature { semantic: vec![0.0; 4], shape: ShapeMap::of_photo(&image), color: ColorGrid::of(&image) };
+        let mut builder = IndexBuilder::new("first", 4);
+        builder.push(b"old.png", Meta::default(), &sig);
+        library.commit(builder).unwrap();
+        let first = library.snapshot().unwrap();
+        library.commit(IndexBuilder::new("second", 4)).unwrap();
+        assert_eq!(first.id(0), b"old.png");
+        assert_eq!(library.snapshot().unwrap().model(), "second");
+        assert_eq!(std::fs::read(other).unwrap(), b"another writer");
+        assert_eq!(dir.path().join(INDEX_FILE).metadata().unwrap().permissions().mode() & 0o077, 0);
+    }
 
     #[test]
     fn unthumbnailed_heic_goes_to_the_lent_decoder() {

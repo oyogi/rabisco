@@ -124,7 +124,7 @@ impl Application {
                     return;
                 }
                 let window = app.main_window();
-                let pictures = app.engine().map_or(0, |e| e.len());
+                let pictures = app.engine().map_or(0, |e| e.count(None));
                 crate::preferences::Preferences::new(&window, pictures).present(Some(&window));
             })
             .build();

@@ -125,6 +125,8 @@ mod imp {
         pub debounce: RefCell<Option<glib::SourceId>>,
         pub unload: RefCell<Option<glib::SourceId>>,
         pub generation: Cell<u64>,
+        pub example_generation: Cell<u64>,
+        pub refresh_generation: Cell<u64>,
         pub indexed_at: Cell<Option<Instant>>,
         pub custom_color: Cell<Option<[u8; 3]>>,
         pub custom_css: gtk::CssProvider,
@@ -222,9 +224,6 @@ impl Window {
         imp.results.replace(Some(store));
         imp.description.set_sensitive(engine.has_text());
         imp.engine.replace(Some(engine.clone()));
-        if engine.is_empty_library() {
-            imp.results_stack.set_visible_child_name("first-run");
-        }
         self.refresh_index();
     }
 
@@ -555,6 +554,7 @@ impl Window {
 
     fn schedule_search(&self) {
         let imp = self.imp();
+        imp.generation.set(imp.generation.get() + 1);
         if let Some(id) = imp.debounce.take() {
             id.remove();
         }
@@ -591,7 +591,7 @@ impl Window {
         let generation = imp.generation.get() + 1;
         imp.generation.set(generation);
         if request.sketch.is_none() && request.example.is_none() && request.text.is_none() {
-            let page = if engine.is_empty_library() { empty_page(&engine) } else { "hint" };
+            let page = if self.count(&engine) == 0 { empty_page(&engine) } else { "hint" };
             imp.results_stack.set_visible_child_name(page);
             return;
         }
@@ -627,7 +627,7 @@ impl Window {
         store.splice(0, store.n_items(), &items);
         let page = match self.engine() {
             _ if !items.is_empty() => "results",
-            Some(engine) if engine.is_empty_library() => empty_page(&engine),
+            Some(engine) if self.count(&engine) == 0 => empty_page(&engine),
             _ => "empty",
         };
         imp.results_stack.set_visible_child_name(page);
@@ -638,7 +638,7 @@ impl Window {
 
     fn show_error(&self, message: &str) {
         let imp = self.imp();
-        imp.error_page.set_description(Some(message));
+        imp.error_page.set_description(Some(&glib::markup_escape_text(message)));
         imp.results_stack.set_visible_child_name("error");
     }
 
@@ -680,14 +680,25 @@ impl Window {
         self.imp().description.set_text(text);
     }
 
+    fn next_example(&self) -> u64 {
+        let generation = &self.imp().example_generation;
+        generation.set(generation.get() + 1);
+        generation.get()
+    }
+
     pub fn set_example(&self, path: PathBuf) {
         let Some(engine) = self.engine() else { return };
+        let generation = self.next_example();
         let unreadable = gettext("This picture cannot be opened");
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = win)]
             self,
             async move {
-                let Some(image) = engine.preview(path.clone()).await else {
+                let preview = engine.preview(path.clone()).await;
+                if win.imp().example_generation.get() != generation {
+                    return;
+                }
+                let Some(image) = preview else {
                     win.toast(&unreadable);
                     return;
                 };
@@ -697,6 +708,9 @@ impl Window {
                     .ok()
                     .flatten()
                     .unwrap_or_else(|| results::texture(&image));
+                if win.imp().example_generation.get() != generation {
+                    return;
+                }
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 win.show_example(Example { path: Some(path), image }, &texture, &name);
             }
@@ -705,6 +719,7 @@ impl Window {
 
     /// a picture without a file: pasted or dragged from another app.
     pub fn set_example_texture(&self, texture: gdk::Texture) {
+        let generation = self.next_example();
         let name = gettext("Pasted picture");
         let source = texture.clone();
         glib::spawn_future_local(glib::clone!(
@@ -712,7 +727,9 @@ impl Window {
             self,
             async move {
                 let Ok(image) = gio::spawn_blocking(move || rgb_of_texture(&source)).await else { return };
-                win.show_example(Example { path: None, image }, &texture, &name);
+                if win.imp().example_generation.get() == generation {
+                    win.show_example(Example { path: None, image }, &texture, &name);
+                }
             }
         ));
     }
@@ -730,6 +747,7 @@ impl Window {
     }
 
     fn clear_example(&self) {
+        self.next_example();
         let imp = self.imp();
         imp.example.take();
         imp.example_picture.set_paintable(None::<&gdk::Paintable>);
@@ -740,7 +758,9 @@ impl Window {
     fn open_picture(&self) {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(&gettext("Pictures")));
-        filter.add_mime_type("image/*");
+        for mime in crate::config::picture_types() {
+            filter.add_mime_type(mime);
+        }
         let filters = gio::ListStore::new::<gtk::FileFilter>();
         filters.append(&filter);
         let dialog = gtk::FileDialog::builder()
@@ -887,6 +907,7 @@ impl Window {
                         crate::config::set_folders(&folders);
                         added();
                         win.refresh_index();
+                        win.search();
                     }
                 }
             ),
@@ -902,8 +923,14 @@ impl Window {
         if in_folder {
             // searching inside it would index it again
             self.set_scope(None);
+        } else {
+            self.search();
         }
         self.refresh_index();
+    }
+
+    fn count(&self, engine: &Engine) -> usize {
+        engine.count(self.imp().scope.borrow().as_ref())
     }
 
     /// brings the index up to date with the configured folders and the scope.
@@ -917,8 +944,10 @@ impl Window {
         {
             roots.push(scope);
         }
-        let Some(events) = engine.refresh(roots) else { return };
-        let first_run = engine.is_empty_library();
+        let first_run = self.count(&engine) == 0;
+        let generation = self.imp().refresh_generation.get() + 1;
+        self.imp().refresh_generation.set(generation);
+        let events = engine.refresh(roots);
         if first_run {
             self.imp().results_stack.set_visible_child_name("first-run");
         }
@@ -927,7 +956,11 @@ impl Window {
             glib::clone!(
                 #[weak(rename_to = win)]
                 self,
-                move |event| win.on_indexing(event, first_run)
+                move |event| {
+                    if win.imp().refresh_generation.get() == generation {
+                        win.on_indexing(event, first_run);
+                    }
+                }
             ),
         );
     }
@@ -950,22 +983,23 @@ impl Window {
                 match result {
                     Ok(stats) => {
                         // with no pictures left the page itself says so, and offers a folder
-                        let n = self.engine().map_or(0, |e| e.len());
+                        let n = self.engine().map_or(0, |e| self.count(&e));
                         if (first_run || stats.described > 0) && n > 0 {
                             let text = ngettext("%d picture ready to search", "%d pictures ready to search", n as u32)
                                 .replace("%d", &n.to_string());
                             self.toast(&text);
                         }
                         // new pictures may match, removed ones must go
-                        if first_run || stats.described > 0 || stats.removed > 0 {
-                            self.search();
+                        self.search();
+                    }
+                    Err(e) => {
+                        let message = gettext("Indexing failed: %s").replace("%s", &e);
+                        if first_run {
+                            self.show_error(&message);
+                        } else {
+                            self.toast(&message);
                         }
                     }
-                    Err(e) => self.toast(&gettext("Indexing failed: %s").replace("%s", &e)),
-                }
-                // a folder taken off the list while this run went on
-                if self.engine().is_some_and(|e| e.has_forgotten()) {
-                    self.refresh_index();
                 }
             }
         }

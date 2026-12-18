@@ -65,12 +65,13 @@ fn handle(app: &Application, method: &str, params: &glib::Variant, invocation: g
         }
         "GetResultMetas" => {
             let (ids,) = params.get::<(Vec<String>,)>().unwrap_or_default();
-            let metas: Vec<glib::Variant> = ids.iter().filter_map(|id| meta(id)).collect();
+            let metas: Vec<glib::Variant> = ids.iter().filter_map(|id| meta(app, id)).collect();
             let array = glib::Variant::array_from_iter_with_type(glib::VariantTy::VARDICT, metas);
             invocation.return_value(Some(&glib::Variant::tuple_from_iter([array])));
         }
         "ActivateResult" => {
             if let Some((id, _, _)) = params.get::<(String, Vec<String>, u32)>()
+                && result_path(app, &id).is_some()
                 && let Err(e) = gio::AppInfo::launch_default_for_uri(&id, gio::AppLaunchContext::NONE)
             {
                 tracing::warn!("cannot open {id}: {e}");
@@ -92,8 +93,12 @@ fn handle(app: &Application, method: &str, params: &glib::Variant, invocation: g
 fn search(app: &Application, terms: &[String], invocation: gio::DBusMethodInvocation) {
     let text = terms.join(" ");
     let reply = |ids: Vec<String>| (ids,).to_variant();
+    if text.chars().count() < 3 {
+        invocation.return_value(Some(&reply(Vec::new())));
+        return;
+    }
     let engine = match app.engine() {
-        Ok(engine) if engine.has_text() && text.chars().count() >= 3 => engine,
+        Ok(engine) if engine.has_text() => engine,
         _ => {
             invocation.return_value(Some(&reply(Vec::new())));
             return;
@@ -105,15 +110,30 @@ fn search(app: &Application, terms: &[String], invocation: gio::DBusMethodInvoca
         let ids = engine
             .search(request, RESULTS)
             .await
-            .map(|found| found.into_iter().map(|f| gio::File::for_path(f.path).uri().to_string()).collect())
+            .map(|found| {
+                // Preferences can change while the model is running.
+                found
+                    .into_iter()
+                    .filter(|f| engine.is_searchable(&f.path))
+                    .map(|f| gio::File::for_path(f.path).uri().to_string())
+                    .collect()
+            })
             .unwrap_or_default();
         invocation.return_value(Some(&reply(ids)));
         drop(guard);
     });
 }
 
-fn meta(id: &str) -> Option<glib::Variant> {
-    let path = crate::portal::host_path(&gio::File::for_uri(id).path()?);
+/// D-Bus callers supply the identifiers. Only accept local picture URIs
+/// still in the user's library, even after a folder has been removed.
+fn result_path(app: &Application, id: &str) -> Option<PathBuf> {
+    let file = gio::File::for_uri(id);
+    let path = file.path()?;
+    (gio::File::for_path(&path).uri() == id && app.engine().ok()?.is_searchable(&path)).then_some(path)
+}
+
+fn meta(app: &Application, id: &str) -> Option<glib::Variant> {
+    let path = crate::portal::host_path(&result_path(app, id)?);
     let name = path.file_name()?.to_string_lossy().into_owned();
     let dict = glib::VariantDict::new(None);
     dict.insert("id", id);

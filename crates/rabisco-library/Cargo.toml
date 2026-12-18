@@ -17,13 +17,13 @@ md5 = "0.8"
 memmap2.workspace = true
 png = "0.18"
 rayon.workspace = true
+tempfile = "3"
 thiserror.workspace = true
 tracing.workspace = true
 walkdir = "3.1"
 
 [dev-dependencies]
 image = { workspace = true, features = ["jpeg", "png"] }
-tempfile = "3"
 
 [lints]
 workspace = true

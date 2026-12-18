@@ -2,7 +2,7 @@
 //! background indexing that never blocks the main loop.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use gtk::{gio, glib};
@@ -21,9 +21,35 @@ struct Inner {
     library: Library,
     model: Model,
     model_dir: PathBuf,
-    indexing: AtomicBool,
-    /// folders taken off the list, dropped by the next refresh
-    forgotten: Mutex<Vec<PathBuf>>,
+    indexing: Mutex<IndexQueue>,
+}
+
+struct Refresh {
+    roots: Vec<PathBuf>,
+    forgotten: Vec<PathBuf>,
+    events: async_channel::Sender<Indexing>,
+}
+
+#[derive(Default)]
+struct IndexQueue {
+    running: bool,
+    pending: Option<Refresh>,
+    forgotten: Vec<PathBuf>,
+}
+
+impl IndexQueue {
+    /// Keep the newest folder selection, including removals made while busy.
+    fn submit(&mut self, roots: Vec<PathBuf>, events: async_channel::Sender<Indexing>) -> Option<Refresh> {
+        self.pending = Some(Refresh { roots, forgotten: Vec::new(), events });
+        if self.running { None } else { self.next() }
+    }
+
+    fn next(&mut self) -> Option<Refresh> {
+        self.running = self.pending.is_some();
+        let mut job = self.pending.take()?;
+        job.forgotten = std::mem::take(&mut self.forgotten);
+        Some(job)
+    }
 }
 
 /// cheap to clone, since all clones share the same library and model.
@@ -60,21 +86,18 @@ impl Engine {
         let library = Library::open(xdg::cache_dir(), Some(xdg::thumbnails_dir()))
             .map_err(|e| e.to_string())?
             .with_decoder(Box::new(decode_with_gnome));
-        Ok(Self(Arc::new(Inner {
-            library,
-            model,
-            model_dir,
-            indexing: AtomicBool::new(false),
-            forgotten: Mutex::default(),
-        })))
+        Ok(Self(Arc::new(Inner { library, model, model_dir, indexing: Mutex::default() })))
     }
 
-    pub fn len(&self) -> usize {
-        self.0.library.len()
+    pub fn count(&self, scope: Option<&PathBuf>) -> usize {
+        match scope {
+            Some(folder) => self.0.library.count_in(std::slice::from_ref(folder)),
+            None => self.0.library.count_in(&crate::config::folders()),
+        }
     }
 
-    pub fn is_empty_library(&self) -> bool {
-        self.0.library.is_empty()
+    pub fn is_searchable(&self, path: &Path) -> bool {
+        Self::covers(&crate::config::folders(), path) && self.0.library.contains(path)
     }
 
     pub fn has_text(&self) -> bool {
@@ -82,25 +105,23 @@ impl Engine {
     }
 
     pub fn is_indexing(&self) -> bool {
-        self.0.indexing.load(Ordering::Relaxed)
+        self.0.indexing.lock().expect("index queue").running
     }
 
     /// stops searching the pictures under `folder`. the next refresh drops
     /// them, so this never races an indexing run.
     pub fn forget(&self, folder: PathBuf) {
-        self.0.forgotten.lock().expect("forgotten lock").push(folder);
-    }
-
-    /// a folder was forgotten while indexing ran, and waits for the next refresh.
-    pub fn has_forgotten(&self) -> bool {
-        !self.0.forgotten.lock().expect("forgotten lock").is_empty()
+        self.0.indexing.lock().expect("index queue").forgotten.push(folder);
     }
 
     pub async fn search(&self, request: Request, k: usize) -> Result<Vec<Found>, String> {
         let me = self.clone();
-        gio::spawn_blocking(move || me.0.library.search(&me.0.model, &request, k).map_err(|e| e.to_string()))
-            .await
-            .unwrap_or_else(|_| Err("search thread panicked".to_owned()))
+        let folders = crate::config::folders();
+        gio::spawn_blocking(move || {
+            me.0.library.search_with_folders(&me.0.model, &request, Some(&folders), k).map_err(|e| e.to_string())
+        })
+        .await
+        .unwrap_or_else(|_| Err("search thread panicked".to_owned()))
     }
 
     pub async fn preview(&self, path: PathBuf) -> Option<RgbImage> {
@@ -121,47 +142,48 @@ impl Engine {
         tracing::debug!("encoders unloaded");
     }
 
-    /// brings the index up to date with `roots` in the background. returns
-    /// `None` if a refresh is already running.
-    pub fn refresh(&self, roots: Vec<PathBuf>) -> Option<async_channel::Receiver<Indexing>> {
-        if self.0.indexing.swap(true, Ordering::SeqCst) {
-            return None;
-        }
+    /// Index in the background. A new request during a scan gets the next turn.
+    pub fn refresh(&self, roots: Vec<PathBuf>) -> async_channel::Receiver<Indexing> {
         let (tx, rx) = async_channel::unbounded();
+        let Some(mut job) = self.0.indexing.lock().expect("index queue").submit(roots, tx) else { return rx };
         let me = self.clone();
         std::thread::Builder::new()
             .name("rabisco-index".into())
             .spawn(move || {
                 yield_to_desktop();
-                let result = (|| {
-                    // a separate model, dropped when done, so indexing never
-                    // queues behind interactive searches (and vice versa).
-                    let model = Model::open(&me.0.model_dir, threads()).map_err(|e| e.to_string())?;
-                    let pool = rayon::ThreadPoolBuilder::new()
-                        .num_threads(threads())
-                        .thread_name(|i| format!("rabisco-decode-{i}"))
-                        .start_handler(|_| yield_to_desktop())
-                        .build()
-                        .map_err(|e| e.to_string())?;
-                    let progress = |p: Progress| {
-                        let _ = tx.send_blocking(Indexing::Progress(p));
-                    };
-                    let forgotten = std::mem::take(&mut *me.0.forgotten.lock().expect("forgotten lock"));
-                    let mut dropped = 0;
-                    for folder in &forgotten {
-                        dropped += me.0.library.forget(folder, &roots).map_err(|e| e.to_string())?;
-                    }
-                    let mut stats = pool
-                        .install(|| me.0.library.refresh(&model, &roots, &progress, &AtomicBool::new(false)))
-                        .map_err(|e| e.to_string())?;
-                    stats.removed += dropped;
-                    Ok::<_, String>(stats)
-                })();
-                me.0.indexing.store(false, Ordering::SeqCst);
-                let _ = tx.send_blocking(Indexing::Done(result));
+                loop {
+                    let result = me.index(&job);
+                    let next = me.0.indexing.lock().expect("index queue").next();
+                    let _ = job.events.send_blocking(Indexing::Done(result));
+                    let Some(next) = next else { break };
+                    job = next;
+                }
             })
             .expect("spawn indexing thread");
-        Some(rx)
+        rx
+    }
+
+    fn index(&self, job: &Refresh) -> Result<Stats, String> {
+        let mut dropped = 0;
+        for folder in &job.forgotten {
+            dropped += self.0.library.forget(folder, &job.roots).map_err(|e| e.to_string())?;
+        }
+        // A separate model keeps interactive queries independent of indexing.
+        let model = Model::open(&self.0.model_dir, threads()).map_err(|e| e.to_string())?;
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads())
+            .thread_name(|i| format!("rabisco-decode-{i}"))
+            .start_handler(|_| yield_to_desktop())
+            .build()
+            .map_err(|e| e.to_string())?;
+        let progress = |p: Progress| {
+            let _ = job.events.send_blocking(Indexing::Progress(p));
+        };
+        let mut stats = pool
+            .install(|| self.0.library.refresh(&model, &job.roots, &progress, &AtomicBool::new(false)))
+            .map_err(|e| e.to_string())?;
+        stats.removed += dropped;
+        Ok(stats)
     }
 
     pub fn covers(roots: &[PathBuf], path: &Path) -> bool {
@@ -202,4 +224,26 @@ pub fn on_events<T: 'static>(rx: async_channel::Receiver<T>, f: impl Fn(T) + 'st
             f(event);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_busy_indexer_keeps_the_latest_selection_and_all_removals() {
+        let mut queue = IndexQueue::default();
+        let (tx, _rx) = async_channel::unbounded();
+        let first = queue.submit(vec!["/a".into()], tx.clone()).unwrap();
+        queue.forgotten.push("/a".into());
+        assert!(queue.submit(vec!["/b".into()], tx.clone()).is_none());
+        queue.forgotten.push("/b".into());
+        assert!(queue.submit(vec!["/c".into()], tx).is_none());
+        assert_eq!(first.forgotten, Vec::<PathBuf>::new());
+        let next = queue.next().unwrap();
+        assert_eq!(next.roots, [PathBuf::from("/c")]);
+        assert_eq!(next.forgotten, [PathBuf::from("/a"), PathBuf::from("/b")]);
+        assert!(queue.next().is_none());
+        assert!(!queue.running);
+    }
 }
