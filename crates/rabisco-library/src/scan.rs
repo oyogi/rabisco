@@ -1,14 +1,17 @@
 //! finds pictures under a set of folders.
 
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 use rabisco_core::Meta;
 
 /// extensions we can describe (directly or through a desktop thumbnail).
-const DECODABLE: &[&str] = &["jpg", "jpeg", "jpe", "jfif", "png", "webp", "gif", "bmp", "tif", "tiff"];
+const DECODABLE: &[&str] = &[
+    "jpg", "jpeg", "jpe", "jfif", "png", "apng", "webp", "gif", "bmp", "tif", "tiff", "ico", "tga", "dds", "pnm",
+    "pbm", "pgm", "ppm", "pam", "hdr", "rgbe",
+];
 /// read from a desktop thumbnail, or by the decoder the app lends (`Library::with_decoder`).
-const THUMBNAIL_ONLY: &[&str] = &["heic", "heif", "avif", "jxl"];
+const THUMBNAIL_ONLY: &[&str] = &["heic", "heif", "hif", "avif", "avifs", "jxl", "exr", "qoi", "xpm"];
 
 #[must_use]
 pub fn is_picture(path: &Path) -> bool {
@@ -30,8 +33,7 @@ pub fn stat(path: &Path) -> Option<Meta> {
     if !m.is_file() {
         return None;
     }
-    let mtime = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
-    Some(Meta { mtime, size: m.len(), width: 0, height: 0 })
+    Some(Meta { mtime: m.mtime(), size: m.len(), width: 0, height: 0 })
 }
 
 /// every picture under `roots`, skipping hidden files and folders, sorted.
@@ -78,6 +80,11 @@ mod tests {
         assert!(is_picture(Path::new("x.HEIC")));
         assert!(needs_thumbnail(Path::new("x.heic")));
         assert!(!needs_thumbnail(Path::new("x.jpeg")));
+        for ext in DECODABLE.iter().chain(THUMBNAIL_ONLY) {
+            let path = PathBuf::from(format!("x.{}", ext.to_ascii_uppercase()));
+            assert!(is_picture(&path));
+            assert_eq!(needs_thumbnail(&path), THUMBNAIL_ONLY.contains(ext));
+        }
         assert!(!is_picture(Path::new("x.pdf")));
     }
 }

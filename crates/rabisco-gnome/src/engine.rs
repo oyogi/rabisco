@@ -194,13 +194,17 @@ impl Engine {
     }
 }
 
-/// heic, avif and jpeg xl through the desktop's own image loaders (glycin runs
-/// each one in a sandbox of its own), for pictures the desktop has not
-/// thumbnailed yet.
+/// Read additional formats through the desktop's sandboxed image loaders
+/// when there is no thumbnail yet.
 pub fn decode_with_gnome(path: &Path) -> Option<Decoded> {
     use gtk::gdk_pixbuf::Pixbuf;
     let (_, w, h) = Pixbuf::file_info(path)?;
-    let pixbuf = Pixbuf::from_file_at_scale(path, 512, 512, true).ok()?;
+    if u64::from(w.unsigned_abs()) * u64::from(h.unsigned_abs()) > rabisco_library::decode::MAX_PIXELS {
+        return None;
+    }
+    let pixbuf = Pixbuf::from_file_at_scale(path, 512, 512, true)
+        .inspect_err(|e| tracing::debug!("GNOME image loader: {e}"))
+        .ok()?;
     let pixbuf = pixbuf.apply_embedded_orientation().unwrap_or(pixbuf);
     let (pw, ph) = (usize::try_from(pixbuf.width()).ok()?, usize::try_from(pixbuf.height()).ok()?);
     let channels = usize::try_from(pixbuf.n_channels()).ok()?;

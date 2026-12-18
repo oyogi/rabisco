@@ -1,7 +1,7 @@
 //! loads pictures at the small size the descriptors need, as fast as possible.
 
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::sync::{Condvar, Mutex};
 
@@ -10,7 +10,7 @@ use rabisco_core::RgbImage;
 /// shortest side we aim for: the encoder looks at 256 px.
 pub const TARGET: u32 = 256;
 /// refuse absurd dimensions (decompression bombs).
-const MAX_PIXELS: u64 = 200_000_000;
+pub const MAX_PIXELS: u64 = 200_000_000;
 /// formats without scaled decoding hold ~4 bytes per pixel until shrunk, so
 /// full-size decodes share a budget, whatever the thread count: small ones run
 /// side by side, large ones take turns (~100 mb in flight at most).
@@ -65,21 +65,37 @@ pub struct Decoded {
 
 /// decodes `path`, shrinking jpegs inside the idct (up to 8x less work).
 pub fn load(path: &Path) -> Result<Decoded, DecodeError> {
-    let is_jpeg = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "jpg" | "jpeg" | "jpe" | "jfif"));
-    if is_jpeg { load_jpeg(path) } else { load_other(path) }
+    let reader = open(path)?;
+    if reader.format() == Some(image::ImageFormat::Jpeg) { load_jpeg(reader.into_inner()) } else { load_other(reader) }
+}
+
+/// Trust the header even if a picture was renamed or came from a portal.
+/// TGA has no reliable magic number, so keep the extension as a fallback.
+fn open(path: &Path) -> Result<image::ImageReader<BufReader<File>>, std::io::Error> {
+    let mut reader = BufReader::new(File::open(path)?);
+    let format = image::guess_format(reader.fill_buf()?).or_else(|_| image::ImageFormat::from_path(path));
+    let mut reader = image::ImageReader::new(reader);
+    if let Ok(format) = format {
+        reader.set_format(format);
+    }
+    Ok(reader)
 }
 
 /// original pixel dimensions, read from the header only.
 #[must_use]
 pub fn dimensions(path: &Path) -> Option<(u32, u32)> {
-    image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_dimensions().ok()
+    let reader = open(path).ok()?;
+    if reader.format() == Some(image::ImageFormat::Jpeg) {
+        let mut dec = jpeg_decoder::Decoder::new(reader.into_inner());
+        dec.read_info().ok()?;
+        let info = dec.info()?;
+        return Some((info.width.into(), info.height.into()));
+    }
+    reader.into_dimensions().ok()
 }
 
-fn load_jpeg(path: &Path) -> Result<Decoded, DecodeError> {
-    let mut dec = jpeg_decoder::Decoder::new(BufReader::new(File::open(path)?));
+fn load_jpeg(reader: BufReader<File>) -> Result<Decoded, DecodeError> {
+    let mut dec = jpeg_decoder::Decoder::new(reader);
     dec.read_info()?;
     let info = dec.info().ok_or(DecodeError::Unsupported)?;
     let (w, h) = (u32::from(info.width), u32::from(info.height));
@@ -88,6 +104,7 @@ fn load_jpeg(path: &Path) -> Result<Decoded, DecodeError> {
     }
     let s = (TARGET as f32 / w.min(h) as f32).min(1.0);
     let (sw, sh) = dec.scale((w as f32 * s).ceil() as u16, (h as f32 * s).ceil() as u16)?;
+    let _share = Share::take(u64::from(sw) * u64::from(sh));
     let px = dec.decode()?;
     let info = dec.info().ok_or(DecodeError::Unsupported)?;
     let rgb: Vec<u8> = match info.pixel_format {
@@ -108,12 +125,14 @@ fn load_jpeg(path: &Path) -> Result<Decoded, DecodeError> {
     let image = RgbImage::from_raw(u32::from(sw), u32::from(sh), rgb).ok_or(DecodeError::Unsupported)?;
     let orientation = dec.exif_data().map_or(1, exif_orientation);
     let (width, height) = if orientation >= 5 { (h, w) } else { (w, h) };
-    Ok(Decoded { image: orient(&shrink(image), orientation), width, height })
+    let image = shrink(image);
+    let image = if orientation == 1 { image } else { orient(&image, orientation) };
+    Ok(Decoded { image, width, height })
 }
 
-fn load_other(path: &Path) -> Result<Decoded, DecodeError> {
+fn load_other(reader: image::ImageReader<BufReader<File>>) -> Result<Decoded, DecodeError> {
     use image::ImageDecoder;
-    let mut decoder = image::ImageReader::open(path)?.with_guessed_format()?.into_decoder()?;
+    let mut decoder = reader.into_decoder()?;
     let (w, h) = decoder.dimensions();
     let pixels = u64::from(w) * u64::from(h);
     if pixels > MAX_PIXELS {
@@ -260,5 +279,28 @@ mod tests {
         assert!(jpg.image.height() >= TARGET && jpg.image.height() < 768, "decoded at reduced scale");
         let png = load(&dir.path().join("b.png")).unwrap();
         assert_eq!(png.image.height(), TARGET);
+        for (from, to, expected) in [("a.jpg", "no-extension", jpg), ("b.png", "renamed.jpg", png)] {
+            let path = dir.path().join(to);
+            std::fs::rename(dir.path().join(from), &path).unwrap();
+            assert_eq!(dimensions(&path), Some((1024, 768)));
+            assert_eq!(load(&path).unwrap().image, expected.image);
+        }
+    }
+
+    #[test]
+    fn reads_icons_targa_and_portable_pixmaps() {
+        let dir = tempfile::tempdir().unwrap();
+        let pixels = image::RgbImage::from_pixel(32, 16, image::Rgb([70, 80, 90]));
+        for name in ["icon.ico", "picture.tga", "picture.ppm"] {
+            let path = dir.path().join(name);
+            if name == "icon.ico" {
+                // PNG entries in ICO use RGBA, even for opaque icons.
+                image::RgbaImage::from_pixel(32, 16, image::Rgba([70, 80, 90, 255])).save(&path).unwrap();
+            } else {
+                pixels.save(&path).unwrap();
+            }
+            assert_eq!(dimensions(&path), Some((32, 16)));
+            assert_eq!(load(&path).unwrap().image.pixel(0, 0), [70, 80, 90]);
+        }
     }
 }

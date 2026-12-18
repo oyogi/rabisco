@@ -11,7 +11,7 @@ authors.workspace = true
 [dependencies]
 rabisco-core.workspace = true
 rabisco-model.workspace = true
-image = { workspace = true, features = ["png", "webp", "gif", "bmp", "tiff"] }
+image = { workspace = true, features = ["png", "webp", "gif", "bmp", "tiff", "ico", "pnm", "tga", "dds", "hdr"] }
 jpeg-decoder.workspace = true
 md5 = "0.8"
 memmap2.workspace = true

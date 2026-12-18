@@ -58,7 +58,9 @@ fn decode(thumb: &Path, mtime: i64) -> Option<RgbImage> {
         .iter()
         .find(|t| t.keyword == "Thumb::MTime")
         .is_some_and(|t| t.text.trim().parse::<i64>() == Ok(mtime));
-    if !fresh {
+    // Even the largest desktop thumbnail (xx-large) fits in 1024 px.
+    // Check the dimensions before allocating the expanded frame buffer.
+    if !fresh || reader.info().width.max(reader.info().height) > 1024 {
         return None;
     }
     let mut buf = vec![0; reader.output_buffer_size()?];
@@ -111,5 +113,16 @@ mod tests {
         enc.write_header().unwrap().write_image_data(&[255, 0, 0, 0, 0, 255]).unwrap();
         assert_eq!(decode(&thumb, 100).unwrap().pixel(1, 0), [0, 0, 255]);
         assert!(decode(&thumb, 101).is_none());
+    }
+
+    #[test]
+    fn oversized_thumbnails_are_ignored() {
+        let dir = tempfile::tempdir().unwrap();
+        let thumb = dir.path().join("t.png");
+        let mut enc = png::Encoder::new(File::create(&thumb).unwrap(), 1025, 1);
+        enc.set_color(png::ColorType::Rgb);
+        enc.add_text_chunk("Thumb::MTime".into(), "100".into()).unwrap();
+        enc.write_header().unwrap().write_image_data(&[0; 1025 * 3]).unwrap();
+        assert!(decode(&thumb, 100).is_none());
     }
 }

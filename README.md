@@ -47,16 +47,28 @@ and open it again.
   | Format | Extensions |
   |--------|------------|
   | JPEG | `.jpg` `.jpeg` `.jpe` `.jfif` |
-  | PNG | `.png` |
+  | PNG, animated PNG | `.png` `.apng` |
   | WebP | `.webp` |
-  | HEIC, HEIF | `.heic` `.heif` |
-  | AVIF | `.avif` |
+  | HEIC, HEIF | `.heic` `.heif` `.hif` |
+  | AVIF | `.avif` `.avifs` |
   | JPEG XL | `.jxl` |
   | GIF | `.gif` |
   | BMP | `.bmp` |
   | TIFF | `.tif` `.tiff` |
+  | Windows icon | `.ico` |
+  | Targa | `.tga` |
+  | DirectDraw Surface (DXT) | `.dds` |
+  | Netpbm | `.pnm` `.pbm` `.pgm` `.ppm` `.pam` |
+  | Radiance HDR | `.hdr` `.rgbe` |
+  | OpenEXR | `.exr` |
+  | Quite OK Image | `.qoi` |
+  | X PixMap | `.xpm` |
 
   *Table 1. Picture formats Rabisco reads. Source: Yogi Nam (2026).*
+
+  The Flatpak uses GNOME's image loaders for HEIF, AVIF, JPEG XL, OpenEXR,
+  QOI and XPM. The standalone Rust CLI needs desktop thumbnails for these.
+  Animated pictures are indexed as still images.
 
 - **Draw.** Pen (<kbd>P</kbd>) for outlines, brush (<kbd>B</kbd>) for colours,
   eraser (<kbd>E</kbd>) to remove whole strokes. Results follow every stroke.
