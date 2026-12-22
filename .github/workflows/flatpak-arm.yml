@@ -1,0 +1,38 @@
+name: Flatpak on ARM
+
+# flathub also builds for aarch64, while releases here are x86-64 only
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/flatpak-arm.yml
+      - build-aux/check-search.sh
+      - build-aux/ci-flatpak.sh
+      - build-aux/flatpak/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-arm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aarch64:
+    name: Build and search (aarch64)
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            target/flatpak-state/cache
+            target/flatpak-state/downloads
+          key: flatpak-deps-${{ runner.arch }}-${{ hashFiles('build-aux/ci-flatpak.sh', 'build-aux/flatpak/*.yml', 'build-aux/flatpak/*.patch') }}
+      - run: build-aux/ci-flatpak.sh
+      - name: Exercise search in the packaged app
+        run: build-aux/check-search.sh target/flatpak-app

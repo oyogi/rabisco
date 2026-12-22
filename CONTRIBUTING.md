@@ -37,8 +37,9 @@ docker run --rm -v "$PWD:/src" -w /src rabisco-dev \
 
 CI runs the first four groups on pushes to `main` and pull requests. It
 checks both full and packed token tables, runs Clippy and checks the core
-for `wasm32` and Android. Tune descriptors, weights and models on the
-validation split. Publish only test results.
+for `wasm32` and Android. When the manifest or a dependency changes, it also
+builds the Flatpak for ARM and searches with it. Tune descriptors, weights
+and models on the validation split. Publish only test results.
 
 ## Commits and releases
 
