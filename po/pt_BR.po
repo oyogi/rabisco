@@ -109,6 +109,10 @@ msgid ""
 "folders in Activities. You can also find pictures in APNG, ICO, TGA, DDS, "
 "Netpbm, HDR, OpenEXR, QOI and XPM formats."
 msgstr ""
+"Refine a busca mais rápido enquanto digita ou desenha. O Rabisco ocupa 46 MB "
+"a menos em disco, não regrava índices que não mudaram e, nas Atividades, "
+"busca só nas pastas que você escolheu. Agora também encontra imagens nos "
+"formatos APNG, ICO, TGA, DDS, Netpbm, HDR, OpenEXR, QOI e XPM."
 
 #: data/io.github.oyogi.Rabisco.metainfo.xml.in:70
 msgid ""
