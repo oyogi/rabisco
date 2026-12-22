@@ -35,8 +35,11 @@ pub const DEFAULT_MODEL: &str = "siglip2-b32-256-w8-t6";
 const INDEX_FILE: &str = "index.rbx";
 /// pictures described between progress reports (one encoder batch).
 const BATCH: usize = 16;
-/// write a checkpoint at least this often during long first runs.
+/// during long runs, the least time between two checkpoints…
 const CHECKPOINT_SECS: u64 = 20;
+/// …and the share of new pictures that makes one worth it, as each rewrites the
+/// whole index: 1 in 10 keeps all of them together near ten times its size.
+const CHECKPOINT_SHARE: usize = 10;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -112,6 +115,7 @@ pub type Decoder = dyn Fn(&Path) -> Option<decode::Decoded> + Send + Sync;
 pub struct Library {
     dir: PathBuf,
     thumbnails: Option<PathBuf>,
+    host_path: fn(&Path) -> PathBuf,
     decoder: Option<Box<Decoder>>,
     snapshot: RwLock<Option<Snapshot>>,
 }
@@ -128,9 +132,18 @@ impl Library {
     pub fn open(dir: impl Into<PathBuf>, thumbnails: Option<PathBuf>) -> Result<Self> {
         let dir = dir.into();
         std::fs::create_dir_all(&dir)?;
-        let library = Self { dir, thumbnails, decoder: None, snapshot: RwLock::new(None) };
+        let library =
+            Self { dir, thumbnails, host_path: Path::to_path_buf, decoder: None, snapshot: RwLock::new(None) };
         library.reload()?;
         Ok(library)
+    }
+
+    /// thumbnails are named after where the desktop sees a picture, which is not
+    /// where a sandboxed app does.
+    #[must_use]
+    pub fn with_host_paths(mut self, host_path: fn(&Path) -> PathBuf) -> Self {
+        self.host_path = host_path;
+        self
     }
 
     /// reads the formats left to desktop thumbnails when there is none yet.
@@ -200,8 +213,9 @@ impl Library {
     /// brings the index up to date with the pictures under `roots`.
     ///
     /// entries outside `roots` are kept while their file still exists, so
-    /// folders searched once stay indexed. `progress` is called after every
-    /// batch. setting `cancel` stops early but keeps the work done so far.
+    /// folders searched once stay indexed. those under a root that is not
+    /// there are kept too: its drive may come back. `progress` is called after
+    /// every batch. setting `cancel` stops early but keeps the work done so far.
     pub fn refresh(
         &self,
         model: &Model,
@@ -210,8 +224,14 @@ impl Library {
         cancel: &AtomicBool,
     ) -> Result<Stats> {
         let _writer = self.begin_write()?;
-        let under_roots = |p: &[u8]| roots.iter().any(|r| Path::new(std::ffi::OsStr::from_bytes(p)).starts_with(r));
-        self.reconcile(model, scan::pictures(roots), &under_roots, progress, cancel)
+        let found = scan::pictures(roots);
+        // after the scan, so that a drive unplugged meanwhile counts as away
+        let (here, away): (Vec<&PathBuf>, Vec<&PathBuf>) = roots.iter().partition(|r| r.exists());
+        let keep = |path: &Path| {
+            let under = |roots: &[&PathBuf]| roots.iter().any(|r| path.starts_with(r));
+            under(&away) || (!under(&here) && scan::stat(path).is_some())
+        };
+        self.reconcile(model, found, &keep, progress, cancel)
     }
 
     /// drops the pictures under `folder` that no folder in `keep` covers, so a
@@ -247,14 +267,15 @@ impl Library {
     ) -> Result<Stats> {
         let _writer = self.begin_write()?;
         let found = files.iter().filter_map(|p| scan::stat(p).map(|m| (p.clone(), m))).collect();
-        self.reconcile(model, found, &|_| true, progress, cancel)
+        self.reconcile(model, found, &|_| false, progress, cancel)
     }
 
+    /// `keep` tells which indexed pictures stay although they are not in `found`.
     fn reconcile(
         &self,
         model: &Model,
         found: Vec<(PathBuf, Meta)>,
-        under_roots: &dyn Fn(&[u8]) -> bool,
+        keep: &dyn Fn(&Path) -> bool,
         progress: &(dyn Fn(Progress) + Sync),
         cancel: &AtomicBool,
     ) -> Result<Stats> {
@@ -280,8 +301,7 @@ impl Library {
         }
         if let Some(o) = &old {
             for (i, kept) in kept.iter_mut().enumerate() {
-                let id = o.id(i);
-                if !*kept && !under_roots(id) && scan::stat(Path::new(std::ffi::OsStr::from_bytes(id))).is_some() {
+                if !*kept && keep(Path::new(std::ffi::OsStr::from_bytes(o.id(i)))) {
                     reuse.push(i);
                     *kept = true;
                     stats.pictures += 1;
@@ -293,24 +313,35 @@ impl Library {
 
         let total = todo.len();
         progress(Progress { done: 0, total });
-        let mut builder = IndexBuilder::new(model_id, model.spec().dim);
-        if let Some(o) = &old {
-            // A normal startup should neither copy the descriptors into RAM
-            // nor rewrite the file. Upgrade older, non-private files once.
-            if total == 0 && stats.removed == 0 && self.dir.join(INDEX_FILE).metadata()?.mode() & 0o777 == 0o600 {
-                return Ok(stats);
+        // the index on disk is already right but for new pictures, and private
+        // (older versions wrote it readable by everyone).
+        let current = match &old {
+            Some(o) => reuse.len() == o.len() && self.dir.join(INDEX_FILE).metadata()?.mode() & 0o777 == 0o600,
+            None => false,
+        };
+        // copied into memory only once there is something to add or drop.
+        let start = || {
+            let mut builder = IndexBuilder::new(model_id, model.spec().dim);
+            if let Some(o) = &old {
+                for &i in &reuse {
+                    builder.push_existing(o, i);
+                }
             }
-            for i in reuse {
-                builder.push_existing(o, i);
-            }
-        }
-        let mut checkpoint = Instant::now();
+            builder
+        };
+        let mut builder: Option<IndexBuilder> = None;
+        let (mut checkpoint, mut saved) = (Instant::now(), 0);
         for (n, batch) in todo.chunks(BATCH).enumerate() {
+            let decoded: Vec<_> = batch
+                .par_iter()
+                .map(|(path, meta)| {
+                    (!cancel.load(Ordering::Relaxed)).then(|| (path, meta, self.load(path, meta.mtime)))
+                })
+                .while_some()
+                .collect();
             if cancel.load(Ordering::Relaxed) {
                 break;
             }
-            let decoded: Vec<_> =
-                batch.par_iter().map(|(path, meta)| (path, meta, self.load(path, meta.mtime))).collect();
             let ok: Vec<_> = decoded.iter().filter_map(|(p, m, d)| d.as_ref().ok().map(|d| (p, m, d))).collect();
             stats.failed += decoded.len() - ok.len();
             for (path, _, err) in decoded.iter().filter_map(|(p, m, d)| d.as_ref().err().map(|e| (p, m, e))) {
@@ -328,18 +359,26 @@ impl Library {
                     (path, meta, sig)
                 })
                 .collect();
-            for (path, meta, sig) in &described {
-                builder.push(path.as_os_str().as_bytes(), *meta, sig);
-            }
             stats.described += described.len();
             progress(Progress { done: ((n + 1) * BATCH).min(total), total });
-            if checkpoint.elapsed().as_secs() >= CHECKPOINT_SECS && (n + 1) * BATCH < total {
+            if described.is_empty() {
+                continue;
+            }
+            let rows = builder.get_or_insert_with(start);
+            for (path, meta, sig) in &described {
+                rows.push(path.as_os_str().as_bytes(), *meta, sig);
+            }
+            let grown = (stats.described - saved) * CHECKPOINT_SHARE >= rows.len();
+            if grown && checkpoint.elapsed().as_secs() >= CHECKPOINT_SECS && (n + 1) * BATCH < total {
                 // let searches see partial results during a long first run.
-                builder = self.commit_and_continue(builder)?;
-                checkpoint = Instant::now();
+                builder = builder.map(|b| self.commit_and_continue(b)).transpose()?;
+                (checkpoint, saved) = (Instant::now(), stats.described);
             }
         }
-        self.commit(builder)?;
+        // unreadable pictures come back every time. alone, they change nothing.
+        if builder.is_some() || !current {
+            self.commit(builder.unwrap_or_else(start))?;
+        }
         Ok(stats)
     }
 
@@ -366,7 +405,8 @@ impl Library {
 
     /// decodes a picture, preferring a fresh desktop thumbnail.
     fn load(&self, path: &Path, mtime: i64) -> Result<decode::Decoded> {
-        if let Some(image) = self.thumbnails.as_deref().and_then(|t| thumbnails::load(t, path, mtime)) {
+        let thumbnail = |cache| thumbnails::load(cache, &(self.host_path)(path), mtime);
+        if let Some(image) = self.thumbnails.as_deref().and_then(thumbnail) {
             let (width, height) = decode::dimensions(path).unwrap_or((image.width(), image.height()));
             return Ok(decode::Decoded { image, width, height });
         }
@@ -390,7 +430,8 @@ impl Library {
     }
 
     /// An explicit scope takes precedence over the default folders. Without
-    /// either, the command line searches the entire index.
+    /// either, the command line searches the entire index. The pictures of a
+    /// folder that is not there wait in the index, out of the results.
     pub fn search_with_folders(
         &self,
         model: &Model,
@@ -402,10 +443,8 @@ impl Library {
         if index.model() != model.spec().index_id() || index.dim() != model.spec().dim {
             return Err(IndexError::Layout.into());
         }
-        let candidates = match &request.scope {
-            Some(scope) => Some(scope_range(&index, scope).collect::<Vec<_>>()),
-            None => defaults.map(|folders| folder_ranges(&index, folders).flatten().collect()),
-        };
+        let folders = request.scope.as_ref().map(std::slice::from_ref).or(defaults);
+        let candidates = folders.map(|folders| reachable(&index, folders));
         if index.is_empty() || candidates.as_ref().is_some_and(Vec::is_empty) {
             return Ok(Vec::new());
         }
@@ -417,7 +456,11 @@ impl Library {
         {
             query.reference = Some(own);
         }
-        Ok(Self::rank(&index, &query, candidates.as_deref(), k))
+        // the command line also leaves out each file that is gone. the window
+        // searches too often for that, and refreshes its folders by itself.
+        let live = defaults.is_some();
+        let ranked = Self::rank(&index, &query, candidates.as_deref(), if live { k } else { usize::MAX });
+        Ok(ranked.filter(|found| live || found.path.exists()).take(k).collect())
     }
 
     /// `path` as indexed, unless the file changed since.
@@ -432,19 +475,17 @@ impl Library {
     pub fn run(&self, query: &Query, scope: Option<&Path>, k: usize) -> Vec<Found> {
         let Some(index) = self.snapshot() else { return Vec::new() };
         let candidates = scope.map(|scope| scope_range(&index, scope).collect::<Vec<_>>());
-        Self::rank(&index, query, candidates.as_deref(), k)
+        Self::rank(&index, query, candidates.as_deref(), k).collect()
     }
 
-    fn rank(index: &Index<Mmap>, query: &Query, candidates: Option<&[u32]>, k: usize) -> Vec<Found> {
+    fn rank(index: &Index<Mmap>, query: &Query, candidates: Option<&[u32]>, k: usize) -> impl Iterator<Item = Found> {
         let hits: Vec<Hit> = query.run(index, candidates, k);
-        hits.into_iter()
-            .map(|h| Found {
-                path: PathBuf::from(std::ffi::OsStr::from_bytes(index.id(h.index))),
-                score: h.score,
-                similarity: h.similarity,
-                meta: index.meta(h.index),
-            })
-            .collect()
+        hits.into_iter().map(|h| Found {
+            path: PathBuf::from(std::ffi::OsStr::from_bytes(index.id(h.index))),
+            score: h.score,
+            similarity: h.similarity,
+            meta: index.meta(h.index),
+        })
     }
 
     #[must_use]
@@ -499,9 +540,17 @@ fn scope_range<B: AsRef<[u8]>>(index: &Index<B>, scope: &Path) -> Range<u32> {
     start as u32..end as u32
 }
 
+/// the pictures under those of `folders` that are there now.
+fn reachable<B: AsRef<[u8]>>(index: &Index<B>, folders: &[PathBuf]) -> Vec<u32> {
+    folder_ranges(index, folders.iter().filter(|f| f.exists())).flatten().collect()
+}
+
 /// Disjoint ranges in index order, so nested folders never count twice.
-fn folder_ranges<B: AsRef<[u8]>>(index: &Index<B>, folders: &[PathBuf]) -> impl Iterator<Item = Range<u32>> {
-    let mut ranges: Vec<_> = folders.iter().map(|folder| scope_range(index, folder)).collect();
+fn folder_ranges<'a, B: AsRef<[u8]>>(
+    index: &Index<B>,
+    folders: impl IntoIterator<Item = &'a PathBuf>,
+) -> impl Iterator<Item = Range<u32>> {
+    let mut ranges: Vec<_> = folders.into_iter().map(|folder| scope_range(index, folder)).collect();
     ranges.sort_unstable_by_key(|r| r.start);
     let mut end = 0;
     ranges.into_iter().filter_map(move |r| {
@@ -577,6 +626,72 @@ mod tests {
         assert_eq!(library.len(), 2, "a second writer must not resurrect forgotten files");
     }
 
+    /// a library holding a picture in each of `folders`, made under `dir`.
+    fn library_with(dir: &Path, folders: &[&str]) -> Library {
+        let library = Library::open(dir.join("index"), None).unwrap();
+        let image = RgbImage::filled(32, 32, [30, 40, 50]);
+        let sig = Signature { semantic: vec![0.0; 4], shape: ShapeMap::of_photo(&image), color: ColorGrid::of(&image) };
+        let mut builder = IndexBuilder::new("test", 4);
+        for folder in folders {
+            let path = dir.join(folder).join("a.png");
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"unchanged").unwrap();
+            builder.push(path.as_os_str().as_bytes(), scan::stat(&path).unwrap(), &sig);
+        }
+        library.commit(builder).unwrap();
+        library
+    }
+
+    #[test]
+    fn an_unplugged_folder_waits_in_the_index_out_of_the_results() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures", "Drive"]);
+        let roots = ["Pictures", "Drive"].map(|f| dir.path().join(f));
+        let refresh = || library.refresh(&model, &roots, &|_| {}, &AtomicBool::new(false)).unwrap();
+        let results = || reachable(&library.snapshot().unwrap(), &roots).len();
+        assert_eq!(results(), 2);
+
+        let unplugged = dir.path().join("unplugged");
+        std::fs::rename(&roots[1], &unplugged).unwrap();
+        assert_eq!((refresh().removed, library.len(), results()), (0, 2, 1));
+
+        std::fs::rename(&unplugged, &roots[1]).unwrap();
+        let stats = refresh();
+        assert_eq!((stats.reused, stats.described, results()), (2, 0, 2), "nothing to describe again");
+
+        std::fs::remove_file(roots[1].join("a.png")).unwrap();
+        assert_eq!((refresh().removed, library.len()), (1, 1), "deleted from a folder that is there");
+    }
+
+    #[test]
+    fn an_unreadable_picture_never_rewrites_the_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures"]);
+        let pictures = dir.path().join("Pictures");
+        std::fs::write(pictures.join("broken.png"), b"not a picture").unwrap();
+        let inode = || library.dir.join(INDEX_FILE).metadata().unwrap().ino();
+        let before = inode();
+        let refresh =
+            || library.refresh(&model, std::slice::from_ref(&pictures), &|_| {}, &AtomicBool::new(false)).unwrap();
+        let stats = refresh();
+        assert_eq!((stats.failed, stats.reused, inode()), (1, 1, before));
+        std::fs::write(pictures.join("a.png"), b"no longer a picture").unwrap();
+        assert_eq!((refresh().failed, library.len()), (2, 0), "a picture that breaks leaves the index");
+    }
+
+    #[test]
+    fn a_cancelled_refresh_reads_no_picture() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures"]).with_decoder(Box::new(|_| panic!("read a picture")));
+        let pictures = dir.path().join("Pictures");
+        std::fs::write(pictures.join("phone.heic"), b"").unwrap();
+        let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(true)).unwrap();
+        assert_eq!((stats.described, stats.failed, stats.reused, library.len()), (0, 0, 1, 1));
+    }
+
     #[test]
     fn refresh_creates_an_empty_index_and_upgrades_insecure_permissions_once() {
         use std::os::unix::fs::PermissionsExt;
@@ -639,6 +754,25 @@ mod tests {
         }));
         let image = lent.preview(&photo).unwrap();
         assert_eq!(image.height(), decode::TARGET, "shrunk like any other picture");
+    }
+
+    #[test]
+    fn thumbnails_are_looked_up_where_the_desktop_sees_the_picture() {
+        let dir = tempfile::tempdir().unwrap();
+        let shared = dir.path().join("photo.heic");
+        std::fs::write(&shared, b"not decodable here").unwrap();
+        let mtime = scan::stat(&shared).unwrap().mtime.to_string();
+        let place: fn(&Path) -> PathBuf = |path| Path::new("/home/ana").join(path.file_name().unwrap());
+        let thumb = dir.path().join("large").join(format!("{}.png", thumbnails::digest(&place(&shared))));
+        std::fs::create_dir(thumb.parent().unwrap()).unwrap();
+        let mut png = png::Encoder::new(File::create(&thumb).unwrap(), 1, 1);
+        png.set_color(png::ColorType::Rgb);
+        png.add_text_chunk("Thumb::MTime".into(), mtime).unwrap();
+        png.write_header().unwrap().write_image_data(&[1, 2, 3]).unwrap();
+
+        let library = Library::open(dir.path().join("index"), Some(dir.path().into())).unwrap();
+        assert!(library.preview(&shared).is_err());
+        assert_eq!(library.with_host_paths(place).preview(&shared).unwrap().pixel(0, 0), [1, 2, 3]);
     }
 
     #[test]

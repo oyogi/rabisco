@@ -1,8 +1,7 @@
 //! reuses the thumbnails the desktop already made (freedesktop.org spec).
 //!
-//! gnome files writes a 256 px png for every picture it shows. decoding that
-//! instead of a 24 mp jpeg is ~50x faster, which makes indexing a library the
-//! user has browsed nearly free.
+//! gnome files writes a 256 px png for every picture it shows, much cheaper to
+//! read than a large png or avif.
 
 use std::fs::File;
 use std::io::BufReader;
@@ -18,7 +17,7 @@ const FLAVOURS: [&str; 4] = ["x-large", "large", "xx-large", "normal"];
 pub fn file_uri(path: &Path) -> String {
     use std::fmt::Write;
     use std::os::unix::ffi::OsStrExt;
-    const KEEP: &[u8] = b"/!$&'()*+,;=:@-._~";
+    const KEEP: &[u8] = b"/!$&'()*+,=:@-._~";
     let mut uri = String::from("file://");
     for &b in path.as_os_str().as_bytes() {
         if b.is_ascii_alphanumeric() || KEEP.contains(&b) {
@@ -93,6 +92,9 @@ mod tests {
     fn uri_escaping_matches_glib() {
         let p = Path::new("/home/ana/Imagens/Capturas de tela/pôr do sol #1.png");
         assert_eq!(file_uri(p), "file:///home/ana/Imagens/Capturas%20de%20tela/p%C3%B4r%20do%20sol%20%231.png");
+        // every other printable ascii character, as `g_filename_to_uri` writes it
+        let p = Path::new("/!\"$%&'()*+,-.:;<=>?@[\\]^_`{|}~");
+        assert_eq!(file_uri(p), "file:///!%22$%25&'()*+,-.:%3B%3C=%3E%3F@%5B%5C%5D%5E_%60%7B%7C%7D~");
     }
 
     #[test]
