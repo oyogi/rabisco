@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-RADIUS = 24  # libadwaita's 12 px window corners, at twice the size
+RADIUS = 31  # just inside libadwaita's 15 px window corners, at twice the size
 MARGIN = 56
 OFFSET = 6  # the shadow falls a little below the window
 BLUR = 18
@@ -25,9 +25,11 @@ OPACITY = 0.3
 
 
 def rounded(size: tuple[int, int]) -> Image.Image:
-    mask = Image.new("L", size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), RADIUS, fill=255)
-    return mask
+    # drawn four times larger, because pillow does not smooth the edge
+    mask = Image.new("L", (size[0] * 4, size[1] * 4), 0)
+    box = (0, 0, mask.width - 1, mask.height - 1)
+    ImageDraw.Draw(mask).rounded_rectangle(box, RADIUS * 4, fill=255)
+    return mask.resize(size, Image.Resampling.BOX)
 
 
 def frame(capture: Image.Image) -> Image.Image:

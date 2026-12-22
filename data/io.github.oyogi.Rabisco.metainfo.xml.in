@@ -29,15 +29,15 @@
   <url type="contribute">https://github.com/oyogi/rabisco/blob/main/CONTRIBUTING.md</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/oyogi/rabisco/v0.7.0/data/screenshots/main.png</image>
+      <image>https://raw.githubusercontent.com/oyogi/rabisco/v@version@/data/screenshots/main.png</image>
       <caption>A sketch and the pictures it found</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oyogi/rabisco/v0.7.0/data/screenshots/similar.png</image>
+      <image>https://raw.githubusercontent.com/oyogi/rabisco/v@version@/data/screenshots/similar.png</image>
       <caption>Pictures like one you have, and how similar each is</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/oyogi/rabisco/v0.7.0/data/screenshots/tour.png</image>
+      <image>https://raw.githubusercontent.com/oyogi/rabisco/v@version@/data/screenshots/tour.png</image>
       <caption>A short tour on the first launch</caption>
     </screenshot>
   </screenshots>

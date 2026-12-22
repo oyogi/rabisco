@@ -1,4 +1,4 @@
-conf = configuration_data({'app_id': app_id, 'bindir': bindir})
+conf = configuration_data({'app_id': app_id, 'bindir': bindir, 'version': meson.project_version()})
 
 desktop = i18n.merge_file(
   input: configure_file(input: app_id + '.desktop.in', output: app_id + '.desktop.in', configuration: conf),

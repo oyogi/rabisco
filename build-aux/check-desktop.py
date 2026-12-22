@@ -46,6 +46,7 @@ def check(app_id: str, version: str, desktop: Path, metainfo: Path) -> None:
         image = shot.findtext("image", "")
         assert image.startswith("https://") and shot.findtext("caption"), image
         assert (data / "screenshots" / Path(image).name).is_file(), image
+        assert f"/v{version}/" in image, f"{image} is not from this release"
 
 
 if __name__ == "__main__":

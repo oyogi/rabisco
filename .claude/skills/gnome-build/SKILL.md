@@ -24,9 +24,10 @@ with `RABISCO_DEMO_SKETCH=sketch.json` or `RABISCO_DEMO_EXAMPLE=picture.jpg`,
 `RABISCO_DEMO_SCHEME=light|dark` and `RABISCO_SCREENSHOT=out.png`
 (`RABISCO_DEMO_WELCOME=1` opens the tour), with `XDG_CACHE_HOME` and
 `XDG_CONFIG_HOME` pointing at a demo gallery. Index that gallery with an
-explicit folder argument: never publish personal pictures. Capture at scale 2,
-then `build-aux/screenshot-frame.py in.png out.png` adds the rounded corners and
-shadow of the published screenshots.
+explicit folder argument: never publish personal pictures. Flathub wants GNOME's
+defaults: Adwaita Sans 11, text at 100%, the blue accent and only a close button.
+Capture at scale 2, then `build-aux/screenshot-frame.py in.png out.png` adds the
+rounded corners and shadow of the published screenshots.
 
 **Accessibility**: with the app running on a real display,
 `build-aux/a11y-check.py` lists controls without a screen-reader name.
