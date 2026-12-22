@@ -78,15 +78,21 @@ impl RgbImage {
             .iter()
             .map(|p| (0.299 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.114 * f32::from(p[2])) / 255.0)
             .collect();
-        resample_area(&luma, self.width, self.height, 1, w, h)
+        resample_area::<1, _>(&luma, self.width, self.height, w, h)
     }
 
     /// resamples to `w x h` by area averaging (a box filter that is exact for
     /// any scale factor). values stay in `0.0..=255.0`, interleaved rgb.
     #[must_use]
     pub fn resample(&self, w: u32, h: u32) -> Vec<f32> {
-        let src: Vec<f32> = self.data.iter().map(|&v| f32::from(v)).collect();
-        resample_area(&src, self.width, self.height, 3, w, h)
+        resample_area::<3, _>(&self.data, self.width, self.height, w, h)
+    }
+
+    /// the same picture at `w x h`, area averaged.
+    #[must_use]
+    pub fn resized(&self, w: u32, h: u32) -> Self {
+        let data = self.resample(w, h).iter().map(|&v| v.round() as u8).collect();
+        Self { width: w, height: h, data }
     }
 }
 
@@ -147,38 +153,41 @@ impl RgbaImage {
     }
 }
 
-/// area-averaging resampler for interleaved `channels`-plane images.
+/// area-averaging resampler for images of `C` interleaved channels.
 ///
 /// each output pixel is the exact mean of the source area it covers, so
-/// downscaling never aliases and integer factors are lossless averages.
+/// downscaling never aliases and integer factors are lossless averages. it
+/// works row by row: a huge picture needs no memory beyond its own pixels.
 #[must_use]
-pub fn resample_area(src: &[f32], sw: u32, sh: u32, channels: usize, dw: u32, dh: u32) -> Vec<f32> {
-    assert_eq!(src.len(), sw as usize * sh as usize * channels, "source size mismatch");
-    let xw = weights(sw, dw);
-    let yw = weights(sh, dh);
-    let (sw, dw, dh) = (sw as usize, dw as usize, dh as usize);
+pub fn resample_area<const C: usize, T: Copy + Into<f32>>(src: &[T], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<f32> {
+    assert_eq!(src.len(), sw as usize * sh as usize * C, "source size mismatch");
+    let (xw, yw) = (weights(sw, dw), weights(sh, dh));
+    let (src, sw, dw) = (src.as_chunks::<C>().0, sw as usize, dw as usize);
 
-    let mut tmp = vec![0.0f32; sh as usize * dw * channels];
-    for (row, out) in src.chunks_exact(sw * channels).zip(tmp.chunks_exact_mut(dw * channels)) {
-        for (x, taps) in xw.iter().enumerate() {
-            for &(sx, w) in taps {
-                for c in 0..channels {
-                    out[x * channels + c] += row[sx * channels + c] * w;
+    let mut dst = vec![[0.0f32; C]; dw * dh as usize];
+    // source row `at`, squeezed to the new width: neighbours often share one
+    let (mut line, mut at) = (vec![[0.0f32; C]; dw], usize::MAX);
+    for (out, taps) in dst.chunks_exact_mut(dw).zip(&yw) {
+        for &(sy, wy) in taps {
+            if at != sy {
+                at = sy;
+                let row = &src[sy * sw..(sy + 1) * sw];
+                for (o, taps) in line.iter_mut().zip(&xw) {
+                    let mut sum = [0.0f32; C];
+                    for &(sx, wx) in taps {
+                        for (s, v) in sum.iter_mut().zip(row[sx]) {
+                            *s += v.into() * wx;
+                        }
+                    }
+                    *o = sum;
                 }
             }
-        }
-    }
-    let mut dst = vec![0.0f32; dw * dh * channels];
-    for (y, taps) in yw.iter().enumerate() {
-        let out = &mut dst[y * dw * channels..(y + 1) * dw * channels];
-        for &(sy, w) in taps {
-            let row = &tmp[sy * dw * channels..(sy + 1) * dw * channels];
-            for (o, &v) in out.iter_mut().zip(row) {
-                *o += v * w;
+            for (o, v) in out.iter_mut().flatten().zip(line.iter().flatten()) {
+                *o += v * wy;
             }
         }
     }
-    dst
+    dst.into_flattened()
 }
 
 /// for each destination index, the source indices it overlaps and the
@@ -233,7 +242,7 @@ mod tests {
     #[test]
     fn area_resample_preserves_mean() {
         let src: Vec<f32> = (0..64).map(|v| v as f32).collect();
-        let out = resample_area(&src, 8, 8, 1, 3, 3);
+        let out = resample_area::<1, _>(&src, 8, 8, 3, 3);
         let mean_in = src.iter().sum::<f32>() / 64.0;
         let mean_out = out.iter().sum::<f32>() / 9.0;
         assert!((mean_in - mean_out).abs() < 1e-3);
@@ -241,8 +250,15 @@ mod tests {
 
     #[test]
     fn integer_downscale_is_block_average() {
-        let src = vec![0.0, 2.0, 4.0, 6.0];
-        assert_eq!(resample_area(&src, 2, 2, 1, 1, 1), vec![3.0]);
+        assert_eq!(resample_area::<1, u8>(&[0, 2, 4, 6], 2, 2, 1, 1), [3.0]);
+    }
+
+    #[test]
+    fn a_row_between_two_outputs_counts_in_both() {
+        // three rows into two: each takes half of the middle one
+        let out = resample_area::<1, u8>(&[0, 60, 120], 1, 3, 1, 2);
+        assert!((out[0] - 20.0).abs() < 1e-3 && (out[1] - 100.0).abs() < 1e-3, "{out:?}");
+        assert_eq!(resample_area::<1, u8>(&[1, 2], 2, 1, 4, 2), [1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 2.0, 2.0], "enlarged");
     }
 
     #[test]

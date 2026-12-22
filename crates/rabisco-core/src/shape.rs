@@ -50,7 +50,7 @@ impl ShapeMap {
     #[must_use]
     pub fn of_sketch(sketch: &RgbaImage) -> Option<Self> {
         let alpha: Vec<f32> = sketch.as_raw().as_chunks::<4>().0.iter().map(|p| f32::from(p[3]) / 255.0).collect();
-        let ink = crate::image::resample_area(&alpha, sketch.width(), sketch.height(), 1, RES as u32, RES as u32);
+        let ink = crate::image::resample_area::<1, _>(&alpha, sketch.width(), sketch.height(), RES as u32, RES as u32);
         let (mag, bin) = gradients(&ink);
         let cells = pool(&mag, &bin, |m| m > 0.25);
         cells.iter().any(|&c| c).then(|| Self::pack(&cells))

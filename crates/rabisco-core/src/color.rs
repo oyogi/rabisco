@@ -63,7 +63,7 @@ impl ColorQuery {
             let paint = if a > 0.0 && is_line_art(rgb) { 0.0 } else { a };
             planes.extend_from_slice(&[rgb[0] * paint, rgb[1] * paint, rgb[2] * paint, paint]);
         }
-        let grid = resample_area(&planes, w, h, 4, GRID as u32, GRID as u32);
+        let grid = resample_area::<4, _>(&planes, w, h, GRID as u32, GRID as u32);
         let cells: Vec<Cell> = grid
             .as_chunks::<4>()
             .0
