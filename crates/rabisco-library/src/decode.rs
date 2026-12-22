@@ -5,32 +5,37 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::sync::{Condvar, Mutex};
 
+use jpeg_decoder::{CodingProcess, PixelFormat};
 use rabisco_core::RgbImage;
 
 /// shortest side we aim for: the encoder looks at 256 px.
 pub const TARGET: u32 = 256;
 /// refuse absurd dimensions (decompression bombs).
 pub const MAX_PIXELS: u64 = 200_000_000;
-/// formats without scaled decoding hold ~4 bytes per pixel until shrunk, so
-/// full-size decodes share a budget, whatever the thread count: small ones run
-/// side by side, large ones take turns (~100 mb in flight at most).
-const BUDGET_PIXELS: u64 = 24_000_000;
+/// the most memory one picture may take: that many pixels at 8 bits per colour.
+const MAX_BYTES: u64 = 3 * MAX_PIXELS;
+/// pictures decoded at full size share this much memory, whatever the thread
+/// count: small ones run side by side, large ones take turns.
+const BUDGET: u64 = 192_000_000;
 
 static IN_FLIGHT: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
 
-/// a share of the decoding budget, returned on drop.
+/// a share of the memory budget, returned on drop.
 pub(crate) struct Share(u64);
 
 impl Share {
-    pub(crate) fn take(pixels: u64) -> Self {
+    pub(crate) fn take(bytes: u64) -> Result<Self, DecodeError> {
+        if bytes > MAX_BYTES {
+            return Err(DecodeError::TooLarge);
+        }
         let (used, freed) = &IN_FLIGHT;
         let mut n = used.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         // a picture larger than the whole budget waits until it runs alone.
-        while *n > 0 && *n + pixels > BUDGET_PIXELS {
+        while *n > 0 && *n + bytes > BUDGET {
             n = freed.wait(n).unwrap_or_else(std::sync::PoisonError::into_inner);
         }
-        *n += pixels;
-        Self(pixels)
+        *n += bytes;
+        Ok(Self(bytes))
     }
 }
 
@@ -104,54 +109,71 @@ fn load_jpeg(reader: BufReader<File>) -> Result<Decoded, DecodeError> {
     }
     let s = (TARGET as f32 / w.min(h) as f32).min(1.0);
     let (sw, sh) = dec.scale((w as f32 * s).ceil() as u16, (h as f32 * s).ceil() as u16)?;
-    let _share = Share::take(u64::from(sw) * u64::from(sh));
+    let samples = |w: u32, h: u32| u64::from(w) * u64::from(h) * info.pixel_format.pixel_bytes() as u64;
+    let _share = Share::take(match info.coding_process {
+        CodingProcess::DctSequential => samples(sw.into(), sh.into()),
+        // stays whole until the last scan, at two bytes per sample.
+        CodingProcess::DctProgressive => 2 * samples(w, h),
+        // the decoder garbles these when it shrinks them, and cameras never write them.
+        CodingProcess::Lossless => return Err(DecodeError::Unsupported),
+    })?;
     let px = dec.decode()?;
-    let info = dec.info().ok_or(DecodeError::Unsupported)?;
     let rgb: Vec<u8> = match info.pixel_format {
-        jpeg_decoder::PixelFormat::RGB24 => px,
-        jpeg_decoder::PixelFormat::L8 => px.iter().flat_map(|&g| [g, g, g]).collect(),
-        jpeg_decoder::PixelFormat::L16 => px.as_chunks::<2>().0.iter().flat_map(|g| [g[0], g[0], g[0]]).collect(),
-        // adobe cmyk jpegs store inverted channels.
-        jpeg_decoder::PixelFormat::CMYK32 => px
+        PixelFormat::RGB24 => px,
+        PixelFormat::L8 => px.iter().flat_map(|&g| [g, g, g]).collect(),
+        PixelFormat::L16 => return Err(DecodeError::Unsupported),
+        // amounts of ink: the decoder has already undone adobe's inversion.
+        PixelFormat::CMYK32 => px
             .as_chunks::<4>()
             .0
             .iter()
-            .flat_map(|p| {
-                let k = u16::from(p[3]);
-                [p[0], p[1], p[2]].map(|c| (u16::from(c) * k / 255) as u8)
+            .flat_map(|&[c, m, y, k]| {
+                let light = 255 - u16::from(k);
+                [c, m, y].map(|ink| ((255 - u16::from(ink)) * light / 255) as u8)
             })
             .collect(),
     };
-    let image = RgbImage::from_raw(u32::from(sw), u32::from(sh), rgb).ok_or(DecodeError::Unsupported)?;
-    let orientation = dec.exif_data().map_or(1, exif_orientation);
-    let (width, height) = if orientation >= 5 { (h, w) } else { (w, h) };
-    let image = shrink(image);
-    let image = if orientation == 1 { image } else { orient(&image, orientation) };
-    Ok(Decoded { image, width, height })
+    let image = RgbImage::from_raw(sw.into(), sh.into(), rgb).ok_or(DecodeError::Unsupported)?;
+    Ok(upright(image, (w, h), dec.exif_data().map_or(1, exif_orientation)))
 }
 
 fn load_other(reader: image::ImageReader<BufReader<File>>) -> Result<Decoded, DecodeError> {
-    use image::ImageDecoder;
+    use image::{ColorType, ImageDecoder};
     let mut decoder = reader.into_decoder()?;
     let (w, h) = decoder.dimensions();
     let pixels = u64::from(w) * u64::from(h);
     if pixels > MAX_PIXELS {
         return Err(DecodeError::TooLarge);
     }
-    let _share = Share::take(pixels);
-    let orientation = decoder.orientation()?;
-    let mut img = image::DynamicImage::from_decoder(decoder)?;
-    img.apply_orientation(orientation);
-    let (width, height) = (img.width(), img.height());
-    let rgb = if img.color().has_alpha() {
-        let rgba = img.into_rgba8();
-        let over = |c: u8, a: u8| ((u16::from(c) * u16::from(a) + 255 * (255 - u16::from(a))) / 255) as u8;
-        rgba.pixels().flat_map(|p| [over(p[0], p[3]), over(p[1], p[3]), over(p[2], p[3])]).collect()
-    } else {
-        img.into_rgb8().into_raw()
-    };
-    let image = RgbImage::from_raw(width, height, rgb).ok_or(DecodeError::Unsupported)?;
-    Ok(Decoded { image: shrink(image), width, height })
+    // other colour types are converted, next to the original.
+    let converted = if matches!(decoder.color_type(), ColorType::Rgb8 | ColorType::Rgba8) { 0 } else { 4 * pixels };
+    let _share = Share::take(decoder.total_bytes().saturating_add(converted))?;
+    let orientation = decoder.orientation()?.to_exif();
+    let img = image::DynamicImage::from_decoder(decoder)?;
+    let rgb =
+        if img.color().has_alpha() { over_white(img.into_rgba8().into_raw()) } else { img.into_rgb8().into_raw() };
+    let image = RgbImage::from_raw(w, h, rgb).ok_or(DecodeError::Unsupported)?;
+    Ok(upright(image, (w, h), orientation))
+}
+
+/// lays straight-alpha pixels over white, in place: the picture may be huge.
+fn over_white(mut px: Vec<u8>) -> Vec<u8> {
+    let count = px.len() / 4;
+    for i in 0..count {
+        let a = u16::from(px[i * 4 + 3]);
+        for c in 0..3 {
+            px[i * 3 + c] = ((u16::from(px[i * 4 + c]) * a + 255 * (255 - a)) / 255) as u8;
+        }
+    }
+    px.truncate(count * 3);
+    px
+}
+
+/// shrinks a picture of `w x h` pixels, then turns it as its exif tag says.
+fn upright(image: RgbImage, (w, h): (u32, u32), orientation: u8) -> Decoded {
+    let (width, height) = if orientation >= 5 { (h, w) } else { (w, h) };
+    let image = shrink(image);
+    Decoded { image: if orientation == 1 { image } else { orient(&image, orientation) }, width, height }
 }
 
 /// area-downscales so the shortest side is about [`TARGET`].
@@ -162,9 +184,7 @@ pub fn shrink(image: RgbImage) -> RgbImage {
     if short <= TARGET + TARGET / 4 {
         return image;
     }
-    let (nw, nh) = ((w * TARGET).div_ceil(short), (h * TARGET).div_ceil(short));
-    let data = image.resample(nw, nh).iter().map(|&v| v.round() as u8).collect();
-    RgbImage::from_raw(nw, nh, data).expect("resample size")
+    image.resized((w * TARGET).div_ceil(short), (h * TARGET).div_ceil(short))
 }
 
 /// the exif orientation tag (1 to 8) from a raw tiff/exif block.
@@ -285,6 +305,53 @@ mod tests {
             assert_eq!(dimensions(&path), Some((1024, 768)));
             assert_eq!(load(&path).unwrap().image, expected.image);
         }
+    }
+
+    #[test]
+    fn cmyk_jpegs_keep_their_colours() {
+        let dir = tempfile::tempdir().unwrap();
+        // four flat quarters of ink, stored as cmyk and as photoshop's ycck
+        for bytes in [&include_bytes!("../tests/data/cmyk.jpg")[..], include_bytes!("../tests/data/ycck.jpg")] {
+            let path = dir.path().join("print.jpg");
+            std::fs::write(&path, bytes).unwrap();
+            let image = load(&path).unwrap().image;
+            for ((x, y), rgb) in
+                [((8, 8), [255, 0, 0]), ((24, 8), [255; 3]), ((8, 24), [55; 3]), ((24, 24), [0, 102, 205])]
+            {
+                let close = image.pixel(x, y).iter().zip(rgb).all(|(&a, b): (_, u8)| a.abs_diff(b) <= 3);
+                assert!(close, "{:?} instead of {rgb:?}", image.pixel(x, y));
+            }
+        }
+    }
+
+    #[test]
+    fn refuses_pictures_that_need_too_much_memory() {
+        let dir = tempfile::tempdir().unwrap();
+        let error = |name: &str, bytes: &[u8]| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            load(&path).unwrap_err()
+        };
+        let too_large = |name: &str, bytes: &[u8]| matches!(error(name, bytes), DecodeError::TooLarge);
+        // headers alone, with 180 million pixels each
+        assert!(too_large("16-bit.ppm", b"P6 15000 12000 65535\n"));
+        assert!(!too_large("8-bit.ppm", b"P6 15000 12000 255\n"));
+        let jpeg = |sof: u8| {
+            let [w, h] = [15000u16, 12000].map(u16::to_be_bytes);
+            let frame = [0xff, 0xd8, 0xff, sof, 0, 17, 8, h[0], h[1], w[0], w[1], 3];
+            [&frame[..], &[1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0]].concat()
+        };
+        assert!(too_large("progressive.jpg", &jpeg(0xc2)), "held whole until the last scan");
+        assert!(!too_large("baseline.jpg", &jpeg(0xc0)), "shrinks as it is read");
+        assert!(matches!(error("lossless.jpg", &jpeg(0xc3)), DecodeError::Unsupported));
+    }
+
+    #[test]
+    fn transparency_is_white_paper() {
+        assert_eq!(
+            over_white(vec![0, 0, 0, 0, 10, 20, 30, 255, 200, 100, 0, 51]),
+            [255, 255, 255, 10, 20, 30, 244, 224, 204]
+        );
     }
 
     #[test]

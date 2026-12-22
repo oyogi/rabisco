@@ -40,7 +40,7 @@ The GNOME crate needs GTK headers: see `.claude/skills/gnome-build`.
 - The model bundle is pinned by SHA-256 in `build-aux/fetch-model.sh`.
 - UI strings use gettext. Strings inside `glib::clone!` are not extracted, so hoist them.
 - No network access at run time.
-- Indexing runs at low priority, and full-size decodes share a pixel budget (`decode::Share`).
+- Indexing runs at low priority, and full-size decodes share a memory budget (`decode::Share`).
 - Only translations written or reviewed by native speakers ship.
 - Flathub forbids AI in its manifests and submission pull requests: never open, write or automate them (see the `flathub` skill).
 

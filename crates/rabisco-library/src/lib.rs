@@ -372,7 +372,7 @@ impl Library {
         }
         if scan::needs_thumbnail(path) {
             // a phone photo is ~12 mp, so budget it like a full-size decode
-            let _share = decode::Share::take(12_000_000);
+            let _share = decode::Share::take(48_000_000)?;
             let decoded = self.decoder.as_ref().and_then(|d| d(path)).ok_or(decode::DecodeError::Unsupported)?;
             return Ok(decode::Decoded { image: decode::shrink(decoded.image), ..decoded });
         }
