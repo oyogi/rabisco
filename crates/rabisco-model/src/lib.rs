@@ -160,6 +160,8 @@ impl Model {
     pub fn unload(&self) {
         self.image.lock().expect("lock").take();
         self.text.lock().expect("lock").take();
+        release_memory();
+        tracing::debug!("encoders unloaded");
     }
 
     fn session(&self, file: &str) -> Result<Session> {
@@ -271,6 +273,15 @@ impl Model {
         };
         state.last = Some((ids, result.clone()));
         Ok(result)
+    }
+}
+
+/// hands freed memory back to the system: glibc keeps it until asked.
+pub fn release_memory() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: malloc_trim only returns unused pages and is thread-safe.
+    unsafe {
+        libc::malloc_trim(0);
     }
 }
 

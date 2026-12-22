@@ -12,6 +12,9 @@ use memmap2::Mmap;
 const MAGIC: &[u8; 8] = b"RBTOKENZ";
 /// magic, counts (2), specials (3), byte ids (256).
 const HEADER: usize = 8 + 4 * (2 + 3 + 256);
+/// characters read, several times what fits in the context: merging them is
+/// quadratic, so a pasted book would block every search for minutes.
+const LONGEST: usize = 1024;
 
 pub struct Tokenizer {
     map: Mmap,
@@ -81,8 +84,8 @@ impl Tokenizer {
     /// token ids followed by `<eos>`, truncated and padded to `context`.
     pub fn encode(&self, text: &str, context: usize) -> Vec<i64> {
         let text = canonicalize(text).replace(' ', "\u{2581}");
-        let mut symbols: Vec<u32> = Vec::with_capacity(text.len());
-        for c in text.chars() {
+        let mut symbols: Vec<u32> = Vec::with_capacity(text.len().min(LONGEST));
+        for c in text.chars().take(LONGEST) {
             if let Some(id) = self.char_id(c) {
                 symbols.push(id);
             } else {
@@ -159,6 +162,13 @@ mod tests {
         let ids = t.encode(&"b ".repeat(50), 4);
         assert_eq!(ids.len(), 4);
         assert_eq!(ids[3], 1);
+    }
+
+    #[test]
+    fn a_pasted_book_costs_no_more_than_its_first_page() {
+        let (_f, t) = toy();
+        let page = "ab ".repeat(LONGEST);
+        assert_eq!(t.encode(&page.repeat(1000), 64), t.encode(&page, 64));
     }
 
     #[test]
