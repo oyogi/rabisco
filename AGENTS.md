@@ -31,6 +31,12 @@ cargo run --release -p rabisco-cli -- bench --split val --sweep
 
 The GNOME crate needs GTK headers: see `.claude/skills/gnome-build`.
 
+## Skills
+
+`.claude/skills` holds the procedures: `benchmark`, `model-bundle`, `gnome-build`,
+`release` and `flathub`. Use them rather than rediscovering the steps.
+`.agents/skills` is a link to the same folder, for Codex.
+
 ## Invariants
 
 - `rabisco-core` does no I/O, spawns no threads (except rayon behind `parallel`) and knows no model runtime. It builds for `wasm32-unknown-unknown` with `--no-default-features`.
