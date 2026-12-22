@@ -1379,6 +1379,7 @@ dependencies = [
  "rabisco-model",
  "serde",
  "serde_json",
+ "tempfile",
  "tracing-subscriber",
 ]
 

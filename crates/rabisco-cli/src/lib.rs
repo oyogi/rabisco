@@ -6,7 +6,7 @@ mod bench;
 mod mcp;
 
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use rabisco_core::{RgbaImage, Sketch};
+use rabisco_core::{RgbImage, RgbaImage, Sketch};
 use rabisco_library::thumbnails::file_uri;
 use rabisco_library::{Library, Progress, Request, Weights, xdg};
 use rabisco_model::Model;
@@ -111,6 +111,10 @@ pub fn main_with(args: &[OsString], decoder: Option<Decoder>) -> ExitCode {
         .init();
     match run(Cli::parse_from(args), decoder) {
         Ok(()) => ExitCode::SUCCESS,
+        // whoever was reading has enough, as in `rabisco search … | head`
+        Err(e) if e.downcast_ref().is_some_and(|e: &io::Error| e.kind() == io::ErrorKind::BrokenPipe) => {
+            ExitCode::SUCCESS
+        }
         Err(e) => {
             eprintln!("rabisco: {e:#}");
             ExitCode::FAILURE
@@ -127,6 +131,8 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
         .context("no model found; install one or pass --model")?;
     let open_model = || Model::open(&model_dir, threads).with_context(|| format!("loading {}", model_dir.display()));
     let cache = cli.cache.clone().unwrap_or_else(xdg::cache_dir);
+    // the print macros panic when the other end of a pipe is gone
+    let mut out = io::stdout().lock();
     let open_library = || -> Result<Library> {
         let library = Library::open(&cache, Some(xdg::thumbnails_dir()))?;
         Ok(match decoder {
@@ -141,8 +147,9 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
             let library = open_library()?;
             let started = Instant::now();
             let stats = library.refresh(&open_model()?, &folders, &report(started), &AtomicBool::new(false))?;
-            eprintln!();
-            println!(
+            let _ = writeln!(io::stderr());
+            writeln!(
+                out,
                 "{} pictures: {} new or changed, {} unchanged, {} removed, {} unreadable ({:.1}s)",
                 stats.pictures,
                 stats.described,
@@ -150,7 +157,7 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
                 stats.removed,
                 stats.failed,
                 started.elapsed().as_secs_f32()
-            );
+            )?;
         }
         Command::Search { sketch, like, text, scope, n, json, weights } => {
             if sketch.is_none() && like.is_none() && text.is_none() {
@@ -160,12 +167,15 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
                 bail!("--weights takes four numbers: semantic,shape,colour,text");
             }
             let library = open_library()?;
+            if library.is_empty() {
+                bail!(NOTHING_INDEXED);
+            }
             let request = Request {
                 sketch: sketch.as_deref().map(load_sketch).transpose()?,
-                example: like.as_deref().map(|p| library.preview(p)).transpose()?,
-                example_path: like.as_deref().and_then(|p| std::fs::canonicalize(p).ok()),
+                example: like.as_deref().map(|p| preview(&library, p)).transpose()?,
+                example_path: like.as_deref().map(|p| as_indexed(&library, p)).transpose()?,
                 text,
-                scope: scope.map(|s| absolute(&[s])).transpose()?.map(|mut v| v.remove(0)),
+                scope: scope.as_deref().map(|p| as_indexed(&library, p)).transpose()?,
                 weights: weights.map_or_else(Weights::default, |w| Weights {
                     semantic: w[0],
                     shape: w[1],
@@ -175,7 +185,6 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
             };
             let started = Instant::now();
             let found = library.search(&open_model()?, &request, n)?;
-            let mut out = std::io::stdout().lock();
             for f in &found {
                 if json {
                     let mut line = result_json(&f.path, f.score);
@@ -188,20 +197,20 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
                 }
             }
             if !json {
-                eprintln!("{} results in {} ms", found.len(), started.elapsed().as_millis());
+                let _ = writeln!(io::stderr(), "{} results in {} ms", found.len(), started.elapsed().as_millis());
             }
         }
         Command::Info => {
             let library = Library::open(&cache, None)?;
-            println!("index:    {}", cache.display());
-            println!("pictures: {}", library.len());
-            println!("size:     {:.1} MB", library.index_bytes() as f64 / 1e6);
-            println!("model:    {}", model_dir.display());
+            writeln!(out, "index:    {}", cache.display())?;
+            writeln!(out, "pictures: {}", library.len())?;
+            writeln!(out, "size:     {:.1} MB", library.index_bytes() as f64 / 1e6)?;
+            writeln!(out, "model:    {}", model_dir.display())?;
         }
         Command::Bench(args) => bench::run(&args, &open_model()?)?,
         Command::Mcp => {
             let searcher = mcp::LibrarySearcher { cache, model_dir, threads, model: None, decoder };
-            mcp::Server::new(searcher).serve(std::io::stdin().lock(), std::io::stdout().lock())?;
+            mcp::Server::new(searcher).serve(io::BufReader::new(io::stdin()), out)?;
         }
     }
     Ok(())
@@ -217,16 +226,33 @@ fn result_json(path: &Path, score: f32) -> Value {
     result
 }
 
+const NOTHING_INDEXED: &str = "no pictures are indexed yet: open Rabisco, or run `rabisco index <folder>`";
+
 /// a sketch from a vector `.json` file or a drawing on white paper.
 fn load_sketch(path: &Path) -> Result<RgbaImage> {
+    let unreadable = || format!("cannot read {}", path.display());
     if path.extension().is_some_and(|e| e == "json") {
-        let sketch: Sketch = serde_json::from_slice(&std::fs::read(path)?)?;
+        let json = std::fs::read(path).with_context(unreadable)?;
+        let sketch: Sketch = serde_json::from_slice(&json).with_context(unreadable)?;
         let width = 512;
         let height = (width as f32 / sketch.aspect.max(0.1)).round() as u32;
         return Ok(sketch.render(width, height.clamp(64, 2048), 3.0));
     }
-    let image = rabisco_library::decode::load(path)?.image;
+    let image = rabisco_library::decode::load(path).with_context(unreadable)?.image;
     Ok(RgbaImage::from_paper(&image))
+}
+
+fn preview(library: &Library, path: &Path) -> Result<RgbImage> {
+    library.preview(path).with_context(|| format!("cannot read {}", path.display()))
+}
+
+/// `path` as the index spells it: the window keeps the symbolic links in a
+/// folder's name, `rabisco index` resolves them.
+fn as_indexed(library: &Library, path: &Path) -> Result<PathBuf> {
+    let resolved = std::fs::canonicalize(path).with_context(|| format!("{} not found", path.display()))?;
+    let typed = std::path::absolute(path)?;
+    let known = library.contains(&typed) || library.count_in(std::slice::from_ref(&typed)) > 0;
+    Ok(if known { typed } else { resolved })
 }
 
 fn absolute(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
@@ -239,7 +265,7 @@ fn report(started: Instant) -> impl Fn(Progress) + Sync {
             return;
         }
         let rate = p.done as f32 / started.elapsed().as_secs_f32().max(1e-3);
-        eprint!("\rdescribing {}/{} pictures ({rate:.1}/s)   ", p.done, p.total);
+        let _ = write!(io::stderr(), "\rdescribing {}/{} pictures ({rate:.1}/s)   ", p.done, p.total);
     }
 }
 
@@ -260,6 +286,33 @@ mod tests {
         {
             assert!(is_command_line(&args(list)), "{list:?}");
         }
+    }
+
+    #[test]
+    fn a_folder_is_found_as_the_window_or_the_command_line_indexed_it() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (real, link) = (root.join("real"), root.join("link"));
+        std::fs::create_dir(&real).unwrap();
+        std::fs::write(real.join("a.png"), b"").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let image = RgbImage::filled(8, 8, [1, 2, 3]);
+        for (indexed, other) in [(&link, &real), (&real, &link)] {
+            let mut index = rabisco_core::IndexBuilder::new("test", 1);
+            let signature = rabisco_core::Signature {
+                semantic: vec![0.0],
+                shape: rabisco_core::ShapeMap::of_photo(&image),
+                color: rabisco_core::ColorGrid::of(&image),
+            };
+            index.push(indexed.join("a.png").as_os_str().as_bytes(), rabisco_core::Meta::default(), &signature);
+            index.write(&mut std::fs::File::create(root.join("index.rbx")).unwrap()).unwrap();
+            let library = Library::open(&root, None).unwrap();
+            assert_eq!(as_indexed(&library, &link).unwrap(), *indexed);
+            assert_eq!(as_indexed(&library, &link.join("a.png")).unwrap(), indexed.join("a.png"));
+            assert_eq!(as_indexed(&library, other).unwrap(), real, "not indexed under that name");
+        }
+        assert!(as_indexed(&Library::open(&root, None).unwrap(), &root.join("missing")).is_err());
     }
 
     #[test]

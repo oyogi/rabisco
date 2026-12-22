@@ -4,6 +4,8 @@
 
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::Duration;
 
 use anyhow::{Context, bail};
 use rabisco_library::{Library, Request, xdg};
@@ -23,6 +25,9 @@ const DEFAULT_RESULTS: usize = 10;
 const MAX_RESULTS: usize = 100;
 const INSTRUCTIONS: &str = "Searches the pictures Rabisco has indexed on this computer, offline. \
     Describe a picture in words, give an example picture, or both; results are file paths, best first.";
+
+/// quiet time after which the encoders' memory goes back to the system.
+const UNLOAD_AFTER: Duration = Duration::from_secs(90);
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -49,6 +54,8 @@ pub struct Hit {
 pub trait Searcher {
     /// the best `query.n` pictures, or a message for the agent.
     fn search(&mut self, query: &Query) -> Result<Vec<Hit>, String>;
+    /// nobody has searched for a while.
+    fn rest(&mut self) {}
 }
 
 #[derive(Debug)]
@@ -56,6 +63,7 @@ pub struct Server<S> {
     searcher: S,
     /// the revision an `initialize` chose, which requests without `_meta` follow.
     legacy: Option<&'static str>,
+    unload_after: Duration,
 }
 
 #[derive(Debug)]
@@ -73,13 +81,25 @@ impl Error {
 
 impl<S: Searcher> Server<S> {
     pub fn new(searcher: S) -> Self {
-        Self { searcher, legacy: None }
+        Self { searcher, legacy: None, unload_after: UNLOAD_AFTER }
     }
 
     /// answers one message per line until the input ends.
-    pub fn serve(&mut self, input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
-        for line in input.lines() {
-            let line = line?;
+    pub fn serve(&mut self, input: impl BufRead + Send + 'static, mut output: impl Write) -> std::io::Result<()> {
+        // read on another thread, so that this one notices the silence
+        let (lines, next) = mpsc::sync_channel(1);
+        std::thread::spawn(move || input.split(b'\n').try_for_each(|line| lines.send(line)));
+        loop {
+            let line = match next.recv_timeout(self.unload_after) {
+                Err(RecvTimeoutError::Timeout) => {
+                    self.searcher.rest();
+                    next.recv().ok()
+                }
+                line => line.ok(),
+            };
+            let Some(line) = line.transpose()? else { return Ok(()) };
+            // a stray byte must not end the session, nor lose the message's id
+            let line = String::from_utf8_lossy(&line);
             if line.trim().is_empty() {
                 continue;
             }
@@ -88,7 +108,6 @@ impl<S: Searcher> Server<S> {
                 output.flush()?;
             }
         }
-        Ok(())
     }
 
     /// the reply to one message, if it needs one.
@@ -352,18 +371,10 @@ impl LibrarySearcher {
             None => library,
         };
         if library.is_empty() {
-            bail!("no pictures are indexed yet: open Rabisco, or run `rabisco index <folder>`");
+            bail!(crate::NOTHING_INDEXED);
         }
-        let example = match &query.example {
-            Some(path) => Some(library.preview(path).with_context(|| format!("cannot read {}", path.display()))?),
-            None => None,
-        };
-        let scope = match &query.folder {
-            Some(folder) => {
-                Some(std::fs::canonicalize(folder).with_context(|| format!("{} not found", folder.display()))?)
-            }
-            None => None,
-        };
+        let as_indexed = |path: &Option<PathBuf>| path.as_deref().map(|p| crate::as_indexed(&library, p)).transpose();
+        let example = query.example.as_deref().map(|p| crate::preview(&library, p)).transpose()?;
         let model = match &mut self.model {
             Some(model) => model,
             slot @ None => slot.insert(
@@ -373,9 +384,9 @@ impl LibrarySearcher {
         };
         let request = Request {
             example,
-            example_path: query.example.as_deref().and_then(|p| std::fs::canonicalize(p).ok()),
+            example_path: as_indexed(&query.example)?,
             text: query.text.clone(),
-            scope,
+            scope: as_indexed(&query.folder)?,
             ..Request::default()
         };
         let found = library.search(model, &request, query.n)?;
@@ -386,6 +397,12 @@ impl LibrarySearcher {
 impl Searcher for LibrarySearcher {
     fn search(&mut self, query: &Query) -> Result<Vec<Hit>, String> {
         self.run(query).map_err(|e| format!("{e:#}"))
+    }
+
+    fn rest(&mut self) {
+        if let Some(model) = &self.model {
+            model.unload();
+        }
     }
 }
 
@@ -401,6 +418,7 @@ mod tests {
     struct Fake {
         queries: Vec<Query>,
         fail: bool,
+        rests: usize,
     }
 
     impl Searcher for Fake {
@@ -414,6 +432,10 @@ mod tests {
                 Hit { path: "/p/cat.png".into(), score: 1.0, similarity: None },
                 Hit { path: OsStr::from_bytes(b"/p/caf\xe9.jpg").into(), score: 0.5, similarity: None },
             ])
+        }
+
+        fn rest(&mut self) {
+            self.rests += 1;
         }
     }
 
@@ -602,12 +624,38 @@ mod tests {
             json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
                 "params": { "name": TOOL, "arguments": { "text": "cat" }, "_meta": meta() } }),
         );
-        let mut output = Vec::new();
-        server.serve(input.as_bytes(), &mut output).unwrap();
-        let replies: Vec<Value> =
-            String::from_utf8(output).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        let replies = serve(&mut server, std::io::Cursor::new(input));
         assert_eq!(replies.len(), 2);
         assert_eq!((replies[0]["id"].as_u64(), replies[1]["id"].as_u64()), (Some(1), Some(2)));
         assert_eq!(replies[1]["result"]["structuredContent"]["results"][1]["path"], "/p/cat.png");
+    }
+
+    fn serve(server: &mut Server<Fake>, input: impl BufRead + Send + 'static) -> Vec<Value> {
+        let mut output = Vec::new();
+        server.serve(input, &mut output).unwrap();
+        String::from_utf8(output).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+    }
+
+    #[test]
+    fn a_stray_byte_does_not_end_the_session() {
+        let mut server = Server::new(Fake::default());
+        let input = b"\xff\n{\"jsonrpc\":\"2.0\",\"id\":\"caf\xe9\",\"method\":\"ping\"}\n";
+        let replies = serve(&mut server, &input[..]);
+        assert_eq!(replies[0]["error"]["code"], PARSE_ERROR);
+        assert_eq!(replies[1]["id"], "caf\u{fffd}");
+    }
+
+    #[test]
+    fn puts_the_model_away_once_per_silence() {
+        let mut server = Server { unload_after: Duration::from_millis(1), ..Server::new(Fake::default()) };
+        let (reader, mut writer) = std::io::pipe().unwrap();
+        std::thread::spawn(move || {
+            for id in 0..2 {
+                std::thread::sleep(Duration::from_millis(100));
+                writeln!(writer, r#"{{"jsonrpc":"2.0","id":{id},"method":"ping"}}"#).unwrap();
+            }
+        });
+        assert_eq!(serve(&mut server, std::io::BufReader::new(reader)).len(), 2);
+        assert!((2..=3).contains(&server.searcher.rests), "{} rests", server.searcher.rests);
     }
 }
