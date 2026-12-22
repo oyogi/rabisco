@@ -135,10 +135,13 @@ impl Thumbnails {
 }
 
 pub fn texture(image: &RgbImage) -> gdk::Texture {
-    let image = shrink(image, 320);
+    memory_texture(&shrink(image, 320))
+}
+
+pub fn memory_texture(image: &RgbImage) -> gdk::Texture {
     let (w, h) = (image.width(), image.height());
-    let bytes = glib::Bytes::from_owned(image.into_raw());
-    gdk::MemoryTexture::new(w as i32, h as i32, gdk::MemoryFormat::R8g8b8, &bytes, (w * 3) as usize).upcast()
+    let bytes = glib::Bytes::from(image.as_raw());
+    gdk::MemoryTexture::new(w as i32, h as i32, gdk::MemoryFormat::R8g8b8, &bytes, w as usize * 3).upcast()
 }
 
 fn shrink(image: &RgbImage, longest: u32) -> RgbImage {
@@ -147,8 +150,7 @@ fn shrink(image: &RgbImage, longest: u32) -> RgbImage {
         return image.clone();
     }
     let (nw, nh) = if w >= h { (longest, (h * longest).div_ceil(w)) } else { ((w * longest).div_ceil(h), longest) };
-    let data = image.resample(nw, nh).iter().map(|&v| v.round() as u8).collect();
-    RgbImage::from_raw(nw, nh, data).expect("resample size")
+    image.resized(nw, nh)
 }
 
 pub fn factory(engine: Engine, thumbnails: Rc<Thumbnails>) -> gtk::SignalListItemFactory {
@@ -184,7 +186,7 @@ pub fn factory(engine: Engine, thumbnails: Rc<Thumbnails>) -> gtk::SignalListIte
         let Some(percent) = overlay.last_child().and_downcast::<gtk::Label>() else { return };
         let path = result.path();
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let folder = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
+        let folder = path.parent().map(|p| crate::portal::host_path(p).display().to_string()).unwrap_or_default();
         overlay.set_tooltip_text(Some(&format!("{name}\n{folder}")));
         let label = if let Some(p) = result.percent() {
             percent.set_label(&gettext("%d%%").replace("%d", &p.to_string()).replace("%%", "%"));

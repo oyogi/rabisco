@@ -9,7 +9,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext};
 use gtk::{gdk, gio, glib};
-use rabisco_core::RgbImage;
+use rabisco_core::{RgbImage, RgbaImage};
 use rabisco_library::{Found, Request};
 
 use crate::canvas::{INK, SketchCanvas, Tool};
@@ -19,8 +19,8 @@ use crate::results::{self, ResultObject, Thumbnails};
 const RESULTS: usize = 120;
 /// quiet time after the last stroke or keystroke before searching.
 const DEBOUNCE: Duration = Duration::from_millis(120);
-/// idle time after which the encoders' memory goes back to the system.
-const UNLOAD_AFTER: Duration = Duration::from_secs(90);
+/// characters the description takes: the encoder reads about 60 words.
+const LONGEST_TEXT: i32 = 500;
 
 /// At most one window search runs at a time. Changes invalidate its results
 /// immediately, but queue a replacement only once the input settles.
@@ -148,10 +148,10 @@ mod imp {
         pub scope: RefCell<Option<PathBuf>>,
         pub example: RefCell<Option<Example>>,
         pub debounce: RefCell<Option<glib::SourceId>>,
-        pub unload: RefCell<Option<glib::SourceId>>,
         pub(super) search: RefCell<SearchState>,
+        /// the query changed since results were last shown.
+        pub new_query: Cell<bool>,
         pub example_generation: Cell<u64>,
-        pub refresh_generation: Cell<u64>,
         pub indexed_at: Cell<Option<Instant>>,
         pub custom_color: Cell<Option<[u8; 3]>>,
         pub custom_css: gtk::CssProvider,
@@ -190,7 +190,8 @@ mod imp {
             // pictures added while rabisco was in the background are picked up
             // when the window is used again
             obj.connect_is_active_notify(|win| {
-                if win.is_active() && win.imp().indexed_at.get().is_some_and(|t| t.elapsed() > STALE_AFTER) {
+                let stale = win.imp().indexed_at.get().is_some_and(|t| t.elapsed() > STALE_AFTER);
+                if win.is_active() && stale && win.engine().is_some_and(|e| !e.is_indexing()) {
                     win.refresh_index();
                 }
             });
@@ -242,13 +243,21 @@ impl Window {
             self,
             move |_, position| {
                 if let Some(result) = win.result_at(position) {
-                    win.open_uri(&result.uri());
+                    win.launch(&result.uri(), false);
                 }
             }
         ));
         imp.results.replace(Some(store));
         imp.description.set_sensitive(engine.has_text());
         imp.engine.replace(Some(engine.clone()));
+        on_events(
+            engine.events(),
+            glib::clone!(
+                #[weak(rename_to = win)]
+                self,
+                move |event| win.on_indexing(event)
+            ),
+        );
         self.refresh_index();
     }
 
@@ -341,11 +350,8 @@ impl Window {
                     win.set_scope((!path.is_empty()).then(|| PathBuf::from(path)));
                 })
                 .build(),
-            with_uri("open-result", Self::open_uri),
-            with_uri("show-result", |w, uri| {
-                let launcher = gtk::FileLauncher::new(Some(&gio::File::for_uri(uri)));
-                launcher.open_containing_folder(Some(w), gio::Cancellable::NONE, |_| {});
-            }),
+            with_uri("open-result", |w, uri| w.launch(uri, false)),
+            with_uri("show-result", |w, uri| w.launch(uri, true)),
             with_uri("copy-result", |w, uri| {
                 let files = gdk::FileList::from_array(&[gio::File::for_uri(uri)]);
                 w.clipboard().set_content(Some(&gdk::ContentProvider::for_value(&files.to_value()))).ok();
@@ -362,9 +368,11 @@ impl Window {
 
     fn update_history_actions(&self) {
         let canvas = &self.imp().canvas;
+        // a picture hides the drawing, which nothing may change unseen
+        let drawing = self.imp().example.borrow().is_none();
         let enable = |name: &str, on: bool| {
             if let Some(a) = self.lookup_action(name).and_downcast::<gio::SimpleAction>() {
-                a.set_enabled(on);
+                a.set_enabled(on && drawing);
             }
         };
         enable("undo", canvas.can_undo());
@@ -505,6 +513,9 @@ impl Window {
                 win.schedule_search();
             }
         ));
+        if let Some(text) = imp.description.delegate().and_downcast::<gtk::Text>() {
+            text.set_max_length(LONGEST_TEXT);
+        }
         // SearchEntry's search-changed signal adds a second delay.
         imp.description.connect_changed(glib::clone!(
             #[weak(rename_to = win)]
@@ -580,6 +591,7 @@ impl Window {
 
     fn schedule_search(&self) {
         let imp = self.imp();
+        imp.new_query.set(true);
         imp.search.borrow_mut().invalidate();
         if let Some(id) = imp.debounce.take() {
             id.remove();
@@ -596,6 +608,12 @@ impl Window {
             ),
         );
         imp.debounce.replace(Some(id));
+    }
+
+    /// searches for something else, so the results start from the top.
+    fn search_anew(&self) {
+        self.imp().new_query.set(true);
+        self.search();
     }
 
     fn search(&self) {
@@ -617,9 +635,6 @@ impl Window {
         if !imp.search.borrow_mut().start() {
             return;
         }
-        if let Some(id) = imp.unload.take() {
-            id.remove();
-        }
         let (example, example_path) =
             imp.example.borrow().as_ref().map_or((None, None), |e| (Some(e.image.clone()), e.path.clone()));
         let drawing = if example.is_some() { None } else { imp.canvas.drawing() };
@@ -636,7 +651,6 @@ impl Window {
             async move {
                 let found = engine.search(request, drawing, RESULTS + 1).await;
                 let state = win.imp().search.take();
-                win.schedule_unload();
                 match state {
                     SearchState::Queued => win.search(),
                     SearchState::Running => match found {
@@ -668,7 +682,8 @@ impl Window {
             _ => "empty",
         };
         imp.results_stack.set_visible_child_name(page);
-        if !items.is_empty() {
+        // the same query again, after indexing, keeps its place
+        if imp.new_query.take() && !items.is_empty() {
             imp.grid.scroll_to(0, gtk::ListScrollFlags::NONE, None);
         }
     }
@@ -679,29 +694,33 @@ impl Window {
         imp.results_stack.set_visible_child_name("error");
     }
 
-    fn schedule_unload(&self) {
-        let imp = self.imp();
-        if let Some(id) = imp.unload.take() {
-            id.remove();
-        }
-        let id = glib::timeout_add_local_once(
-            UNLOAD_AFTER,
-            glib::clone!(
-                #[weak(rename_to = win)]
-                self,
-                move || {
-                    win.imp().unload.take();
-                    if let Some(engine) = win.engine() {
-                        drop(gio::spawn_blocking(move || engine.unload()));
-                    }
+    /// opens a result, or its folder in files. says when it cannot: the picture
+    /// may be gone since it was indexed.
+    fn launch(&self, uri: &str, in_files: bool) {
+        let file = gio::File::for_uri(uri);
+        let unreadable = gettext("This picture cannot be opened");
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = win)]
+            self,
+            async move {
+                let launcher = gtk::FileLauncher::new(Some(&file));
+                let (flags, priority) = (gio::FileQueryInfoFlags::NONE, glib::Priority::DEFAULT);
+                let opened = match file.query_info_future("standard::type", flags, priority).await {
+                    Ok(_) if in_files => launcher.open_containing_folder_future(Some(&win)).await,
+                    Ok(_) => launcher.launch_future(Some(&win)).await,
+                    Err(e) => Err(e),
+                };
+                if let Err(e) = opened
+                    && !e.matches(gtk::DialogError::Dismissed)
+                    && !e.matches(gtk::DialogError::Cancelled)
+                {
+                    win.toast(&unreadable);
+                    // what is gone leaves the results: a folder at once, a file once noticed
+                    win.search();
+                    win.refresh_index();
                 }
-            ),
-        );
-        imp.unload.replace(Some(id));
-    }
-
-    fn open_uri(&self, uri: &str) {
-        gtk::FileLauncher::new(Some(&gio::File::for_uri(uri))).launch(Some(self), gio::Cancellable::NONE, |_| {});
+            }
+        ));
     }
 
     fn toast(&self, message: &str) {
@@ -762,14 +781,19 @@ impl Window {
     pub fn set_example_texture(&self, texture: gdk::Texture) {
         let generation = self.next_example();
         let name = gettext("Pasted picture");
-        let source = texture.clone();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = win)]
             self,
             async move {
-                let Ok(image) = gio::spawn_blocking(move || rgb_of_texture(&source)).await else { return };
-                if win.imp().example_generation.get() == generation {
-                    win.show_example(Example { path: None, image }, &texture, &name);
+                let pasted = gio::spawn_blocking(move || {
+                    let image = on_paper(&texture)?;
+                    let shown = results::memory_texture(&image);
+                    Some((rabisco_library::decode::shrink(image), shown))
+                });
+                if let Ok(Some((image, shown))) = pasted.await
+                    && win.imp().example_generation.get() == generation
+                {
+                    win.show_example(Example { path: None, image }, &shown, &name);
                 }
             }
         ));
@@ -784,7 +808,8 @@ impl Window {
         imp.example_label.set_label(name);
         imp.example.replace(Some(example));
         imp.query_stack.set_visible_child_name("picture");
-        self.search();
+        self.update_history_actions();
+        self.search_anew();
     }
 
     fn clear_example(&self) {
@@ -793,7 +818,8 @@ impl Window {
         imp.example.take();
         imp.example_picture.set_paintable(None::<&gdk::Paintable>);
         imp.query_stack.set_visible_child_name("sketch");
-        self.search();
+        self.update_history_actions();
+        self.search_anew();
     }
 
     fn open_picture(&self) {
@@ -875,7 +901,7 @@ impl Window {
         {
             self.refresh_index();
         }
-        self.search();
+        self.search_anew();
     }
 
     fn update_scope(&self) {
@@ -985,29 +1011,15 @@ impl Window {
         {
             roots.push(scope);
         }
-        let first_run = self.count(&engine) == 0;
-        let generation = self.imp().refresh_generation.get() + 1;
-        self.imp().refresh_generation.set(generation);
-        let events = engine.refresh(roots);
-        if first_run {
+        if self.count(&engine) == 0 {
             self.imp().results_stack.set_visible_child_name("first-run");
         }
-        on_events(
-            events,
-            glib::clone!(
-                #[weak(rename_to = win)]
-                self,
-                move |event| {
-                    if win.imp().refresh_generation.get() == generation {
-                        win.on_indexing(event, first_run);
-                    }
-                }
-            ),
-        );
+        engine.refresh(roots);
     }
 
-    fn on_indexing(&self, event: Indexing, first_run: bool) {
+    fn on_indexing(&self, event: Indexing) {
         let imp = self.imp();
+        let Some(engine) = self.engine() else { return };
         match event {
             Indexing::Progress(p) if p.total > 0 => {
                 imp.progress_revealer.set_reveal_child(true);
@@ -1019,19 +1031,24 @@ impl Window {
             Indexing::Progress(_) => {}
             Indexing::Done(result) => {
                 imp.indexed_at.set(Some(Instant::now()));
-                imp.progress_revealer.set_reveal_child(false);
-                imp.title_widget.set_subtitle("");
+                if !engine.is_indexing() {
+                    imp.progress_revealer.set_reveal_child(false);
+                    imp.title_widget.set_subtitle("");
+                }
+                let first_run = imp.results_stack.visible_child_name().as_deref() == Some("first-run");
                 match result {
                     Ok(stats) => {
                         // with no pictures left the page itself says so, and offers a folder
-                        let n = self.engine().map_or(0, |e| self.count(&e));
-                        if (first_run || stats.described > 0) && n > 0 {
+                        let n = self.count(&engine);
+                        if stats.described > 0 && n > 0 {
                             let text = ngettext("%d picture ready to search", "%d pictures ready to search", n as u32)
                                 .replace("%d", &n.to_string());
                             self.toast(&text);
                         }
                         // new pictures may match, removed ones must go
-                        self.search();
+                        if first_run || stats.described > 0 || stats.removed > 0 {
+                            self.search();
+                        }
                     }
                     Err(e) => {
                         let message = gettext("Indexing failed: %s").replace("%s", &e);
@@ -1081,42 +1098,41 @@ fn folder_name(path: &Path) -> String {
 
 /// a sharp, upright copy of a picture for the query pane (the search itself uses a smaller one).
 fn display_texture(path: &Path) -> Option<gdk::Texture> {
-    let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(path, 1600, 1600, true).ok()?;
-    let pixbuf = pixbuf.apply_embedded_orientation().unwrap_or(pixbuf);
-    let format = if pixbuf.has_alpha() { gdk::MemoryFormat::R8g8b8a8 } else { gdk::MemoryFormat::R8g8b8 };
-    let texture = gdk::MemoryTexture::new(
-        pixbuf.width(),
-        pixbuf.height(),
-        format,
-        &pixbuf.read_pixel_bytes(),
-        pixbuf.rowstride() as usize,
-    );
+    use gtk::gdk_pixbuf::{InterpType, Pixbuf};
+    let mut pixbuf = Pixbuf::from_file_at_scale(path, 1600, 1600, true).ok()?;
+    pixbuf = pixbuf.apply_embedded_orientation().unwrap_or(pixbuf);
+    let (w, h) = (pixbuf.width(), pixbuf.height());
+    if pixbuf.has_alpha() {
+        pixbuf = pixbuf.composite_color_simple(w, h, InterpType::Nearest, 255, 8, 0xff_ffff, 0xff_ffff)?;
+    }
+    let bytes = pixbuf.read_pixel_bytes();
+    let texture = gdk::MemoryTexture::new(w, h, gdk::MemoryFormat::R8g8b8, &bytes, pixbuf.rowstride() as usize);
     Some(texture.upcast())
 }
 
-/// the texture as the engine wants a picture: rgb, shortest side about 256 px.
-fn rgb_of_texture(texture: &gdk::Texture) -> RgbImage {
+/// the texture over white, where the engine puts anything transparent.
+fn on_paper(texture: &gdk::Texture) -> Option<RgbImage> {
     let (w, h) = (texture.width() as u32, texture.height() as u32);
     let mut downloader = gdk::TextureDownloader::new(texture);
-    downloader.set_format(gdk::MemoryFormat::R8g8b8);
+    downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
     let (bytes, stride) = downloader.download_bytes();
-    let mut data = Vec::with_capacity((w * h * 3) as usize);
+    let mut data = Vec::with_capacity(w as usize * h as usize * 4);
     for row in bytes.chunks(stride).take(h as usize) {
-        data.extend_from_slice(&row[..w as usize * 3]);
+        data.extend_from_slice(&row[..w as usize * 4]);
     }
-    let image = RgbImage::from_raw(w, h, data).unwrap_or_else(|| RgbImage::filled(1, 1, [255; 3]));
-    let shortest = w.min(h).max(1);
-    if shortest <= 256 {
-        return image;
-    }
-    let (nw, nh) = ((w * 256).div_ceil(shortest), (h * 256).div_ceil(shortest));
-    let data = image.resample(nw, nh).iter().map(|&v| v.round() as u8).collect();
-    RgbImage::from_raw(nw, nh, data).unwrap_or(image)
+    Some(RgbaImage::from_raw(w, h, data)?.on_paper())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::SearchState;
+    use super::*;
+
+    #[test]
+    fn a_pasted_drawing_without_background_lies_on_white() {
+        let ink = glib::Bytes::from_static(&[0, 0, 0, 0, 10, 20, 30, 255]);
+        let texture = gdk::MemoryTexture::new(2, 1, gdk::MemoryFormat::R8g8b8a8, &ink, 8);
+        assert_eq!(on_paper(texture.upcast_ref()).unwrap().as_raw(), [255, 255, 255, 10, 20, 30]);
+    }
 
     #[test]
     fn a_busy_window_runs_only_the_latest_settled_input() {

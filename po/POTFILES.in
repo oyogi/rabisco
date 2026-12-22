@@ -8,6 +8,7 @@ crates/rabisco-gnome/ui/shortcuts-dialog.blp
 crates/rabisco-gnome/ui/welcome-dialog.blp
 crates/rabisco-gnome/src/application.rs
 crates/rabisco-gnome/src/canvas.rs
+crates/rabisco-gnome/src/engine.rs
 crates/rabisco-gnome/src/files.rs
 crates/rabisco-gnome/src/preferences.rs
 crates/rabisco-gnome/src/results.rs

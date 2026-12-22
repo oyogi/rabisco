@@ -2,9 +2,11 @@
 //! background indexing that never blocks the main loop.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::Duration;
 
+use gettextrs::gettext;
 use gtk::{gio, glib};
 use rabisco_core::RgbImage;
 use rabisco_library::decode::Decoded;
@@ -12,6 +14,11 @@ use rabisco_library::{Found, Library, Progress, Request, Stats, xdg};
 use rabisco_model::Model;
 
 use crate::canvas::Drawing;
+
+/// idle time after which the encoders' memory goes back to the system.
+const UNLOAD_AFTER: Duration = Duration::from_secs(90);
+/// how long closing may wait for the pictures described so far to be saved.
+const SAVE_WITHIN: Duration = Duration::from_secs(10);
 
 #[derive(Debug)]
 pub enum Indexing {
@@ -24,12 +31,16 @@ struct Inner {
     model: Model,
     model_dir: PathBuf,
     indexing: Mutex<IndexQueue>,
+    /// signalled when no run is left.
+    idle: Condvar,
+    closing: AtomicBool,
+    listener: Mutex<Option<async_channel::Sender<Indexing>>>,
+    unload: Mutex<Option<glib::SourceId>>,
 }
 
 struct Refresh {
     roots: Vec<PathBuf>,
     forgotten: Vec<PathBuf>,
-    events: async_channel::Sender<Indexing>,
 }
 
 #[derive(Default)]
@@ -41,8 +52,8 @@ struct IndexQueue {
 
 impl IndexQueue {
     /// Keep the newest folder selection, including removals made while busy.
-    fn submit(&mut self, roots: Vec<PathBuf>, events: async_channel::Sender<Indexing>) -> Option<Refresh> {
-        self.pending = Some(Refresh { roots, forgotten: Vec::new(), events });
+    fn submit(&mut self, roots: Vec<PathBuf>) -> Option<Refresh> {
+        self.pending = Some(Refresh { roots, forgotten: Vec::new() });
         if self.running { None } else { self.next() }
     }
 
@@ -82,13 +93,27 @@ fn yield_to_desktop() {
 impl Engine {
     pub fn open() -> Result<Self, String> {
         let model_dir = xdg::model_dir(rabisco_library::DEFAULT_MODEL)
-            .ok_or_else(|| "The image model is not installed.".to_owned())?;
+            .ok_or_else(|| gettext("The image model is not installed."))?;
         // interactive queries use a few threads, and indexing gets its own model.
         let model = Model::open(&model_dir, threads().min(4)).map_err(|e| e.to_string())?;
         let library = Library::open(xdg::cache_dir(), Some(xdg::thumbnails_dir()))
             .map_err(|e| e.to_string())?
+            .with_host_paths(crate::portal::host_path)
             .with_decoder(Box::new(decode_with_gnome));
-        Ok(Self(Arc::new(Inner { library, model, model_dir, indexing: Mutex::default() })))
+        Ok(Self(Arc::new(Inner {
+            library,
+            model,
+            model_dir,
+            indexing: Mutex::default(),
+            idle: Condvar::new(),
+            closing: AtomicBool::new(false),
+            listener: Mutex::default(),
+            unload: Mutex::default(),
+        })))
+    }
+
+    fn queue(&self) -> MutexGuard<'_, IndexQueue> {
+        self.0.indexing.lock().expect("index queue")
     }
 
     pub fn count(&self, scope: Option<&PathBuf>) -> usize {
@@ -107,24 +132,43 @@ impl Engine {
     }
 
     pub fn is_indexing(&self) -> bool {
-        self.0.indexing.lock().expect("index queue").running
+        self.queue().running
     }
 
     /// stops searching the pictures under `folder`. the next refresh drops
     /// them, so this never races an indexing run.
     pub fn forget(&self, folder: PathBuf) {
-        self.0.indexing.lock().expect("index queue").forgotten.push(folder);
+        self.queue().forgotten.push(folder);
     }
 
     pub async fn search(&self, mut request: Request, drawing: Option<Drawing>, k: usize) -> Result<Vec<Found>, String> {
+        self.unload_later(false);
         let me = self.clone();
         let folders = crate::config::folders();
-        gio::spawn_blocking(move || {
+        let found = gio::spawn_blocking(move || {
             request.sketch = drawing.map(Drawing::render);
             me.0.library.search_with_folders(&me.0.model, &request, Some(&folders), k).map_err(|e| e.to_string())
         })
         .await
-        .unwrap_or_else(|_| Err("search thread panicked".to_owned()))
+        .unwrap_or_else(|_| Err("search thread panicked".to_owned()));
+        self.unload_later(true);
+        found
+    }
+
+    /// (re)starts the wait after which the inference sessions give their memory
+    /// back, whoever searched: the window or the shell. they reload on use.
+    fn unload_later(&self, start: bool) {
+        let mut timer = self.0.unload.lock().expect("unload timer");
+        if let Some(id) = timer.take() {
+            id.remove();
+        }
+        if start {
+            let me = self.clone();
+            *timer = Some(glib::timeout_add_local_once(UNLOAD_AFTER, move || {
+                me.0.unload.lock().expect("unload timer").take();
+                drop(gio::spawn_blocking(move || me.0.model.unload()));
+            }));
+        }
     }
 
     /// Decode on a worker so the caller can also resize off the main loop.
@@ -132,23 +176,23 @@ impl Engine {
         self.0.library.preview(path).ok()
     }
 
-    /// releases the inference sessions (they reload on the next search) and
-    /// hands the freed memory back to the system.
-    pub fn unload(&self) {
-        self.0.model.unload();
-        // glibc keeps freed blocks in its heap until asked to trim them.
-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
-        // SAFETY: malloc_trim only returns unused pages and is thread-safe.
-        unsafe {
-            libc::malloc_trim(0);
+    /// what indexing reports from now on, whichever request started it. only the
+    /// last caller hears it.
+    pub fn events(&self) -> async_channel::Receiver<Indexing> {
+        let (tx, rx) = async_channel::unbounded();
+        self.0.listener.lock().expect("listener").replace(tx);
+        rx
+    }
+
+    fn report(&self, event: Indexing) {
+        if let Some(listener) = &*self.0.listener.lock().expect("listener") {
+            let _ = listener.send_blocking(event);
         }
-        tracing::debug!("encoders unloaded");
     }
 
     /// Index in the background. A new request during a scan gets the next turn.
-    pub fn refresh(&self, roots: Vec<PathBuf>) -> async_channel::Receiver<Indexing> {
-        let (tx, rx) = async_channel::unbounded();
-        let Some(mut job) = self.0.indexing.lock().expect("index queue").submit(roots, tx) else { return rx };
+    pub fn refresh(&self, roots: Vec<PathBuf>) {
+        let Some(mut job) = self.queue().submit(roots) else { return };
         let me = self.clone();
         std::thread::Builder::new()
             .name("rabisco-index".into())
@@ -156,20 +200,30 @@ impl Engine {
                 yield_to_desktop();
                 loop {
                     let result = me.index(&job);
-                    let next = me.0.indexing.lock().expect("index queue").next();
-                    let _ = job.events.send_blocking(Indexing::Done(result));
+                    let next = me.queue().next();
+                    me.report(Indexing::Done(result));
                     let Some(next) = next else { break };
                     job = next;
                 }
+                me.0.idle.notify_all();
+                rabisco_model::release_memory();
             })
             .expect("spawn indexing thread");
-        rx
+    }
+
+    /// stops indexing and waits until the pictures described so far are saved.
+    pub fn close(&self) {
+        self.0.closing.store(true, Ordering::Relaxed);
+        drop(self.0.idle.wait_timeout_while(self.queue(), SAVE_WITHIN, |queue| queue.running));
     }
 
     fn index(&self, job: &Refresh) -> Result<Stats, String> {
         let mut dropped = 0;
         for folder in &job.forgotten {
             dropped += self.0.library.forget(folder, &job.roots).map_err(|e| e.to_string())?;
+        }
+        if self.0.closing.load(Ordering::Relaxed) {
+            return Ok(Stats::default());
         }
         // A separate model keeps interactive queries independent of indexing.
         let model = Model::open(&self.0.model_dir, threads()).map_err(|e| e.to_string())?;
@@ -179,11 +233,9 @@ impl Engine {
             .start_handler(|_| yield_to_desktop())
             .build()
             .map_err(|e| e.to_string())?;
-        let progress = |p: Progress| {
-            let _ = job.events.send_blocking(Indexing::Progress(p));
-        };
+        let progress = |p: Progress| self.report(Indexing::Progress(p));
         let mut stats = pool
-            .install(|| self.0.library.refresh(&model, &job.roots, &progress, &AtomicBool::new(false)))
+            .install(|| self.0.library.refresh(&model, &job.roots, &progress, &self.0.closing))
             .map_err(|e| e.to_string())?;
         stats.removed += dropped;
         Ok(stats)
@@ -240,12 +292,11 @@ mod tests {
     #[test]
     fn a_busy_indexer_keeps_the_latest_selection_and_all_removals() {
         let mut queue = IndexQueue::default();
-        let (tx, _rx) = async_channel::unbounded();
-        let first = queue.submit(vec!["/a".into()], tx.clone()).unwrap();
+        let first = queue.submit(vec!["/a".into()]).unwrap();
         queue.forgotten.push("/a".into());
-        assert!(queue.submit(vec!["/b".into()], tx.clone()).is_none());
+        assert!(queue.submit(vec!["/b".into()]).is_none());
         queue.forgotten.push("/b".into());
-        assert!(queue.submit(vec!["/c".into()], tx).is_none());
+        assert!(queue.submit(vec!["/c".into()]).is_none());
         assert_eq!(first.forgotten, Vec::<PathBuf>::new());
         let next = queue.next().unwrap();
         assert_eq!(next.roots, [PathBuf::from("/c")]);

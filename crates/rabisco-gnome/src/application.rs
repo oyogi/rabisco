@@ -49,6 +49,20 @@ mod imp {
             first_launch(&window);
         }
 
+        fn shutdown(&self) {
+            self.parent_shutdown();
+            if let Some(Ok(engine)) = self.engine.get()
+                && engine.is_indexing()
+            {
+                // the window leaves the screen now, not once everything is saved
+                if let Some(display) = gtk::gdk::Display::default() {
+                    display.flush();
+                }
+                self.obj().release_name();
+                engine.close();
+            }
+        }
+
         /// folders set where to search, pictures start a "more like this" search.
         fn open(&self, files: &[gio::File], _hint: &str) {
             let window = self.obj().main_window();
@@ -109,8 +123,24 @@ impl Application {
         self.active_window().and_downcast().unwrap_or_else(|| Window::new(self))
     }
 
+    /// opening the app again now starts a new one, while this one ends.
+    fn release_name(&self) {
+        let (bus, path) = ("org.freedesktop.DBus", "/org/freedesktop/DBus");
+        if let Some(connection) = self.dbus_connection() {
+            let name = (APP_ID,).to_variant();
+            let (flags, cancel) = (gio::DBusCallFlags::NONE, gio::Cancellable::NONE);
+            let _ = connection.call_sync(Some(bus), path, bus, "ReleaseName", Some(&name), None, flags, 1000, cancel);
+        }
+    }
+
     fn setup_actions(&self) {
-        let quit = gio::ActionEntry::builder("quit").activate(|app: &Self, _, _| app.quit()).build();
+        let quit = gio::ActionEntry::builder("quit")
+            .activate(|app: &Self, _, _| {
+                // a window that closes saves its size
+                app.windows().iter().for_each(GtkWindowExt::close);
+                app.quit();
+            })
+            .build();
         let about = gio::ActionEntry::builder("about")
             .activate(|app: &Self, _, _| {
                 if !app.has_dialog() {
