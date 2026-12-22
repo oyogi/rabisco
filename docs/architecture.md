@@ -77,8 +77,8 @@ results and runs only the latest settled query.
 
 Each interactive encoder remembers its last input. Editing the description
 can reuse the picture vector and drawing can reuse the text vector. Pictures
-larger than 1 MiB bypass this cache. After 90 seconds without a window search,
-the app unloads the encoders and clears both entries.
+larger than 1 MiB bypass this cache. After 90 seconds without a search, the app
+and the MCP server unload the encoders and clear both entries.
 
 ## Indexing
 
@@ -87,13 +87,18 @@ the app unloads the encoders and clears both entries.
 *Figure 5. Incremental indexing and checkpoints. Source: Yogi Nam and Codex (2026).*
 
 The app indexes at low priority using a separate model. It tries desktop
-thumbnails first. Large decodes share a 24-megapixel budget. A larger picture
-can run alone. During a long scan, checkpoints make partial results available.
+thumbnails first. Decodes at full size share a 192 MB budget. A larger picture
+runs alone, and one that needs more than 600 MB is skipped.
+
+During a long scan, checkpoints make partial results available. Each rewrites
+the index, so the next one waits for 10% of new pictures. Closing the app saves
+what it has described.
 
 Writers lock the cache directory and reload the latest snapshot before scanning.
 An unchanged private index stays in place. A pending scan uses the latest
 folder selection and keeps track of every removal. Readers can keep using
-their previous snapshot throughout the update.
+their previous snapshot throughout the update. When a folder is not there, as
+with an unplugged drive, its pictures stay in the index and out of the results.
 
 ## Index file
 

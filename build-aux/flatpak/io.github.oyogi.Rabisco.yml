@@ -12,7 +12,7 @@ finish-args:
   - --device=dri
   # the pictures folder is indexed read-only, other folders come through the file chooser portal
   - --filesystem=xdg-pictures:ro
-  # reusing the desktop's thumbnails makes indexing several times faster
+  # reusing the desktop's thumbnails indexes png and avif photos in a third to half less time
   - --filesystem=xdg-cache/thumbnails:ro
   # only where gnome files loads the user's extensions: rabisco adds its menu items there when asked
   - --filesystem=xdg-data/nautilus-python/extensions:create

@@ -147,7 +147,9 @@ gave the same test scores with the full and compact tables.
 | Peak memory, GNOME app: sketch / sketch + text | 330 MB / 434 MB |
 | GNOME app 90 s after the last search (encoders unloaded) | 149 MB |
 | Indexing, cold (no desktop thumbnails) | 7 to 11 pictures/s |
-| Peak memory while indexing: 300 photos / 48 of 12 to 24 MP, mostly PNG | 365 MB / 674 MB |
+| Indexing 12 MP PNG without / with desktop thumbnails | 6 / 10 pictures/s |
+| Indexing 12 MP AVIF without / with desktop thumbnails | 4 / 8 pictures/s |
+| Peak memory, GNOME app indexing 300 photos / 48 of 12 to 24 MP, mostly PNG | 415 MB / 562 MB |
 
 *Table 6. Cost on an Intel Core i5-1335U (15 W). Source: Yogi Nam (2026).*
 

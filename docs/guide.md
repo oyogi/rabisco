@@ -27,7 +27,8 @@ in just one folder, use **Where to Search** in the top left.
 - **Sketch.** Use the pen for outlines and the brush for colours. The eraser
   removes whole strokes. Leave the parts you can't remember blank.
 - **Describe.** Type a few words in your language. Try “a dog on the beach”.
-  You can add words to a drawing or photo, too.
+  You can add words to a drawing or photo, too. A description holds up to 500
+  characters.
 - **Start with a picture.** Drop it into the window, paste a screenshot or
   press <kbd>Ctrl</kbd>+<kbd>O</kbd>. The percentages compare each result with
   the original. Adding text switches to a combined ranking without percentages.
@@ -109,13 +110,17 @@ Animated pictures are indexed as still images. The Flatpak uses GNOME's image
 loaders for HEIF, AVIF, JPEG XL, OpenEXR, QOI and XPM. The standalone Rust
 command-line tool needs desktop thumbnails for those formats.
 
+Rabisco skips pictures above 200 megapixels, pictures that need more than
+600 MB of memory to open and rare variants such as G3 fax TIFF.
+
 ## Privacy
 
 The Flatpak has no network access. It reads Pictures and the desktop thumbnail
 cache. It can also read folders you grant it access to.
 
 The window and Activities search your selected folders by default. A folder
-opened for a single search can stay in the index. The [command line](architecture.md#command-line)
+opened for a single search can stay in the index, and so do the pictures of an
+unplugged drive until you remove its folder. The [command line](architecture.md#command-line)
 and [MCP](architecture.md#agents) search the entire index by default. An agent
 you connect receives file paths and scores. Check its privacy settings first.
 

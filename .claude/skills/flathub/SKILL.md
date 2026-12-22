@@ -23,7 +23,7 @@ The first build compiles ONNX Runtime and its twelve dependencies from source
 | Sandbox | Why |
 |---------|-----|
 | `xdg-pictures:ro` | the default indexed folder |
-| `xdg-cache/thumbnails:ro` | reuses the desktop's thumbnails, so indexing is several times faster |
+| `xdg-cache/thumbnails:ro` | reuses the desktop's thumbnails, so PNG and AVIF photos take a third to half less time to index |
 | no network | the model ships inside the app |
 | `xdg-data/nautilus-python/extensions:create` | the app writes its GNOME Files extension there when the user turns it on (Preferences or the tour), and nothing else in the data folder |
 
