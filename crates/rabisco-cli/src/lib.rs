@@ -15,8 +15,10 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use rabisco_core::{RgbaImage, Sketch};
+use rabisco_library::thumbnails::file_uri;
 use rabisco_library::{Library, Progress, Request, Weights, xdg};
 use rabisco_model::Model;
+use serde_json::{Value, json};
 
 #[derive(Parser)]
 #[command(
@@ -176,7 +178,8 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
             let mut out = std::io::stdout().lock();
             for f in &found {
                 if json {
-                    let line = serde_json::json!({ "path": f.path, "score": f.score, "similarity": f.similarity });
+                    let mut line = result_json(&f.path, f.score);
+                    line["similarity"] = json!(f.similarity);
                     writeln!(out, "{line}")?;
                 } else if let Some(s) = f.similarity {
                     writeln!(out, "{:>5.0}%  {}", s * 100.0, f.path.display())?;
@@ -202,6 +205,16 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// one result. json text is unicode but file names are bytes, so a name that
+/// does not fit also gets the `uri` that opens it.
+fn result_json(path: &Path, score: f32) -> Value {
+    let mut result = json!({ "path": path.to_string_lossy(), "score": score });
+    if path.to_str().is_none() {
+        result["uri"] = json!(file_uri(path));
+    }
+    result
 }
 
 /// a sketch from a vector `.json` file or a drawing on white paper.

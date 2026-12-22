@@ -140,7 +140,8 @@ flatpak run io.github.oyogi.Rabisco search --like ~/Pictures/photo.jpg
 
 The first command refreshes Pictures. Searches cover the entire index by
 default. Use `--in` to limit the folder, `-n` for the number of matches and
-`--json` for one JSON object per result. Run `flatpak run io.github.oyogi.Rabisco search --help`
+`--json` for one JSON object per result, with a `uri` if the file name is not
+valid UTF-8. Run `flatpak run io.github.oyogi.Rabisco search --help`
 for all options.
 
 ## Agents

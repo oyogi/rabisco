@@ -239,7 +239,7 @@ fn absolute_path(key: &str, value: &Value) -> Result<PathBuf, String> {
 }
 
 fn hit_json(hit: &Hit) -> Value {
-    let mut value = json!({ "path": hit.path, "score": hit.score });
+    let mut value = crate::result_json(&hit.path, hit.score);
     if let Some(similarity) = hit.similarity {
         value["similarity"] = json!(similarity);
     }
@@ -316,6 +316,7 @@ fn tool() -> Value {
                         "type": "object",
                         "properties": {
                             "path": { "type": "string" },
+                            "uri": { "type": "string", "description": "Opens the file; only when its name is not valid Unicode." },
                             "score": { "type": "number", "description": "Higher is better; compare within one search only." },
                             "similarity": {
                                 "type": "number",
@@ -390,6 +391,9 @@ impl Searcher for LibrarySearcher {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
     use super::*;
 
     /// remembers queries and answers with fixed hits, or fails.
@@ -408,6 +412,7 @@ mod tests {
             Ok(vec![
                 Hit { path: "/p/beach.jpg".into(), score: 2.5, similarity: Some(0.75) },
                 Hit { path: "/p/cat.png".into(), score: 1.0, similarity: None },
+                Hit { path: OsStr::from_bytes(b"/p/caf\xe9.jpg").into(), score: 0.5, similarity: None },
             ])
         }
     }
@@ -515,6 +520,16 @@ mod tests {
         assert_eq!(&text, structured);
         let expected = Query { text: Some("at the beach".into()), folder: Some("/p".into()), n: 2, ..Query::default() };
         assert_eq!(server.searcher.queries, [expected]);
+    }
+
+    #[test]
+    fn a_name_that_is_not_unicode_comes_back_with_its_address() {
+        let mut server = Server::new(Fake::default());
+        let result = call(&mut server, &json!({ "text": "coffee" }));
+        let results = &result["structuredContent"]["results"];
+        assert_eq!(results[2]["path"], "/p/caf\u{fffd}.jpg");
+        assert_eq!(results[2]["uri"], "file:///p/caf%E9.jpg");
+        assert!(results[0].get("uri").is_none());
     }
 
     #[test]
