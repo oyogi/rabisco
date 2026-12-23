@@ -106,7 +106,7 @@ with an unplugged drive, its pictures stay in the index and out of the results.
 |---|---|---:|
 | Header | Magic `RABISCO\0`, version, layout, model ID and offsets | Shared |
 | Sorted paths | `u64` offsets and raw bytes | Path length + 8 B |
-| Metadata | Modification time, size, width and height | 24 B |
+| Metadata | Modification time (seconds and nanoseconds), size, width and height | 32 B |
 | Subject | 768 signed bytes and a 32-bit scale | 772 B |
 | Shape | 96 × `u64` | 768 B |
 | Colour | 432 × `u8` | 432 B |
@@ -116,6 +116,11 @@ with an unplugged drive, its pictures stay in the index and out of the results.
 The [index reader](../crates/rabisco-core/src/index.rs) checks the header,
 layout and bounds before exposing the 64-byte-aligned columns. Writers sync
 a private temporary file, then rename it over the previous file.
+
+Version 2 records subsecond edits. Version 1 indexes remain searchable. The
+first refresh describes each available picture again, since the old timestamp
+only records whole seconds. Entries on disconnected drives keep their old
+descriptors until the drives return.
 
 ## Deployment
 

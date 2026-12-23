@@ -5,6 +5,7 @@
 
 use std::fs::File;
 use std::io::BufReader;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use rabisco_core::RgbImage;
@@ -44,11 +45,21 @@ fn candidates(cache: &Path, path: &Path) -> impl Iterator<Item = PathBuf> {
 /// loads a fresh thumbnail of `path` (modified at `mtime`), if one exists.
 #[must_use]
 pub fn load(cache: &Path, path: &Path, mtime: i64) -> Option<RgbImage> {
-    candidates(cache, path).find_map(|thumb| decode(&thumb, mtime))
+    load_at(cache, path, mtime, 0)
 }
 
-fn decode(thumb: &Path, mtime: i64) -> Option<RgbImage> {
-    let mut decoder = png::Decoder::new(BufReader::new(File::open(thumb).ok()?));
+pub(crate) fn load_at(cache: &Path, path: &Path, mtime: i64, nsec: i64) -> Option<RgbImage> {
+    candidates(cache, path).find_map(|thumb| decode(&thumb, mtime, nsec))
+}
+
+fn decode(thumb: &Path, mtime: i64, nsec: i64) -> Option<RgbImage> {
+    let file = File::open(thumb).ok()?;
+    // Thumb::MTime only records seconds. A cached PNG can predate a second edit.
+    let saved = file.metadata().ok()?;
+    if (saved.mtime(), saved.mtime_nsec()) < (mtime, nsec) {
+        return None;
+    }
+    let mut decoder = png::Decoder::new(BufReader::new(file));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
     let fresh = reader
@@ -113,8 +124,12 @@ mod tests {
         enc.set_color(png::ColorType::Rgb);
         enc.add_text_chunk("Thumb::MTime".into(), "100".into()).unwrap();
         enc.write_header().unwrap().write_image_data(&[255, 0, 0, 0, 0, 255]).unwrap();
-        assert_eq!(decode(&thumb, 100).unwrap().pixel(1, 0), [0, 0, 255]);
-        assert!(decode(&thumb, 101).is_none());
+        assert_eq!(decode(&thumb, 100, 0).unwrap().pixel(1, 0), [0, 0, 255]);
+        assert!(decode(&thumb, 101, 0).is_none());
+        let saved = std::time::UNIX_EPOCH + std::time::Duration::new(100, 200_000_000);
+        File::open(&thumb).unwrap().set_modified(saved).unwrap();
+        assert!(decode(&thumb, 100, 100_000_000).is_some());
+        assert!(decode(&thumb, 100, 880_000_000).is_none());
     }
 
     #[test]
@@ -125,6 +140,6 @@ mod tests {
         enc.set_color(png::ColorType::Rgb);
         enc.add_text_chunk("Thumb::MTime".into(), "100".into()).unwrap();
         enc.write_header().unwrap().write_image_data(&[0; 1025 * 3]).unwrap();
-        assert!(decode(&thumb, 100).is_none());
+        assert!(decode(&thumb, 100, 0).is_none());
     }
 }

@@ -16,7 +16,7 @@ use bytemuck::{Pod, Zeroable};
 use crate::{color, shape};
 
 const MAGIC: [u8; 8] = *b"RABISCO\0";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const ALIGN: usize = 64;
 const SECTIONS: usize = 7;
 
@@ -30,6 +30,17 @@ pub struct Meta {
     /// pixel dimensions of the original picture.
     pub width: u32,
     pub height: u32,
+    /// fractional part of `mtime`, or -1 until a version 1 entry is refreshed.
+    pub mtime_nsec: i64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct MetaV1 {
+    mtime: i64,
+    size: u64,
+    width: u32,
+    height: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -64,7 +75,7 @@ struct Header {
 pub enum IndexError {
     #[error("not a Rabisco index")]
     BadMagic,
-    #[error("index format v{0} is not supported (expected v{VERSION})")]
+    #[error("index format v{0} is not supported (current v{VERSION})")]
     Version(u32),
     #[error("index was built with different descriptors and must be rebuilt")]
     Layout,
@@ -78,6 +89,7 @@ pub enum IndexError {
 /// `Vec`, or bytes fetched by a web page).
 pub struct Index<B> {
     buf: B,
+    version: u32,
     dim: usize,
     count: usize,
     model: String,
@@ -118,9 +130,11 @@ impl<B: AsRef<[u8]>> Index<B> {
         if header.magic != MAGIC {
             return Err(IndexError::BadMagic);
         }
-        if header.version != VERSION {
-            return Err(IndexError::Version(header.version));
-        }
+        let meta_size = match header.version {
+            1 => size_of::<MetaV1>(),
+            VERSION => size_of::<Meta>(),
+            other => return Err(IndexError::Version(other)),
+        };
         if header.shape_words as usize != shape::WORDS || header.color_bytes as usize != color::BYTES {
             return Err(IndexError::Layout);
         }
@@ -129,7 +143,7 @@ impl<B: AsRef<[u8]>> Index<B> {
         let expected = [
             times(count.checked_add(1).ok_or(IndexError::Corrupt)?, 8)?,
             usize::MAX, // ids: variable
-            times(count, size_of::<Meta>())?,
+            times(count, meta_size)?,
             times(count, dim)?,
             times(count, 4)?,
             times(count, shape::WORDS * 8)?,
@@ -144,7 +158,7 @@ impl<B: AsRef<[u8]>> Index<B> {
         }
         let end = header.model.iter().position(|&b| b == 0).unwrap_or(32);
         let model = String::from_utf8_lossy(&header.model[..end]).into_owned();
-        let index = Self { buf, dim, count, model, sections: header.sections };
+        let index = Self { buf, version: header.version, dim, count, model, sections: header.sections };
         // id offsets must be monotonic and inside the id section.
         let offsets = index.id_offsets();
         let ids_len = index.sections[Col::Ids as usize].len;
@@ -203,6 +217,10 @@ impl<B: AsRef<[u8]>> Index<B> {
 
     #[must_use]
     pub fn meta(&self, i: usize) -> Meta {
+        if self.version == 1 {
+            let MetaV1 { mtime, size, width, height } = bytemuck::cast_slice::<u8, MetaV1>(self.col(Col::Meta))[i];
+            return Meta { mtime, size, width, height, mtime_nsec: -1 };
+        }
         bytemuck::cast_slice::<u8, Meta>(self.col(Col::Meta))[i]
     }
 
@@ -406,7 +424,8 @@ mod tests {
     fn build(ids: &[&str]) -> AlignedBytes {
         let mut b = IndexBuilder::new("test-model", 8);
         for (i, id) in ids.iter().enumerate() {
-            b.push(id.as_bytes(), Meta { mtime: i as i64, size: 10, width: 4, height: 3 }, &signature(i as u8 * 40));
+            let meta = Meta { mtime: i as i64, size: 10, width: 4, height: 3, mtime_nsec: 123_456_789 };
+            b.push(id.as_bytes(), meta, &signature(i as u8 * 40));
         }
         let mut out = Vec::new();
         b.write(&mut out).unwrap();
@@ -422,6 +441,7 @@ mod tests {
         assert_eq!(index.find(b"c.webp"), Some(2));
         assert_eq!(index.find(b"zzz"), None);
         assert_eq!(index.meta(index.find(b"b.jpg").unwrap()).mtime, 0);
+        assert_eq!(index.meta(0).mtime_nsec, 123_456_789);
         let (v, scale) = index.semantic(1);
         assert_eq!(v.len(), 8);
         assert!(scale > 0.0);
@@ -447,6 +467,28 @@ mod tests {
         let full = build(&["a", "b"]);
         let cut = AlignedBytes::copy_from(&full.as_ref()[..full.as_ref().len() - 100]);
         assert_eq!(Index::open(cut).unwrap_err(), IndexError::Corrupt);
+    }
+
+    #[test]
+    fn reads_v1_only_with_the_original_metadata_layout() {
+        let mut bytes = build(&["a"]);
+        let raw = bytemuck::cast_slice_mut::<u64, u8>(&mut bytes.words);
+        let header = bytemuck::from_bytes_mut::<Header>(&mut raw[..size_of::<Header>()]);
+        header.version = 1;
+        assert_eq!(Index::open(bytes.clone()).unwrap_err(), IndexError::Corrupt);
+
+        // one row fits in the same aligned section in both versions.
+        let raw = bytemuck::cast_slice_mut::<u64, u8>(&mut bytes.words);
+        let header = bytemuck::from_bytes_mut::<Header>(&mut raw[..size_of::<Header>()]);
+        header.sections[Col::Meta as usize].len = size_of::<MetaV1>() as u64;
+        let old = Index::open(bytes).unwrap();
+        assert_eq!(old.meta(0), Meta { mtime: 0, size: 10, width: 4, height: 3, mtime_nsec: -1 });
+        let mut builder = IndexBuilder::new("test-model", 8);
+        builder.push_existing(&old, 0);
+        let mut out = Vec::new();
+        builder.write(&mut out).unwrap();
+        let copied = Index::open(AlignedBytes::copy_from(&out)).unwrap();
+        assert_eq!(copied.meta(0), old.meta(0));
     }
 
     #[test]
