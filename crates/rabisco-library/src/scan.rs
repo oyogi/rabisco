@@ -33,7 +33,11 @@ pub fn stat(path: &Path) -> Option<Meta> {
     if !m.is_file() {
         return None;
     }
-    Some(Meta { mtime: m.mtime(), size: m.len(), width: 0, height: 0 })
+    Some(Meta { mtime: m.mtime(), mtime_nsec: m.mtime_nsec(), size: m.len(), width: 0, height: 0 })
+}
+
+pub(crate) fn unchanged(before: &Meta, now: &Meta) -> bool {
+    before.size == now.size && before.mtime == now.mtime && before.mtime_nsec == now.mtime_nsec
 }
 
 /// every picture under `roots`, skipping hidden files and folders, sorted.

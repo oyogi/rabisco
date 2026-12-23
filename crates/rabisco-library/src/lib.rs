@@ -293,7 +293,7 @@ impl Library {
                 kept[i] = true;
             }
             match previous {
-                Some((o, i)) if o.meta(i).mtime == meta.mtime && o.meta(i).size == meta.size => {
+                Some((o, i)) if scan::unchanged(&o.meta(i), &meta) => {
                     reuse.push(i);
                 }
                 _ => todo.push((path, meta)),
@@ -334,9 +334,7 @@ impl Library {
         for (n, batch) in todo.chunks(BATCH).enumerate() {
             let decoded: Vec<_> = batch
                 .par_iter()
-                .map(|(path, meta)| {
-                    (!cancel.load(Ordering::Relaxed)).then(|| (path, meta, self.load(path, meta.mtime)))
-                })
+                .map(|(path, meta)| (!cancel.load(Ordering::Relaxed)).then(|| (path, meta, self.load(path, meta))))
                 .while_some()
                 .collect();
             if cancel.load(Ordering::Relaxed) {
@@ -404,8 +402,8 @@ impl Library {
     }
 
     /// decodes a picture, preferring a fresh desktop thumbnail.
-    fn load(&self, path: &Path, mtime: i64) -> Result<decode::Decoded> {
-        let thumbnail = |cache| thumbnails::load(cache, &(self.host_path)(path), mtime);
+    fn load(&self, path: &Path, meta: &Meta) -> Result<decode::Decoded> {
+        let thumbnail = |cache| thumbnails::load_at(cache, &(self.host_path)(path), meta.mtime, meta.mtime_nsec);
         if let Some(image) = self.thumbnails.as_deref().and_then(thumbnail) {
             let (width, height) = decode::dimensions(path).unwrap_or((image.width(), image.height()));
             return Ok(decode::Decoded { image, width, height });
@@ -421,8 +419,7 @@ impl Library {
 
     /// a small upright copy of `path` for display (shortest side ≈ 256 px).
     pub fn preview(&self, path: &Path) -> Result<RgbImage> {
-        let mtime = scan::stat(path).map_or(0, |m| m.mtime);
-        Ok(self.load(path, mtime)?.image)
+        Ok(self.load(path, &scan::stat(path).unwrap_or_default())?.image)
     }
 
     pub fn search(&self, model: &Model, request: &Request, k: usize) -> Result<Vec<Found>> {
@@ -467,8 +464,7 @@ impl Library {
     fn indexed(index: &Index<Mmap>, path: &Path) -> Option<Signature> {
         let i = index.find(path.as_os_str().as_bytes())?;
         let now = scan::stat(path)?;
-        let then = index.meta(i);
-        (now.mtime == then.mtime && now.size == then.size).then(|| index.signature(i))
+        scan::unchanged(&index.meta(i), &now).then(|| index.signature(i))
     }
 
     #[must_use]
@@ -662,6 +658,28 @@ mod tests {
 
         std::fs::remove_file(roots[1].join("a.png")).unwrap();
         assert_eq!((refresh().removed, library.len()), (1, 1), "deleted from a folder that is there");
+    }
+
+    #[test]
+    fn a_same_size_edit_within_one_second_invalidates_both_lookups() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures"]);
+        let pictures = dir.path().join("Pictures");
+        let path = pictures.join("a.png");
+        let index = library.snapshot().unwrap();
+        assert!(Library::indexed(&index, &path).is_some());
+
+        let before = index.meta(0);
+        let nanos = (before.mtime_nsec + 500_000_000) % 1_000_000_000;
+        let edited = std::time::Duration::new(before.mtime as u64, nanos as u32);
+        std::fs::write(&path, b"rewritten").unwrap();
+        File::open(&path).unwrap().set_modified(std::time::UNIX_EPOCH + edited).unwrap();
+        let after = scan::stat(&path).unwrap();
+        assert_eq!((before.size, before.mtime), (after.size, after.mtime));
+        assert!(Library::indexed(&index, &path).is_none());
+        let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!((stats.reused, stats.failed, library.len()), (0, 1, 0));
     }
 
     #[test]
