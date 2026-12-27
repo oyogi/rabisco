@@ -4,10 +4,10 @@
 
 **Find a photo with a sketch, a few words or another picture.**
 
-![Flatpak · x86_64](https://img.shields.io/badge/Flatpak-x86__64-4a86cf?logo=flatpak&logoColor=white)
-[![Release](https://img.shields.io/github/v/release/oyogi/rabisco?color=1a5fb4)](https://github.com/oyogi/rabisco/releases/latest)
-[![CI](https://github.com/oyogi/rabisco/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oyogi/rabisco/actions/workflows/ci.yml)
-[![License MIT](https://img.shields.io/badge/license-MIT-1a5fb4)](LICENSE)
+<a href="https://github.com/oyogi/rabisco/actions/workflows/ci.yml"><img src="https://github.com/oyogi/rabisco/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" align="middle"></a>
+`Flatpak · x86_64`
+[`Latest release`](https://github.com/oyogi/rabisco/releases/latest)
+[`MIT`](LICENSE)
 
 [**Download for Linux**](https://github.com/oyogi/rabisco/releases/latest/download/rabisco.flatpak) · [Installation](#install) · [User guide](docs/guide.md) · [Português](README.pt-BR.md)
 
