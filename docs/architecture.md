@@ -37,7 +37,9 @@ sums the weighted values.
   painted coverage, reaching 1 at 25% coverage. Text has weight 1.
 - Example photos use 2 for subject, 0.15 for shape and 0.5 for colour. With
   a photo alone, the example's own score sets the 100% reference. If the
-  reference score is too close to zero, Rabisco omits the percentage.
+  reference score is too close to zero, Rabisco omits the percentage except
+  for the indexed example itself. That file still shows 100% when it is the
+  only picture in a folder.
 
 See the [benchmark protocol and results](benchmarks.md#protocol).
 

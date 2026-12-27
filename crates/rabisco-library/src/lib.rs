@@ -528,12 +528,24 @@ impl Library {
         let mut query = build_query(model, request)?;
         // an indexed picture is its own 100%, even if a newer thumbnail now
         // decodes slightly differently from the one it was indexed from
-        if query.reference.is_some()
-            && let Some(own) = request.example_path.as_deref().and_then(|p| Self::indexed(&index, p))
+        let original = if query.reference.is_some()
+            && let Some(path) = request.example_path.as_deref()
+            && let Some(own) = Self::indexed(&index, path)
         {
             query.reference = Some(own);
+            Some(path)
+        } else {
+            None
+        };
+        let mut hits = Self::rank_current(&index, &query, candidates, k);
+        // A one-photo folder or a tie has no score spread. Only the verified
+        // original is known to match itself without dividing by its score.
+        if let Some(path) = original
+            && let Some(hit) = hits.iter_mut().find(|hit| hit.path == path)
+        {
+            hit.similarity.get_or_insert(1.0);
         }
-        Ok(Self::rank_current(&index, &query, candidates, k))
+        Ok(hits)
     }
 
     /// Each cue is normalised over all candidates. Even a stale row below
@@ -758,6 +770,30 @@ mod tests {
         }
         library.commit(builder).unwrap();
         library
+    }
+
+    #[test]
+    fn only_the_indexed_example_gets_a_percentage_when_scores_are_constant() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = library_with(dir.path(), &["a", "b"]);
+        let model = test_model(dir.path());
+        let mut request = Request {
+            example: Some(RgbImage::filled(32, 32, [30, 40, 50])),
+            example_path: Some(dir.path().join("b/a.png")),
+            scope: Some(dir.path().join("b")),
+            weights: Weights { semantic: 0.0, shape: 0.0, color: 1.0, text: 0.0 },
+            ..Request::default()
+        };
+        let search = |request: &Request| {
+            library.search(&model, request, 2).unwrap().into_iter().map(|hit| hit.similarity).collect::<Vec<_>>()
+        };
+        assert_eq!(search(&request), [Some(1.0)]);
+        request.scope = Some(dir.path().join("a"));
+        assert_eq!(search(&request), [None]);
+        request.scope = None;
+        assert_eq!(search(&request), [None, Some(1.0)]);
+        request.example_path = None;
+        assert_eq!(search(&request), [None, None]);
     }
 
     #[test]
