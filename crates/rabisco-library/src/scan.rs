@@ -32,15 +32,18 @@ pub fn stat(path: &Path) -> Option<Meta> {
     metadata(&std::fs::metadata(path).ok()?)
 }
 
-/// Recheck the version of each finalist. A replacement at the same path
-/// must not inherit the previous picture's score. Version 1 indexes only
-/// know whole seconds and are still searchable until the next refresh.
-pub(crate) fn current(path: &Path, before: &Meta) -> bool {
-    let Some(now) = path.symlink_metadata().ok().and_then(|m| metadata(&m)) else { return false };
+/// Version 1 recorded only whole seconds. Upgrading those rows to the
+/// precise timestamp does not by itself establish a same-second edit.
+pub(crate) fn same_version(before: &Meta, now: &Meta) -> bool {
     before.size == now.size
         && before.mtime == now.mtime
         && (before.mtime_nsec == -1 || before.mtime_nsec == now.mtime_nsec)
-        && std::fs::File::open(path).is_ok()
+}
+
+/// A replacement at the same path must not inherit the previous picture's score.
+pub(crate) fn current(path: &Path, before: &Meta) -> bool {
+    let Some(now) = path.symlink_metadata().ok().and_then(|m| metadata(&m)) else { return false };
+    same_version(before, &now) && std::fs::File::open(path).is_ok()
 }
 
 fn metadata(m: &std::fs::Metadata) -> Option<Meta> {
@@ -138,6 +141,8 @@ mod tests {
         let legacy = Meta { mtime_nsec: -1, ..before };
         assert!(current(&path, &before));
         assert!(current(&path, &legacy));
+        assert!(same_version(&legacy, &before));
+        assert!(!same_version(&legacy, &Meta { size: before.size + 1, ..before }));
         assert!(!unchanged(&legacy, &before), "upgrade on the next scan");
         let other_nanos = (before.mtime_nsec + 1) % 1_000_000_000;
         assert!(!current(&path, &Meta { mtime_nsec: other_nanos, ..before }));

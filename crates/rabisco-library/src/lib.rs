@@ -328,14 +328,13 @@ impl Library {
             if let Some((o, i)) = previous {
                 kept[i] = true;
                 let before = o.meta(i);
-                let unchanged = scan::unchanged(&before, &meta);
-                if compatible && unchanged {
+                if compatible && scan::unchanged(&before, &meta) {
                     reuse.push(i);
                     continue;
                 }
                 // A thumbnail cannot certify a second edit within the same
                 // whole second, even if the two versions have equal sizes.
-                use_thumbnail = unchanged || before.mtime != meta.mtime;
+                use_thumbnail = before.mtime != meta.mtime || scan::same_version(&before, &meta);
                 if migrating && File::open(&path).is_err() {
                     return Err(Error::PartialMigration);
                 }
