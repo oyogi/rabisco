@@ -871,6 +871,9 @@ impl Window {
         let clipboard = self.clipboard();
         let formats = clipboard.formats();
         let nothing = gettext("The clipboard holds no picture");
+        // A clipboard read can finish after a newer paste, drop or clear.
+        // Reserve its place before asking the clipboard for either format.
+        let generation = self.next_example();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = win)]
             self,
@@ -883,8 +886,16 @@ impl Window {
                         .ok()
                         .and_then(|l| l.files().iter().find_map(gio::prelude::FileExt::path))
                 {
-                    win.set_example(path);
-                } else if let Ok(Some(texture)) = clipboard.read_texture_future().await {
+                    if win.imp().example_generation.get() == generation {
+                        win.set_example(path);
+                    }
+                    return;
+                }
+                let texture = clipboard.read_texture_future().await;
+                if win.imp().example_generation.get() != generation {
+                    return;
+                }
+                if let Ok(Some(texture)) = texture {
                     win.set_example_texture(texture);
                 } else {
                     win.toast(&nothing);
