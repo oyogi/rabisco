@@ -98,18 +98,48 @@ pub fn is_command_line(args: &[OsString]) -> bool {
 /// reads pictures the engine cannot (heic, avif, jpeg xl), lent by the app.
 pub type Decoder = fn(&Path) -> Option<rabisco_library::decode::Decoded>;
 
+#[derive(Clone, Copy, Debug)]
+struct Desktop {
+    decoder: Option<Decoder>,
+    host_path: fn(&Path) -> PathBuf,
+}
+
+impl Desktop {
+    fn open(self, cache: &Path) -> Result<Library> {
+        let library = Library::open(cache, Some(xdg::thumbnails_dir()))?.with_host_paths(self.host_path);
+        Ok(match self.decoder {
+            Some(decode) => library.with_decoder(Box::new(decode)),
+            None => library,
+        })
+    }
+}
+
 /// runs the command line if `args` ask for it, returning its exit code.
 #[must_use]
 pub fn dispatch(args: &[OsString], decoder: Option<Decoder>) -> Option<ExitCode> {
-    is_command_line(args).then(|| main_with(args, decoder))
+    dispatch_with_host_paths(args, decoder, Path::to_path_buf)
+}
+
+/// In a sandbox only the thumbnail key uses the host's name for a picture.
+#[must_use]
+pub fn dispatch_with_host_paths(
+    args: &[OsString],
+    decoder: Option<Decoder>,
+    host_path: fn(&Path) -> PathBuf,
+) -> Option<ExitCode> {
+    is_command_line(args).then(|| start(args, Desktop { decoder, host_path }))
 }
 
 pub fn main_with(args: &[OsString], decoder: Option<Decoder>) -> ExitCode {
+    start(args, Desktop { decoder, host_path: Path::to_path_buf })
+}
+
+fn start(args: &[OsString], desktop: Desktop) -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("RABISCO_LOG").unwrap_or_else(|_| "warn".into()))
         .with_writer(std::io::stderr)
         .init();
-    match run(Cli::parse_from(args), decoder) {
+    match run(Cli::parse_from(args), desktop) {
         Ok(()) => ExitCode::SUCCESS,
         // whoever was reading has enough, as in `rabisco search … | head`
         Err(e) if e.downcast_ref().is_some_and(|e: &io::Error| e.kind() == io::ErrorKind::BrokenPipe) => {
@@ -122,7 +152,7 @@ pub fn main_with(args: &[OsString], decoder: Option<Decoder>) -> ExitCode {
     }
 }
 
-fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
+fn run(cli: Cli, desktop: Desktop) -> Result<()> {
     if let Command::Bench(args) = &cli.command
         && args.manifest
     {
@@ -138,18 +168,10 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
     let cache = cli.cache.clone().unwrap_or_else(xdg::cache_dir);
     // the print macros panic when the other end of a pipe is gone
     let mut out = io::stdout().lock();
-    let open_library = || -> Result<Library> {
-        let library = Library::open(&cache, Some(xdg::thumbnails_dir()))?;
-        Ok(match decoder {
-            Some(decode) => library.with_decoder(Box::new(decode)),
-            None => library,
-        })
-    };
-
     match cli.command {
         Command::Index { folders } => {
             let folders = if folders.is_empty() { vec![xdg::pictures_dir()] } else { absolute(&folders)? };
-            let library = open_library()?;
+            let library = desktop.open(&cache)?;
             let started = Instant::now();
             let stats = library.refresh(&open_model()?, &folders, &report(started), &AtomicBool::new(false))?;
             let _ = writeln!(io::stderr());
@@ -186,7 +208,7 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
             if sketch.is_none() && like.is_none() && text.is_none() {
                 bail!("--weights disables every search cue supplied");
             }
-            let library = open_library()?;
+            let library = desktop.open(&cache)?;
             if library.is_empty() {
                 bail!(NOTHING_INDEXED);
             }
@@ -224,7 +246,7 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
         }
         Command::Bench(args) => bench::run(&args, &open_model()?)?,
         Command::Mcp => {
-            let searcher = mcp::LibrarySearcher { cache, model_dir, threads, model: None, decoder };
+            let searcher = mcp::LibrarySearcher { cache, model_dir, threads, model: None, desktop };
             mcp::Server::new(searcher).serve(|| io::stdin().lock(), out)?;
         }
     }
@@ -297,6 +319,8 @@ fn report(started: Instant) -> impl Fn(Progress) + Sync {
 mod tests {
     use super::*;
 
+    const STANDALONE: Desktop = Desktop { decoder: None, host_path: Path::to_path_buf };
+
     fn args(list: &[&str]) -> Vec<OsString> {
         std::iter::once("rabisco").chain(list.iter().copied()).map(OsString::from).collect()
     }
@@ -345,6 +369,40 @@ mod tests {
     }
 
     #[test]
+    fn command_line_and_mcp_resolve_the_same_desktop_thumbnail_key() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static LOOKUPS: AtomicUsize = AtomicUsize::new(0);
+        let desktop = Desktop {
+            decoder: None,
+            host_path: |path| {
+                LOOKUPS.fetch_add(1, Ordering::Relaxed);
+                Path::new("/home/ana").join(path.file_name().unwrap())
+            },
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("example.heic");
+        std::fs::write(&file, b"no decoder").unwrap();
+        index_one(dir.path(), &file);
+        let mut options = args(&["search", "--like"]);
+        options.push(file.clone().into());
+        let mut cli = Cli::try_parse_from(options).unwrap();
+        cli.cache = Some(dir.path().into());
+        cli.model = Some(dir.path().into());
+        assert!(run(cli, desktop).is_err());
+        assert_eq!(LOOKUPS.load(Ordering::Relaxed), 1);
+        let mut searcher = mcp::LibrarySearcher {
+            cache: dir.path().into(),
+            model_dir: dir.path().into(),
+            threads: 1,
+            model: None,
+            desktop,
+        };
+        let query = mcp::Query { example: Some(file), ..mcp::Query::default() };
+        assert!(mcp::Searcher::search(&mut searcher, &query).is_err());
+        assert_eq!(LOOKUPS.load(Ordering::Relaxed), 2);
+    }
+
+    #[test]
     fn a_text_only_search_does_not_open_disabled_images() {
         let dir = tempfile::tempdir().unwrap();
         index_one(dir.path(), &dir.path().join("a.png"));
@@ -356,7 +414,7 @@ mod tests {
                 cli.cache = Some(dir.path().into());
                 // No model is installed here. Only the text-only search gets as far as loading it.
                 cli.model = Some(dir.path().into());
-                let error = run(cli, None).unwrap_err().to_string();
+                let error = run(cli, STANDALONE).unwrap_err().to_string();
                 assert!(error.starts_with(expected), "{option} {weights}: {error}");
             }
         }
@@ -371,7 +429,7 @@ mod tests {
         ] {
             let mut cli = Cli::try_parse_from(args(&options)).unwrap();
             cli.model = Some("unused".into());
-            assert!(run(cli, None).unwrap_err().to_string().contains(message));
+            assert!(run(cli, STANDALONE).unwrap_err().to_string().contains(message));
         }
     }
 

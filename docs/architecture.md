@@ -90,6 +90,8 @@ and the MCP server unload the encoders and clear both entries.
 
 The app indexes at low priority using a separate model. It checks desktop
 thumbnails against the original file's timestamps, size and URI where available.
+For folders shared through the document portal, the window, CLI and MCP use
+the host path to find thumbnails and the portal path to read the original.
 A detected edit within the same second requires decoding the original because
 the thumbnail records only whole seconds. Both paths store dimensions after
 applying the EXIF orientation. Full-size decodes share a 192 MB budget. A

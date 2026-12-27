@@ -10,7 +10,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
 use anyhow::{Context, bail};
-use rabisco_library::{Library, Request, xdg};
+use rabisco_library::Request;
 use rabisco_model::Model;
 use serde_json::{Map, Value, json};
 
@@ -396,17 +396,13 @@ pub struct LibrarySearcher {
     pub model_dir: PathBuf,
     pub threads: usize,
     pub model: Option<Model>,
-    pub decoder: Option<crate::Decoder>,
+    pub desktop: crate::Desktop,
 }
 
 impl LibrarySearcher {
     fn run(&mut self, query: &Query) -> anyhow::Result<Vec<Hit>> {
         // reopened per search, so pictures indexed meanwhile are found.
-        let library = Library::open(&self.cache, Some(xdg::thumbnails_dir()))?;
-        let library = match self.decoder {
-            Some(decode) => library.with_decoder(Box::new(decode)),
-            None => library,
-        };
+        let library = self.desktop.open(&self.cache)?;
         if library.is_empty() {
             bail!(crate::NOTHING_INDEXED);
         }

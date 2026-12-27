@@ -31,7 +31,8 @@ fn main() -> std::process::ExitCode {
     // `rabisco search …`, `rabisco index …`, `rabisco mcp`: the command line,
     // without a window or even a display
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
-    if let Some(code) = rabisco_cli::dispatch(&args, Some(engine::decode_with_gnome)) {
+    if let Some(code) = rabisco_cli::dispatch_with_host_paths(&args, Some(engine::decode_with_gnome), portal::host_path)
+    {
         return code;
     }
 
