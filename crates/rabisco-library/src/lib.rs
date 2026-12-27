@@ -10,6 +10,7 @@ pub mod scan;
 pub mod thumbnails;
 pub mod xdg;
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufWriter;
 use std::ops::Range;
@@ -17,7 +18,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
 use memmap2::Mmap;
@@ -31,6 +32,8 @@ use tempfile::NamedTempFile;
 
 /// the encoder shipped with rabisco (see `ml/` for how it is built).
 pub const DEFAULT_MODEL: &str = "siglip2-b32-256-w8-t6";
+/// The window displays this many matches and asks for one more to detect overflow.
+pub const WINDOW_RESULTS: usize = 120;
 
 const INDEX_FILE: &str = "index.rbx";
 /// pictures described between progress reports (one encoder batch).
@@ -100,6 +103,7 @@ pub struct Progress {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
+    /// Rows in the published index, including pictures on disconnected drives.
     pub pictures: usize,
     pub described: usize,
     pub reused: usize,
@@ -117,6 +121,8 @@ pub struct Library {
     thumbnails: Option<PathBuf>,
     host_path: fn(&Path) -> PathBuf,
     decoder: Option<Box<Decoder>>,
+    /// Serialises reloads without blocking searches that already hold a snapshot.
+    identity: Mutex<Option<(u64, u64)>>,
     snapshot: RwLock<Option<Snapshot>>,
 }
 
@@ -132,8 +138,14 @@ impl Library {
     pub fn open(dir: impl Into<PathBuf>, thumbnails: Option<PathBuf>) -> Result<Self> {
         let dir = dir.into();
         std::fs::create_dir_all(&dir)?;
-        let library =
-            Self { dir, thumbnails, host_path: Path::to_path_buf, decoder: None, snapshot: RwLock::new(None) };
+        let library = Self {
+            dir,
+            thumbnails,
+            host_path: Path::to_path_buf,
+            decoder: None,
+            identity: Mutex::new(None),
+            snapshot: RwLock::new(None),
+        };
         library.reload()?;
         Ok(library)
     }
@@ -153,25 +165,34 @@ impl Library {
         self
     }
 
-    fn reload(&self) -> Result<()> {
+    /// Pick up an atomic replacement by another process. Check the opened
+    /// file itself so a concurrent rename cannot mislabel a mapping.
+    pub fn reload(&self) -> Result<()> {
+        let mut identity = self.identity.lock().expect("reload lock");
         let path = self.dir.join(INDEX_FILE);
-        let snapshot = match File::open(&path) {
+        let (next, snapshot) = match File::open(&path) {
             Ok(file) => {
+                let meta = file.metadata()?;
+                let key = (meta.dev(), meta.ino());
+                if *identity == Some(key) {
+                    return Ok(());
+                }
                 // SAFETY: index files are only ever replaced by rename, never
                 // modified in place, so the mapping stays valid and immutable.
                 let map = unsafe { Mmap::map(&file)? };
                 match Index::open(map) {
-                    Ok(index) => Some(Arc::new(index)),
+                    Ok(index) => (Some(key), Some(Arc::new(index))),
                     Err(e) => {
                         tracing::warn!("discarding index {}: {e}", path.display());
-                        None
+                        (None, None)
                     }
                 }
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (None, None),
             Err(e) => return Err(e.into()),
         };
         *self.snapshot.write().expect("snapshot lock") = snapshot;
+        *identity = next;
         Ok(())
     }
 
@@ -212,9 +233,9 @@ impl Library {
 
     /// brings the index up to date with the pictures under `roots`.
     ///
-    /// entries outside `roots` are kept while their file still exists, so
-    /// folders searched once stay indexed. those under a root that is not
-    /// there are kept too: its drive may come back. `progress` is called after
+    /// Only a successful walk can establish a deletion. Entries outside
+    /// `roots` or under inaccessible paths stay indexed until refreshed or
+    /// explicitly forgotten. `progress` is called after
     /// every batch. setting `cancel` stops early but keeps the work done so far.
     pub fn refresh(
         &self,
@@ -224,14 +245,12 @@ impl Library {
         cancel: &AtomicBool,
     ) -> Result<Stats> {
         let _writer = self.begin_write()?;
-        let found = scan::pictures(roots);
-        // after the scan, so that a drive unplugged meanwhile counts as away
-        let (here, away): (Vec<&PathBuf>, Vec<&PathBuf>) = roots.iter().partition(|r| r.exists());
-        let keep = |path: &Path| {
-            let under = |roots: &[&PathBuf]| roots.iter().any(|r| path.starts_with(r));
-            under(&away) || (!under(&here) && scan::stat(path).is_some())
-        };
-        self.reconcile(model, found, &keep, progress, cancel)
+        let scan::Inventory { found, unavailable } = scan::inventory(roots);
+        let keep =
+            |path: &Path| !roots.iter().any(|r| path.starts_with(r)) || unavailable.iter().any(|r| path.starts_with(r));
+        let mut stats = self.reconcile(model, found, &keep, progress, cancel)?;
+        stats.failed += unavailable.len();
+        Ok(stats)
     }
 
     /// drops the pictures under `folder` that no folder in `keep` covers, so a
@@ -282,29 +301,31 @@ impl Library {
         let model_id = model.spec().index_id();
         let old = self.snapshot().filter(|s| s.model() == model_id && s.dim() == model.spec().dim);
 
-        let mut stats = Stats { pictures: found.len(), ..Stats::default() };
+        let mut stats = Stats::default();
+        // Keep old rows for changed pictures until their replacements are ready.
+        // In particular, a checkpoint or cancellation must not erase the tail.
+        let mut pending = HashMap::new();
         let mut kept = vec![false; old.as_ref().map_or(0, |o| o.len())];
         let mut reuse = Vec::with_capacity(kept.len());
         let mut todo = Vec::new();
         for (path, meta) in found {
             let id = path.as_os_str().as_bytes();
             let previous = old.as_ref().and_then(|o| o.find(id).map(|i| (o, i)));
-            if let Some((_, i)) = previous {
+            if let Some((o, i)) = previous {
                 kept[i] = true;
-            }
-            match previous {
-                Some((o, i)) if scan::unchanged(&o.meta(i), &meta) => {
+                if scan::unchanged(&o.meta(i), &meta) {
                     reuse.push(i);
+                    continue;
                 }
-                _ => todo.push((path, meta)),
+                pending.insert(o.id(i), i);
             }
+            todo.push((path, meta));
         }
         if let Some(o) = &old {
             for (i, kept) in kept.iter_mut().enumerate() {
                 if !*kept && keep(Path::new(std::ffi::OsStr::from_bytes(o.id(i)))) {
                     reuse.push(i);
                     *kept = true;
-                    stats.pictures += 1;
                 }
             }
         }
@@ -313,12 +334,8 @@ impl Library {
 
         let total = todo.len();
         progress(Progress { done: 0, total });
-        // the index on disk is already right but for new pictures, and private
-        // (older versions wrote it readable by everyone).
-        let current = match &old {
-            Some(o) => reuse.len() == o.len() && self.dir.join(INDEX_FILE).metadata()?.mode() & 0o777 == 0o600,
-            None => false,
-        };
+        // Older versions wrote indexes readable by everyone.
+        let private = old.is_some() && self.dir.join(INDEX_FILE).metadata()?.mode() & 0o777 == 0o600;
         // copied into memory only once there is something to add or drop.
         let start = || {
             let mut builder = IndexBuilder::new(model_id, model.spec().dim);
@@ -328,6 +345,13 @@ impl Library {
                 }
             }
             builder
+        };
+        let include_pending = |rows: &mut IndexBuilder, pending: &HashMap<&[u8], usize>| {
+            if let Some(o) = &old {
+                for &i in pending.values() {
+                    rows.push_existing(o, i);
+                }
+            }
         };
         let mut builder: Option<IndexBuilder> = None;
         let (mut checkpoint, mut saved) = (Instant::now(), 0);
@@ -342,11 +366,22 @@ impl Library {
             }
             let ok: Vec<_> = decoded.iter().filter_map(|(p, m, d)| d.as_ref().ok().map(|d| (p, m, d))).collect();
             stats.failed += decoded.len() - ok.len();
-            for (path, _, err) in decoded.iter().filter_map(|(p, m, d)| d.as_ref().err().map(|e| (p, m, e))) {
-                tracing::debug!("skipping {}: {err}", path.display());
+            for (path, _, result) in &decoded {
+                if let Err(err) = result {
+                    tracing::debug!("skipping {}: {err}", path.display());
+                    if matches!(err, Error::Decode(decode::DecodeError::Io(_))) {
+                        continue;
+                    }
+                }
+                if pending.remove(path.as_os_str().as_bytes()).is_some() && result.is_err() {
+                    stats.removed += 1;
+                }
             }
             let images: Vec<&RgbImage> = ok.iter().map(|(_, _, d)| &d.image).collect();
             let embeddings = model.embed_photos(&images)?;
+            if embeddings.len() != images.len() {
+                return Err(ModelError::Invalid("wrong number of photo embeddings").into());
+            }
             let described: Vec<_> = ok
                 .par_iter()
                 .zip(embeddings)
@@ -369,24 +404,35 @@ impl Library {
             let grown = (stats.described - saved) * CHECKPOINT_SHARE >= rows.len();
             if grown && checkpoint.elapsed().as_secs() >= CHECKPOINT_SECS && (n + 1) * BATCH < total {
                 // let searches see partial results during a long first run.
-                builder = builder.map(|b| self.commit_and_continue(b)).transpose()?;
+                include_pending(rows, &pending);
+                builder = builder.map(|b| self.commit_and_continue(b, &pending)).transpose()?;
                 (checkpoint, saved) = (Instant::now(), stats.described);
             }
         }
         // unreadable pictures come back every time. alone, they change nothing.
-        if builder.is_some() || !current {
-            self.commit(builder.unwrap_or_else(start))?;
+        stats.reused += pending.len();
+        if old.is_none() && !self.is_empty() && stats.described == 0 {
+            // A failed or cancelled migration must not replace a good index with an empty one.
+            return Err(IndexError::Layout.into());
         }
+        if builder.is_some() || stats.removed > 0 || !private {
+            let mut rows = builder.unwrap_or_else(start);
+            include_pending(&mut rows, &pending);
+            self.commit(rows)?;
+        }
+        stats.pictures = self.len();
         Ok(stats)
     }
 
-    fn commit_and_continue(&self, builder: IndexBuilder) -> Result<IndexBuilder> {
+    fn commit_and_continue(&self, builder: IndexBuilder, pending: &HashMap<&[u8], usize>) -> Result<IndexBuilder> {
         let (model, dim) = (builder.model().to_owned(), builder.dim());
         self.commit(builder)?;
         let snapshot = self.snapshot().expect("just committed");
         let mut next = IndexBuilder::new(&model, dim);
         for i in 0..snapshot.len() {
-            next.push_existing(&snapshot, i);
+            if !pending.contains_key(snapshot.id(i)) {
+                next.push_existing(&snapshot, i);
+            }
         }
         Ok(next)
     }
@@ -436,6 +482,7 @@ impl Library {
         defaults: Option<&[PathBuf]>,
         k: usize,
     ) -> Result<Vec<Found>> {
+        self.reload()?;
         let Some(index) = self.snapshot() else { return Ok(Vec::new()) };
         if index.model() != model.spec().index_id() || index.dim() != model.spec().dim {
             return Err(IndexError::Layout.into());
@@ -453,11 +500,24 @@ impl Library {
         {
             query.reference = Some(own);
         }
-        // the command line also leaves out each file that is gone. the window
-        // searches too often for that, and refreshes its folders by itself.
-        let live = defaults.is_some();
-        let ranked = Self::rank(&index, &query, candidates.as_deref(), if live { k } else { usize::MAX });
-        Ok(ranked.filter(|found| live || found.path.exists()).take(k).collect())
+        // The usual case only needs the best k. Backfill from lower ranks if
+        // a picture disappeared after indexing, without encoding again.
+        let visible = |found: &Found| {
+            folders.is_none_or(|dirs| {
+                dirs.iter().any(|dir| {
+                    found
+                        .path
+                        .strip_prefix(dir)
+                        .is_ok_and(|relative| !relative.components().any(|c| c == std::path::Component::ParentDir))
+                })
+            }) && scan::available(&found.path)
+        };
+        let mut found: Vec<_> = Self::rank(&index, &query, candidates.as_deref(), k).filter(visible).collect();
+        if found.len() < k && k < candidates.as_ref().map_or(index.len(), Vec::len) && !query.is_empty() {
+            let rest = Self::rank(&index, &query, candidates.as_deref(), usize::MAX).skip(k);
+            found.extend(rest.filter(visible).take(k - found.len()));
+        }
+        Ok(found)
     }
 
     /// `path` as indexed, unless the file changed since.
@@ -661,6 +721,76 @@ mod tests {
     }
 
     #[test]
+    fn refreshing_one_folder_leaves_an_unplugged_sibling_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures", "Drive"]);
+        let drive = dir.path().join("Drive");
+        let unplugged = dir.path().join("unplugged");
+        std::fs::rename(&drive, &unplugged).unwrap();
+        let stats = library.refresh(&model, &[dir.path().join("Pictures")], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!((stats.pictures, stats.reused, stats.removed), (2, 2, 0));
+        std::fs::rename(unplugged, &drive).unwrap();
+        assert!(library.contains(&drive.join("a.png")));
+    }
+
+    #[test]
+    fn an_unavailable_nested_root_does_not_hide_a_real_deletion_next_door() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures", "Pictures/Drive"]);
+        let root = dir.path().join("Pictures");
+        let drive = root.join("Drive");
+        std::fs::rename(&drive, dir.path().join("unplugged")).unwrap();
+        std::fs::remove_file(root.join("a.png")).unwrap();
+        let stats = library.refresh(&model, &[root, drive.clone()], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!((stats.pictures, stats.removed, stats.failed), (1, 1, 1));
+        assert!(library.contains(&drive.join("a.png")));
+    }
+
+    #[test]
+    fn a_failed_walk_preserves_only_the_inaccessible_subtree() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures", "Pictures/trip"]);
+        let root = dir.path().join("Pictures");
+        let trip = root.join("trip");
+        let photo = trip.join("a.png");
+        std::fs::remove_file(root.join("a.png")).unwrap();
+        let permissions = trip.metadata().unwrap().permissions();
+        std::fs::set_permissions(&trip, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let can_read = std::fs::read_dir(&trip).is_ok(); // privileged test runners
+        let available = scan::available(&photo);
+        let stats = library.refresh(&model, &[root], &|_| {}, &AtomicBool::new(false));
+        std::fs::set_permissions(&trip, permissions).unwrap();
+        let stats = stats.unwrap();
+        assert_eq!((stats.pictures, stats.removed), (1, 1));
+        if !can_read {
+            assert_eq!(stats.failed, 1);
+            assert!(!available);
+        }
+        assert!(library.contains(&photo) && scan::available(&photo));
+    }
+
+    #[test]
+    fn a_reader_follows_replacements_and_removal_without_invalidating_old_views() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let writer = library_with(dir.path(), &["Pictures", "Drive"]);
+        let reader = Library::open(&writer.dir, None).unwrap();
+        let original = reader.snapshot().unwrap();
+        reader.reload().unwrap();
+        assert!(Arc::ptr_eq(&original, &reader.snapshot().unwrap()));
+        writer.forget(&dir.path().join("Drive"), &[]).unwrap();
+        reader.search(&model, &Request::default(), 1).unwrap();
+        assert_eq!((reader.len(), original.len()), (1, 2));
+        std::fs::remove_file(writer.dir.join(INDEX_FILE)).unwrap();
+        reader.reload().unwrap();
+        assert!(reader.is_empty());
+    }
+
+    #[test]
     fn a_same_size_edit_within_one_second_invalidates_both_lookups() {
         let dir = tempfile::tempdir().unwrap();
         let model = test_model(dir.path());
@@ -680,6 +810,7 @@ mod tests {
         assert!(Library::indexed(&index, &path).is_none());
         let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
         assert_eq!((stats.reused, stats.failed, library.len()), (0, 1, 0));
+        assert_eq!((stats.pictures, stats.removed), (0, 1));
     }
 
     #[test]
@@ -708,6 +839,21 @@ mod tests {
         std::fs::write(pictures.join("phone.heic"), b"").unwrap();
         let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(true)).unwrap();
         assert_eq!((stats.described, stats.failed, stats.reused, library.len()), (0, 0, 1, 1));
+    }
+
+    #[test]
+    fn cancellation_keeps_unprocessed_edits_even_when_another_picture_was_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures", "Pictures/trip"]);
+        let root = dir.path().join("Pictures");
+        let edited = root.join("a.png");
+        std::fs::write(&edited, b"changed").unwrap();
+        std::fs::remove_file(root.join("trip/a.png")).unwrap();
+        let stats = library.refresh(&model, &[root], &|_| {}, &AtomicBool::new(true)).unwrap();
+        assert_eq!((stats.pictures, stats.reused, stats.removed), (1, 1, 1));
+        assert!(library.contains(&edited));
+        assert!(Library::indexed(&library.snapshot().unwrap(), &edited).is_none(), "retry on next refresh");
     }
 
     #[test]

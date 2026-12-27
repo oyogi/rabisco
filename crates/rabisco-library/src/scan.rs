@@ -29,7 +29,17 @@ pub fn needs_thumbnail(path: &Path) -> bool {
 /// size and modification time, or `None` if `path` is not a regular file.
 #[must_use]
 pub fn stat(path: &Path) -> Option<Meta> {
-    let m = std::fs::metadata(path).ok()?;
+    metadata(&std::fs::metadata(path).ok()?)
+}
+
+/// Recheck finalists after ranking. A file may have been moved, become
+/// unreadable or been replaced by a symlink since the last walk.
+#[must_use]
+pub fn available(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|m| m.is_file()) && std::fs::File::open(path).is_ok()
+}
+
+fn metadata(m: &std::fs::Metadata) -> Option<Meta> {
     if !m.is_file() {
         return None;
     }
@@ -43,21 +53,57 @@ pub(crate) fn unchanged(before: &Meta, now: &Meta) -> bool {
 /// every picture under `roots`, skipping hidden files and folders, sorted.
 #[must_use]
 pub fn pictures(roots: &[PathBuf]) -> Vec<(PathBuf, Meta)> {
-    let mut found: Vec<(PathBuf, Meta)> = roots
-        .iter()
-        .flat_map(|root| {
-            walkdir::WalkDir::new(root)
-                .follow_links(false)
-                .into_iter()
-                .filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'))
-                .filter_map(Result::ok)
-                .filter(|e| e.file_type().is_file() && is_picture(e.path()))
-                .filter_map(|e| stat(e.path()).map(|m| (e.into_path(), m)))
-        })
-        .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found.dedup_by(|a, b| a.0 == b.0);
-    found
+    inventory(roots).found
+}
+
+#[derive(Default)]
+pub(crate) struct Inventory {
+    pub found: Vec<(PathBuf, Meta)>,
+    /// A failed walk cannot establish that the pictures below it were deleted.
+    pub unavailable: Vec<PathBuf>,
+}
+
+pub(crate) fn inventory(roots: &[PathBuf]) -> Inventory {
+    let mut scan = Inventory::default();
+    for root in roots {
+        let entries = walkdir::WalkDir::new(root)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'));
+        for entry in entries {
+            let entry = match entry {
+                Ok(e) => e,
+                Err(error) => {
+                    tracing::warn!("incomplete picture scan: {error}");
+                    scan.unavailable.push(error.path().unwrap_or(root).to_owned());
+                    continue;
+                }
+            };
+            if !entry.file_type().is_file() || !is_picture(entry.path()) {
+                continue;
+            }
+            match std::fs::symlink_metadata(entry.path()) {
+                Ok(m) => {
+                    if let Some(meta) = metadata(&m) {
+                        scan.found.push((entry.into_path(), meta));
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!("cannot stat {}: {error}", entry.path().display());
+                    scan.unavailable.push(entry.into_path());
+                }
+            }
+        }
+        // A drive may have disappeared during the walk.
+        if !root.exists() {
+            scan.unavailable.push(root.clone());
+        }
+    }
+    scan.found.sort_by(|a, b| a.0.cmp(&b.0));
+    scan.found.dedup_by(|a, b| a.0 == b.0);
+    scan.unavailable.sort_unstable();
+    scan.unavailable.dedup();
+    scan
 }
 
 #[cfg(test)]
