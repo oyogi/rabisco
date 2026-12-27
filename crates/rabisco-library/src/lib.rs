@@ -186,6 +186,10 @@ impl Library {
                 let map = unsafe { Mmap::map(&file)? };
                 match Index::open(map) {
                     Ok(index) => (Some(key), Some(Arc::new(index))),
+                    // A different release can still read these pictures.
+                    // Treating its cache as empty would let even a one-folder
+                    // refresh replace the entire library.
+                    Err(e @ (IndexError::Version(_) | IndexError::Layout)) => return Err(e.into()),
                     Err(e) => {
                         tracing::warn!("discarding index {}: {e}", path.display());
                         (None, None)
@@ -1033,6 +1037,34 @@ mod tests {
         assert_eq!((stats.pictures, stats.reused, stats.removed), (1, 1, 1));
         assert!(library.contains(&edited));
         assert!(Library::indexed(&library.snapshot().unwrap(), &edited).is_none(), "retry on next refresh");
+    }
+
+    #[test]
+    fn an_incompatible_index_is_never_replaced_by_a_partial_refresh() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = library_with(dir.path(), &["Pictures", "Drive"]);
+        let model = test_model(dir.path());
+        let file = library.dir.join(INDEX_FILE);
+        let original = std::fs::read(&file).unwrap();
+        let replace = |bytes: &[u8]| {
+            let next = library.dir.join("next.rbx");
+            std::fs::write(&next, bytes).unwrap();
+            std::fs::rename(next, &file).unwrap();
+        };
+        for offset in [8, 16] {
+            let mut other = original.clone();
+            other[offset..offset + 4].copy_from_slice(&999_u32.to_ne_bytes());
+            replace(&other);
+            assert!(matches!(Library::open(&library.dir, None), Err(Error::Index(_))));
+            let roots = [dir.path().join("Pictures")];
+            let update = library.refresh(&model, &roots, &|_| {}, &AtomicBool::new(false));
+            assert!(matches!(update, Err(Error::Index(_))));
+            assert!(matches!(library.forget(&roots[0], &[]), Err(Error::Index(_))));
+            assert_eq!(std::fs::read(&file).unwrap(), other);
+        }
+        replace(&original);
+        library.reload().unwrap();
+        assert_eq!(library.len(), 2);
     }
 
     #[test]

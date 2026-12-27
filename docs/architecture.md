@@ -142,7 +142,9 @@ a private temporary file, then rename it over the previous file.
 Version 2 records subsecond edits. Version 1 indexes remain searchable. The
 first refresh describes each available picture again, since the old timestamp
 only records whole seconds. Entries on disconnected drives keep their old
-descriptors until the drives return.
+descriptors until the drives return. If the version or descriptor layout
+is incompatible, Rabisco stops before writing. Use a compatible version or
+choose a separate index with `--cache` to leave the existing one intact.
 
 ## Deployment
 
