@@ -16,7 +16,7 @@ use crate::canvas::{INK, SketchCanvas, Tool};
 use crate::engine::{Engine, Indexing, on_events};
 use crate::results::{self, ResultObject, Thumbnails};
 
-const RESULTS: usize = 120;
+const RESULTS: usize = rabisco_library::WINDOW_RESULTS;
 /// quiet time after the last stroke or keystroke before searching.
 const DEBOUNCE: Duration = Duration::from_millis(120);
 /// characters the description takes: the encoder reads about 60 words.
@@ -1045,10 +1045,8 @@ impl Window {
                                 .replace("%d", &n.to_string());
                             self.toast(&text);
                         }
-                        // new pictures may match, removed ones must go
-                        if first_run || stats.described > 0 || stats.removed > 0 {
-                            self.search();
-                        }
+                        // A drive can return without any rows being rewritten.
+                        self.search();
                     }
                     Err(e) => {
                         let message = gettext("Indexing failed: %s").replace("%s", &e);

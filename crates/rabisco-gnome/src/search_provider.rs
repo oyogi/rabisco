@@ -65,18 +65,29 @@ fn handle(app: &Application, method: &str, params: &glib::Variant, invocation: g
         }
         "GetResultMetas" => {
             let (ids,) = params.get::<(Vec<String>,)>().unwrap_or_default();
-            let metas: Vec<glib::Variant> = ids.iter().filter_map(|id| meta(app, id)).collect();
-            let array = glib::Variant::array_from_iter_with_type(glib::VariantTy::VARDICT, metas);
-            invocation.return_value(Some(&glib::Variant::tuple_from_iter([array])));
+            let guard = app.hold();
+            let app = app.clone();
+            glib::spawn_future_local(async move {
+                let paths = result_paths(&app, &ids).await;
+                let metas = paths.iter().filter_map(|p| meta(p));
+                let array = glib::Variant::array_from_iter_with_type(glib::VariantTy::VARDICT, metas);
+                invocation.return_value(Some(&glib::Variant::tuple_from_iter([array])));
+                drop(guard);
+            });
         }
         "ActivateResult" => {
-            if let Some((id, _, _)) = params.get::<(String, Vec<String>, u32)>()
-                && result_path(app, &id).is_some()
-                && let Err(e) = gio::AppInfo::launch_default_for_uri(&id, gio::AppLaunchContext::NONE)
-            {
-                tracing::warn!("cannot open {id}: {e}");
-            }
-            invocation.return_value(None);
+            let (id, _, _) = params.get::<(String, Vec<String>, u32)>().unwrap_or_default();
+            let guard = app.hold();
+            let app = app.clone();
+            glib::spawn_future_local(async move {
+                if !result_paths(&app, std::slice::from_ref(&id)).await.is_empty()
+                    && let Err(e) = gio::AppInfo::launch_default_for_uri(&id, gio::AppLaunchContext::NONE)
+                {
+                    tracing::warn!("cannot open {id}: {e}");
+                }
+                invocation.return_value(None);
+                drop(guard);
+            });
         }
         "LaunchSearch" => {
             // continue the search in the app, with the words already typed.
@@ -126,17 +137,24 @@ fn search(app: &Application, terms: &[String], invocation: gio::DBusMethodInvoca
 
 /// D-Bus callers supply the identifiers. Only accept local picture URIs
 /// still in the user's library, even after a folder has been removed.
-fn result_path(app: &Application, id: &str) -> Option<PathBuf> {
-    let file = gio::File::for_uri(id);
-    let path = file.path()?;
-    (gio::File::for_path(&path).uri() == id && app.engine().ok()?.is_searchable(&path)).then_some(path)
+async fn result_paths(app: &Application, ids: &[String]) -> Vec<PathBuf> {
+    let Ok(engine) = app.engine() else { return Vec::new() };
+    let paths = ids
+        .iter()
+        .filter_map(|id| {
+            let path = gio::File::for_uri(id).path()?;
+            (gio::File::for_path(&path).uri() == id.as_str()).then_some(path)
+        })
+        .collect();
+    engine.verify(paths).await
 }
 
-fn meta(app: &Application, id: &str) -> Option<glib::Variant> {
-    let path = crate::portal::host_path(&result_path(app, id)?);
+fn meta(path: &Path) -> Option<glib::Variant> {
+    let id = gio::File::for_path(path).uri();
+    let path = crate::portal::host_path(path);
     let name = path.file_name()?.to_string_lossy().into_owned();
     let dict = glib::VariantDict::new(None);
-    dict.insert("id", id);
+    dict.insert("id", id.as_str());
     dict.insert("name", name.as_str());
     dict.insert("description", folder_label(&path).as_str());
     let icon = thumbnail(&path).unwrap_or(path);

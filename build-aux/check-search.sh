@@ -47,5 +47,16 @@ if echo "$metas" | grep -Fq -e private.png -e unknown.png; then
   echo "Unexpected metadata: $metas" >&2
   exit 1
 fi
+mv Pictures/visible.png Pictures/new.png
+metas=$(query GetResultMetas "['$visible']")
+ids=$(query GetInitialResultSet "['test']")
+if echo "$metas $ids" | grep -Fq visible.png; then exit 1; fi
+/app/bin/rabisco index Pictures
+new=file:///tmp/Pictures/new.png
+metas=$(query GetResultMetas "['$visible','$new']")
+echo "$metas" | grep -Fq new.png
+if echo "$metas" | grep -Fq visible.png; then exit 1; fi
+ids=$(query GetInitialResultSet "['test']")
+test "$ids" = "(['$new'],)" || { echo "Stale results: $ids" >&2; exit 1; }
 gapplication action "$app" quit
 EOF

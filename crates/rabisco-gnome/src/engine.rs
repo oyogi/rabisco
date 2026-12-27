@@ -127,6 +127,27 @@ impl Engine {
         Self::covers(&crate::config::folders(), path) && self.0.library.contains(path)
     }
 
+    /// A Shell metadata or activation request can arrive after a rename or
+    /// another writer's refresh. Keep filesystem work off the main loop.
+    pub async fn verify(&self, mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
+        let me = self.clone();
+        let folders = crate::config::folders();
+        let mut valid = gio::spawn_blocking(move || {
+            if let Err(e) = me.0.library.reload() {
+                tracing::warn!("cannot reload index: {e}");
+                return Vec::new();
+            }
+            paths.retain(|path| {
+                Self::covers(&folders, path) && me.0.library.contains(path) && rabisco_library::scan::available(path)
+            });
+            paths
+        })
+        .await
+        .unwrap_or_default();
+        valid.retain(|path| self.is_searchable(path));
+        valid
+    }
+
     pub fn has_text(&self) -> bool {
         self.0.model.has_text()
     }
