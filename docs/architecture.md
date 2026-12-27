@@ -174,8 +174,9 @@ default. Use `--in` to limit the folder, `-n` for the number of matches and
 valid UTF-8. Both the CLI and MCP report an error if the selected model
 lacks a requested text encoder. Text that normalises to an empty string is
 ignored. A CLI search needs at least one active cue. Giving a cue zero weight
-disables it. Run `flatpak run io.github.oyogi.Rabisco search --help` for all
-options.
+disables it. With all three image weights at zero, the CLI skips opening
+the sketch and example files. Run
+`flatpak run io.github.oyogi.Rabisco search --help` for all options.
 
 ## Agents
 
@@ -190,8 +191,10 @@ options.
 An [MCP](https://modelcontextprotocol.io) client can launch the
 [server](../crates/rabisco-cli/src/mcp.rs) over standard input and output.
 Supply a nonblank description, an example path or both. The server searches
-the full index unless given a folder. The client receives file paths and
-scores, so check its privacy settings before connecting. To connect
+the full index unless given a folder. Both `example` and `folder` accept
+absolute paths and local `file:///` URIs. When a result provides a `uri`, use it
+as the next `example` to preserve the exact file name. The client receives
+file paths and scores, so check its privacy settings before connecting. To connect
 [Claude Code](https://code.claude.com/docs/en/mcp), run
 
 ```sh

@@ -2,8 +2,10 @@
 //! agents can search the index. Read-only, it speaks 2026-07-28 (stateless, a
 //! version in every request's `_meta`) and the earlier `initialize` revisions.
 
+use std::ffi::OsString;
 use std::io::{BufRead, Write};
-use std::path::{Path, PathBuf};
+use std::os::unix::ffi::OsStringExt;
+use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -21,6 +23,7 @@ const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 const META_SERVER: &str = "io.modelcontextprotocol/serverInfo";
 
 const TOOL: &str = "search_pictures";
+const LOCAL_PATH: &str = "^(/|file:///)";
 const DEFAULT_RESULTS: usize = 10;
 const MAX_RESULTS: usize = 100;
 const INSTRUCTIONS: &str = "Searches the pictures Rabisco has indexed on this computer, offline. \
@@ -253,10 +256,38 @@ fn parse_query(arguments: &Value) -> Result<Query, String> {
 }
 
 fn absolute_path(key: &str, value: &Value) -> Result<PathBuf, String> {
-    match value.as_str().map(Path::new) {
-        Some(path) if path.is_absolute() => Ok(path.to_owned()),
-        _ => Err(format!("{key} must be an absolute path")),
+    value.as_str().and_then(local_path).ok_or_else(|| format!("{key} must be an absolute path or a local file:/// URI"))
+}
+
+/// A result whose name is not Unicode can only be passed back by its URI.
+/// Decode bytes exactly once, leaving ordinary absolute paths untouched.
+fn local_path(value: &str) -> Option<PathBuf> {
+    if value.contains('\0') {
+        return None;
     }
+    if value.starts_with('/') {
+        return Some(value.into());
+    }
+    let path = value.strip_prefix("file://")?;
+    if !path.starts_with('/') || path.contains(['?', '#']) {
+        return None;
+    }
+    let mut bytes = path.bytes();
+    let mut decoded = Vec::with_capacity(path.len());
+    while let Some(byte) = bytes.next() {
+        if byte == b'%' {
+            let high = char::from(bytes.next()?).to_digit(16)?;
+            let low = char::from(bytes.next()?).to_digit(16)?;
+            let escaped = (high * 16 + low) as u8;
+            if matches!(escaped, 0 | b'/') {
+                return None;
+            }
+            decoded.push(escaped);
+        } else {
+            decoded.push(byte);
+        }
+    }
+    Some(OsString::from_vec(decoded).into())
 }
 
 fn hit_json(hit: &Hit) -> Value {
@@ -320,8 +351,8 @@ fn tool() -> Value {
             ],
             "properties": {
                 "text": { "type": "string", "description": "What the picture shows, e.g. \"a red bicycle by the sea\"." },
-                "example": { "type": "string", "pattern": "^/", "description": "Absolute path of a picture to find similar ones to." },
-                "folder": { "type": "string", "pattern": "^/", "description": "Only search under this absolute folder path." },
+                "example": { "type": "string", "pattern": LOCAL_PATH, "description": "Absolute path or local file URI of an example picture. Use a result's uri when present." },
+                "folder": { "type": "string", "pattern": LOCAL_PATH, "description": "Only search under this folder (absolute path or local file URI)." },
                 "n": {
                     "type": "integer",
                     "minimum": 1,
@@ -565,6 +596,37 @@ mod tests {
         assert_eq!(results[2]["path"], "/p/caf\u{fffd}.jpg");
         assert_eq!(results[2]["uri"], "file:///p/caf%E9.jpg");
         assert!(results[0].get("uri").is_none());
+
+        let next = call(&mut server, &json!({ "example": results[2]["uri"], "folder": "file:///p" }));
+        assert_eq!(next["isError"], false);
+        let query = &server.searcher.queries[1];
+        assert_eq!(query.example.as_ref().unwrap().as_os_str().as_bytes(), b"/p/caf\xe9.jpg");
+        assert_eq!(query.folder, Some("/p".into()));
+    }
+
+    #[test]
+    fn local_file_uris_round_trip_bytes_and_never_decode_a_plain_path() {
+        let folder = PathBuf::from(OsStr::from_bytes(b"/caf\xe9 #?%20"));
+        let example = "/literal/%2F?#.jpg";
+        let query = parse_query(&json!({"folder": crate::file_uri(&folder), "example": example})).unwrap();
+        assert_eq!(query.folder, Some(folder));
+        assert_eq!(query.example, Some(example.into()));
+        assert_eq!(local_path("file:///"), Some("/".into()));
+        for invalid in [
+            "/a\0b",
+            "https://host/p",
+            "file://host/p",
+            "file:relative",
+            "file:///a?b",
+            "file:///a#b",
+            "file:///%",
+            "file:///%f",
+            "file:///%XY",
+            "file:///%00",
+            "file:///%2f",
+        ] {
+            assert!(parse_query(&json!({ "text": "cat", "folder": invalid })).is_err(), "{invalid}");
+        }
     }
 
     #[test]
