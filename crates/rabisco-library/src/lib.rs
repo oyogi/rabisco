@@ -509,8 +509,8 @@ impl Library {
             return Err(IndexError::Layout.into());
         }
         let folders = request.scope.as_ref().map(std::slice::from_ref).or(defaults);
-        let candidates = folders.map(|folders| reachable(&index, folders));
-        if index.is_empty() || candidates.as_ref().is_some_and(Vec::is_empty) {
+        let candidates = folders.map_or_else(|| (0..index.len() as u32).collect(), |dirs| reachable(&index, dirs));
+        if k == 0 || candidates.is_empty() {
             return Ok(Vec::new());
         }
         let mut query = build_query(model, request)?;
@@ -521,24 +521,30 @@ impl Library {
         {
             query.reference = Some(own);
         }
-        // The usual case only needs the best k. Backfill from lower ranks if
-        // a picture disappeared after indexing, without encoding again.
-        let visible = |found: &Found| {
-            folders.is_none_or(|dirs| {
-                dirs.iter().any(|dir| {
-                    found
-                        .path
-                        .strip_prefix(dir)
-                        .is_ok_and(|relative| !relative.components().any(|c| c == std::path::Component::ParentDir))
-                })
-            }) && scan::current(&found.path, &found.meta)
-        };
-        let mut found: Vec<_> = Self::rank(&index, &query, candidates.as_deref(), k).filter(visible).collect();
-        if found.len() < k && k < candidates.as_ref().map_or(index.len(), Vec::len) && !query.is_empty() {
-            let rest = Self::rank(&index, &query, candidates.as_deref(), usize::MAX).skip(k);
-            found.extend(rest.filter(visible).take(k - found.len()));
+        Ok(Self::rank_current(&index, &query, candidates, k))
+    }
+
+    /// Each cue is normalised over all candidates. Even a stale row below
+    /// the cutoff can change the order and percentages of the visible hits.
+    fn rank_current(index: &Index<Mmap>, query: &Query, candidates: Vec<u32>, k: usize) -> Vec<Found> {
+        if query.is_empty() || k == 0 {
+            return Vec::new();
         }
-        Ok(found)
+        let current = |&id: &u32| {
+            let i = id as usize;
+            let path = Path::new(std::ffi::OsStr::from_bytes(index.id(i)));
+            !path.components().any(|c| c == std::path::Component::ParentDir) && scan::current(path, &index.meta(i))
+        };
+        let mut live: Vec<_> = candidates.into_par_iter().with_min_len(128).filter(current).collect();
+        let visible = |hit: &Found| scan::current(&hit.path, &hit.meta);
+        let hits: Vec<_> = Self::rank(index, query, Some(&live), k).collect();
+        if hits.iter().all(visible) {
+            return hits;
+        }
+        // A file disappeared during ranking. Refill once, reusing the query
+        // and recomputing the statistics without the missing pictures.
+        live.retain(current);
+        Self::rank(index, query, Some(&live), k).filter(visible).collect()
     }
 
     /// `path` as indexed, unless the file changed since.
@@ -548,6 +554,7 @@ impl Library {
         scan::unchanged(&index.meta(i), &now).then(|| index.signature(i))
     }
 
+    /// Rank a fixed snapshot without filesystem checks (offline benchmarks).
     #[must_use]
     pub fn run(&self, query: &Query, scope: Option<&Path>, k: usize) -> Vec<Found> {
         let Some(index) = self.snapshot() else { return Vec::new() };
@@ -725,6 +732,38 @@ mod tests {
         }
         library.commit(builder).unwrap();
         library
+    }
+
+    #[test]
+    fn only_current_pictures_contribute_to_scores_even_below_the_cutoff() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(dir.path().join("index"), None).unwrap();
+        let mut builder = IndexBuilder::new("test", 2);
+        let image = RgbImage::filled(32, 32, [10, 20, 30]);
+        let reference =
+            Signature { semantic: vec![1.0, 0.0], shape: ShapeMap::of_photo(&image), color: ColorGrid::of(&image) };
+        let paths = ["a", "b", "c", "d"].map(|name| dir.path().join(name));
+        for (path, x) in paths.iter().zip([0.8_f32, 0.6, 1.0, -1.0]) {
+            std::fs::write(path, b"photo").unwrap();
+            let sig = Signature { semantic: vec![x, (1.0 - x * x).sqrt()], ..reference.clone() };
+            builder.push(path.as_os_str().as_bytes(), scan::stat(path).unwrap(), &sig);
+        }
+        library.commit(builder).unwrap();
+        let index = library.snapshot().unwrap();
+        let query = Query {
+            probes: vec![Probe { embedding: vec![1.0, 0.0], weight: 1.0 }],
+            reference: Some(reference),
+            ..Query::default()
+        };
+        std::fs::remove_file(&paths[2]).unwrap();
+        std::fs::write(&paths[3], b"edited").unwrap();
+        let expected = Library::rank(&index, &query, Some(&[0, 1]), 1).next().unwrap();
+        let hits = Library::rank_current(&index, &query, vec![0, 1, 2, 3], 1);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].path, paths[0]);
+        assert_eq!(hits[0].similarity, expected.similarity);
+        assert_eq!(hits[0].score.to_bits(), expected.score.to_bits());
+        assert_eq!(library.len(), 4, "a query never removes disconnected entries");
     }
 
     #[test]
