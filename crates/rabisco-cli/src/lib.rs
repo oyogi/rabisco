@@ -123,6 +123,11 @@ pub fn main_with(args: &[OsString], decoder: Option<Decoder>) -> ExitCode {
 }
 
 fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
+    if let Command::Bench(args) = &cli.command
+        && args.manifest
+    {
+        return bench::manifest(args, io::stdout().lock());
+    }
     let threads = cli.threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, usize::from));
     let model_dir = cli
         .model

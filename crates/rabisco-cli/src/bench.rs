@@ -4,13 +4,14 @@
 //! *from memory* right after it was hidden: exactly what rabisco users do.
 //! each query is one such drawing, and success means finding its photo.
 
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
-use anyhow::{Context, Result};
-use rabisco_core::{Probe, Query, RgbaImage, ShapeMap, ShapeQuery};
-use rabisco_library::{Library, Weights};
+use anyhow::{Context, Result, ensure};
+use rabisco_core::{Probe, Query, RgbaImage};
+use rabisco_library::{Library, Request, WINDOW_RESULTS, Weights, build_query};
 use rabisco_model::Model;
 
 mod text;
@@ -20,15 +21,18 @@ pub struct Args {
     /// Sketchy root, holding `photo/` and `sketch/`.
     #[arg(long, env = "SKETCHY_ROOT")]
     root: Option<PathBuf>,
-    /// Gallery size: the test and validation photos (2,500) or all 12,500.
+    /// Gallery size: the test and validation photos (2,501) or all 12,500.
     #[arg(long, value_enum, default_value = "small")]
     gallery: GallerySize,
     /// Which photos' sketches, or which categories' names, are the queries.
     #[arg(long, value_enum, default_value = "test")]
     split: Split,
     /// Sketches per photo used as queries.
-    #[arg(long, default_value_t = 1)]
-    per_photo: usize,
+    #[arg(long, default_value = "1")]
+    per_photo: NonZeroUsize,
+    /// Print gallery paths and (sketch, photo) pairs as JSON without loading the model.
+    #[arg(long)]
+    pub(super) manifest: bool,
     /// Also report a range of weights, or of prompts for text (for tuning on `--split val`).
     #[arg(long)]
     sweep: bool,
@@ -58,46 +62,79 @@ enum Split {
     Val,
 }
 
+#[derive(serde::Serialize)]
 struct Dataset {
     gallery: Vec<PathBuf>,
     queries: Vec<(PathBuf, PathBuf)>, // (sketch, photo)
 }
 
-fn dataset(root: &Path, args: &Args) -> Result<Dataset> {
+/// Filter before assigning split positions. A directory, symlink or sidecar
+/// must not move any of the real photos between validation and test.
+fn entries(dir: &Path, extension: Option<&str>) -> Result<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    for entry in std::fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let path = entry.path();
+        if entry.file_name().as_encoded_bytes().starts_with(b".") {
+            continue;
+        }
+        let include = match extension {
+            Some(ext) => kind.is_file() && path.extension().is_some_and(|e| e == ext),
+            None => kind.is_dir(),
+        };
+        if include {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    Ok(paths)
+}
+
+fn dataset(args: &Args) -> Result<Dataset> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let root = args.root.clone().unwrap_or_else(|| home.join(".cache/rabisco-dev/datasets/sketchy/sketchy"));
     let photos = root.join("photo/tx_000000000000");
     let sketches = root.join("sketch/tx_000000000000");
-    let mut categories: Vec<PathBuf> = std::fs::read_dir(&photos)
-        .with_context(|| format!("{} not found", photos.display()))?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.is_dir())
-        .collect();
-    categories.sort();
     let wanted = match args.split {
         Split::Test => 0,
         Split::Val => 1,
     };
     let (mut gallery, mut queries) = (Vec::new(), Vec::new());
-    for category in categories {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(&category)?.filter_map(|e| e.ok().map(|e| e.path())).collect();
-        files.sort();
+    for category in entries(&photos, None)? {
+        let files = entries(&category, Some("jpg"))?;
+        let drawings = if args.queries == Queries::Text || files.is_empty() {
+            Vec::new()
+        } else {
+            entries(&sketches.join(category.file_name().context("missing category name")?), Some("png"))?
+        };
         for (i, photo) in files.into_iter().enumerate() {
             if matches!(args.gallery, GallerySize::Full) || i % 10 <= 1 {
                 gallery.push(photo.clone());
             }
-            if i % 10 != wanted {
+            if args.queries == Queries::Text || i % 10 != wanted {
                 continue;
             }
-            let stem = photo.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_owned();
-            let dir = sketches.join(category.file_name().unwrap_or_default());
-            let mut drawn: Vec<PathBuf> = std::fs::read_dir(&dir)?
-                .filter_map(|e| e.ok().map(|e| e.path()))
-                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&format!("{stem}-"))))
-                .collect();
-            drawn.sort();
-            queries.extend(drawn.into_iter().take(args.per_photo).map(|s| (s, photo.clone())));
+            let stem = photo.file_stem().and_then(|s| s.to_str()).context("invalid photo name")?;
+            let prefix = format!("{stem}-");
+            let drawn = drawings
+                .iter()
+                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix)));
+            let before = queries.len();
+            queries.extend(drawn.take(args.per_photo.get()).map(|s| (s.clone(), photo.clone())));
+            if queries.len() == before {
+                eprintln!("no matching sketch for {}", photo.display());
+            }
         }
     }
+    ensure!(!gallery.is_empty(), "no gallery photos under {}", photos.display());
+    ensure!(args.queries == Queries::Text || !queries.is_empty(), "no matching sketches for this split");
     Ok(Dataset { gallery, queries })
+}
+
+pub(super) fn manifest(args: &Args, out: impl std::io::Write) -> Result<()> {
+    serde_json::to_writer(out, &dataset(args)?)?;
+    Ok(())
 }
 
 #[derive(Default)]
@@ -124,9 +161,7 @@ struct Gallery {
 }
 
 fn open_gallery(args: &Args, model: &Model) -> Result<Gallery> {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-    let root = args.root.clone().unwrap_or_else(|| home.join(".cache/rabisco-dev/datasets/sketchy/sketchy"));
-    let data = dataset(&root, args)?;
+    let data = dataset(args)?;
     let label = match args.gallery {
         GallerySize::Small => "small",
         GallerySize::Full => "full",
@@ -137,19 +172,25 @@ fn open_gallery(args: &Args, model: &Model) -> Result<Gallery> {
     let stats = library.index_files(model, &data.gallery, &crate::report(started), &AtomicBool::new(false))?;
     eprintln!();
     let index_secs = started.elapsed().as_secs_f32();
+    if let Some(missing) = data.gallery.iter().find(|path| !library.contains(path)) {
+        anyhow::bail!("gallery photo was not indexed: {}", missing.display());
+    }
+    ensure!(stats.failed == 0 && library.len() == data.gallery.len(), "incomplete gallery index");
     let per_second = if stats.described > 0 { stats.described as f32 / index_secs } else { f32::NAN };
     Ok(Gallery { data, library, label, per_second })
 }
 
 pub fn run(args: &Args, model: &Model) -> Result<()> {
+    ensure!(!args.sweep || matches!(args.split, Split::Val), "use --split val for --sweep");
     if args.queries == Queries::Text {
+        ensure!(model.has_text(), "text queries require a text encoder");
         return text::run(args, model, &open_gallery(args, model)?);
     }
     let Gallery { data, library, label, per_second } = open_gallery(args, model)?;
 
-    let gallery_rank = |q: &Query, target: &Path| -> usize {
+    let gallery_rank = |q: &Query, target: &Path| -> Result<usize> {
         let found = library.run(q, None, data.gallery.len());
-        found.iter().position(|f| f.path == target).unwrap_or(found.len())
+        found.iter().position(|f| f.path == target).with_context(|| format!("missing target {}", target.display()))
     };
     let weights = Weights::default();
     let sweep: Vec<f32> = if args.sweep { vec![0.0, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0] } else { vec![weights.shape] };
@@ -158,39 +199,40 @@ pub fn run(args: &Args, model: &Model) -> Result<()> {
     let mut fused: Vec<Score> = sweep.iter().map(|_| Score::default()).collect();
     let mut latencies = Vec::with_capacity(data.queries.len());
 
-    let colour_sweep = [0.0, 0.3, 0.6, 1.0, 1.5];
+    let colour_sweep = if args.sweep { vec![0.0, 0.3, 0.6, 1.0, 1.5] } else { vec![weights.color] };
     let mut coloured: Vec<Score> = colour_sweep.iter().map(|_| Score::default()).collect();
     for (n, (sketch, photo)) in data.queries.iter().enumerate() {
         let drawing = match args.queries {
             Queries::Sketches | Queries::Text => RgbaImage::from_paper(&rabisco_library::decode::load(sketch)?.image),
             Queries::Paintings => paint(&rabisco_library::decode::load(photo)?.image, n as u64),
         };
+        let request = Request { sketch: Some(drawing), ..Request::default() };
+        // Time only the window's query construction and ranking. Full-gallery
+        // ranks and ablations below must not contribute to the measurement.
         let t = Instant::now();
-        let paper = drawing.on_paper();
-        let embedding = model.embed_photos(&[&paper])?.remove(0);
-        let shape = ShapeMap::of_sketch(&drawing).map(ShapeQuery::new);
-        let probe = |e: Vec<f32>| Query { probes: vec![Probe { embedding: e, weight: 1.0 }], ..Query::default() };
-        // the app's own path, so the benchmark measures what users run
-        let centred_probe = model.embed_sketch(&paper)?;
-        let mut query = probe(centred_probe.clone());
-        query.shape = shape.clone().map(|s| (s, weights.shape));
-        let _ = library.run(&query, None, 50);
+        let query = build_query(model, &request)?;
+        let _ = library.run(&query, None, WINDOW_RESULTS + 1);
         latencies.push(t.elapsed().as_secs_f64() * 1000.0);
 
-        raw.ranks.push(gallery_rank(&probe(embedding), photo));
-        centred.ranks.push(gallery_rank(&probe(centred_probe.clone()), photo));
+        let centred_probe = query.probes.first().with_context(|| format!("empty sketch: {}", sketch.display()))?;
+        let paper = request.sketch.as_ref().context("missing drawing")?.on_paper();
+        let probe = |embedding| Query { probes: vec![Probe { embedding, weight: 1.0 }], ..Query::default() };
+        raw.ranks.push(gallery_rank(&probe(model.embed_example(&paper)?), photo)?);
+        let semantic = probe(centred_probe.embedding.clone());
+        centred.ranks.push(gallery_rank(&semantic, photo)?);
         for (score, &w) in fused.iter_mut().zip(&sweep) {
-            let mut q = probe(centred_probe.clone());
-            q.shape = shape.clone().map(|s| (s, w));
-            score.ranks.push(gallery_rank(&q, photo));
+            let mut q = semantic.clone();
+            q.shape = query.shape.clone().map(|(s, _)| (s, w));
+            score.ranks.push(gallery_rank(&q, photo)?);
         }
         if args.queries == Queries::Paintings {
-            let colour = rabisco_core::ColorQuery::of_sketch(&drawing);
             for (score, &w) in coloured.iter_mut().zip(&colour_sweep) {
-                let mut q = probe(centred_probe.clone());
-                q.shape = shape.clone().map(|s| (s, weights.shape));
-                q.color = colour.clone().map(|c| (c, w));
-                score.ranks.push(gallery_rank(&q, photo));
+                let mut q = query.clone();
+                q.color = q.color.map(|(c, _)| {
+                    let weight = w * (c.coverage() * 4.0).min(1.0);
+                    (c, weight)
+                });
+                score.ranks.push(gallery_rank(&q, photo)?);
             }
         }
         if n % 50 == 0 {
@@ -199,8 +241,7 @@ pub fn run(args: &Args, model: &Model) -> Result<()> {
     }
     eprintln!();
 
-    latencies.sort_by(f64::total_cmp);
-    let pct = |p: f64| latencies[((latencies.len() - 1) as f64 * p) as usize];
+    let (first, subsequent) = latencies.split_first_mut().context("no timed queries")?;
     println!(
         "Sketchy memory recall: {} queries, {} photos ({label} gallery)\n",
         data.queries.len(),
@@ -219,7 +260,12 @@ pub fn run(args: &Args, model: &Model) -> Result<()> {
         }
     }
     println!();
-    println!("query latency  median {:.0} ms, p95 {:.0} ms (encode + rank)", pct(0.5), pct(0.95));
+    println!("first query    {first:.0} ms (encode + rank)");
+    if !subsequent.is_empty() {
+        subsequent.sort_by(f64::total_cmp);
+        let pct = |p: f64| subsequent[((subsequent.len() - 1) as f64 * p) as usize];
+        println!("later queries  median {:.0} ms, p95 {:.0} ms (encode + rank)", pct(0.5), pct(0.95));
+    }
     println!("index          {:.0} bytes/picture", library.index_bytes() as f64 / data.gallery.len() as f64);
     if per_second.is_finite() {
         println!("indexing       {per_second:.1} pictures/s");

@@ -3,7 +3,7 @@
 //! are the test split, odd ones validation, so prompts are never tuned on the
 //! words they are scored with.
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use rabisco_core::{Probe, Query, semantic};
 use rabisco_library::Request;
 use rabisco_model::Model;
@@ -111,6 +111,7 @@ pub fn run(args: &Args, model: &Model, gallery: &Gallery) -> Result<()> {
                     .iter()
                     .map(|f| f.path.parent().and_then(|p| p.file_name()).is_some_and(|c| c == row[0]))
                     .collect();
+                ensure!(relevant.iter().any(|&r| r), "missing text target category {}", row[0]);
                 score[l].add(&relevant);
             }
         }
