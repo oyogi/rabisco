@@ -104,7 +104,9 @@ An unchanged private index stays in place. A pending scan uses the latest
 folder selection and keeps track of every removal. Readers can keep using
 their previous snapshot throughout the update. Refresh only infers deletions
 inside successfully scanned folders. Other roots, inaccessible subtrees and
-edits still waiting at a checkpoint keep their previous entries. The reported
+edits still waiting at a checkpoint keep their previous entries. Rabisco
+checks a file again after decoding it. A concurrent edit or a failed read
+leaves the previous entry available for retry on the next scan. The reported
 total counts the published rows. Unreadable files and scan errors are reported
 separately from removals.
 

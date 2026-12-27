@@ -59,6 +59,22 @@ pub enum DecodeError {
     TooLarge,
     #[error("unsupported pixel format")]
     Unsupported,
+    #[error("picture changed or became unavailable during decoding")]
+    Changed,
+}
+
+impl DecodeError {
+    /// A failed read is not evidence that a previously indexed picture is
+    /// corrupt. Decoders can encounter I/O errors after the initial open.
+    pub(crate) fn retryable(&self) -> bool {
+        match self {
+            Self::Changed | Self::Io(_) => true,
+            Self::Jpeg(jpeg_decoder::Error::Io(e)) | Self::Image(image::ImageError::IoError(e)) => {
+                !matches!(e.kind(), std::io::ErrorKind::InvalidData | std::io::ErrorKind::UnexpectedEof)
+            }
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -252,6 +268,17 @@ pub fn orient(image: &RgbImage, orientation: u8) -> RgbImage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn distinguish_read_failures_from_truncated_images() {
+        use std::io::ErrorKind;
+        for (kind, retry) in [(ErrorKind::TimedOut, true), (ErrorKind::UnexpectedEof, false)] {
+            let jpeg = DecodeError::Jpeg(jpeg_decoder::Error::Io(kind.into()));
+            let png = DecodeError::Image(image::ImageError::IoError(kind.into()));
+            assert_eq!(jpeg.retryable(), retry);
+            assert_eq!(png.retryable(), retry);
+        }
+    }
 
     /// 2x1 image: red, blue.
     fn strip() -> RgbImage {

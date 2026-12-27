@@ -388,7 +388,15 @@ impl Library {
             let decoded: Vec<_> = batch
                 .par_iter()
                 .map(|(path, meta, use_thumbnail)| {
-                    (!cancel.load(Ordering::Relaxed)).then(|| (path, meta, self.load(path, *use_thumbnail)))
+                    (!cancel.load(Ordering::Relaxed)).then(|| {
+                        let mut result = self.load(path, *use_thumbnail);
+                        // The scan may have finished minutes ago. Never attach
+                        // the bytes just decoded to a different file version.
+                        if !scan::current(path, meta) {
+                            result = Err(decode::DecodeError::Changed.into());
+                        }
+                        (path, meta, result)
+                    })
                 })
                 .while_some()
                 .collect();
@@ -404,7 +412,7 @@ impl Library {
                     if migrating && pending.contains_key(id) {
                         return Err(Error::PartialMigration);
                     }
-                    if matches!(err, Error::Decode(decode::DecodeError::Io(_))) {
+                    if matches!(err, Error::Decode(e) if e.retryable()) {
                         continue;
                     }
                 }
@@ -946,6 +954,41 @@ mod tests {
         let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
         assert_eq!((stats.reused, stats.failed, library.len()), (0, 1, 0));
         assert_eq!((stats.pictures, stats.removed), (0, 1));
+    }
+
+    #[test]
+    fn a_file_rewritten_during_decode_keeps_its_previous_row_for_retry() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = library_with(dir.path(), &["Pictures"]);
+        let model = test_model(dir.path());
+        let pictures = dir.path().join("Pictures");
+        let photo = pictures.join("a.png");
+        let index = library.dir.join(INDEX_FILE);
+        let before = std::fs::read(&index).unwrap();
+        std::fs::write(&photo, b"new contents").unwrap();
+        let rewrite = |progress: Progress| {
+            if progress.done == 0 {
+                std::fs::write(&photo, b"part of another update").unwrap();
+            }
+        };
+        let stats = library.refresh(&model, &[pictures], &rewrite, &AtomicBool::new(false)).unwrap();
+        assert_eq!((stats.described, stats.failed, stats.removed, stats.reused), (0, 1, 0, 1));
+        assert_eq!(std::fs::read(index).unwrap(), before);
+        assert!(!library.is_current(&photo));
+    }
+
+    #[test]
+    fn a_decode_that_outlives_its_file_is_not_sent_to_the_encoder() {
+        let dir = tempfile::tempdir().unwrap();
+        let photo = dir.path().join("a.heic");
+        std::fs::write(&photo, b"first").unwrap();
+        let library = Library::open(dir.path().join("index"), None).unwrap().with_decoder(Box::new(|path| {
+            std::fs::write(path, b"a newer picture").unwrap();
+            Some(decode::Decoded { image: RgbImage::filled(16, 16, [0; 3]), width: 16, height: 16 })
+        }));
+        let model = test_model(dir.path());
+        let stats = library.index_files(&model, &[photo], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!((stats.pictures, stats.described, stats.failed), (0, 0, 1));
     }
 
     #[test]
