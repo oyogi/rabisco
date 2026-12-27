@@ -410,7 +410,7 @@ impl LibrarySearcher {
         if library.is_empty() {
             bail!(crate::NOTHING_INDEXED);
         }
-        let as_indexed = |path: &Option<PathBuf>| path.as_deref().map(|p| crate::as_indexed(&library, p)).transpose();
+        let scope = query.folder.as_deref().map(|p| crate::indexed_folder(&library, p)).transpose()?;
         let example = query.example.as_deref().map(|p| crate::preview(&library, p)).transpose()?;
         let model = match &mut self.model {
             Some(model) => model,
@@ -421,9 +421,9 @@ impl LibrarySearcher {
         };
         let request = Request {
             example,
-            example_path: as_indexed(&query.example)?,
+            example_path: query.example.as_deref().map(|p| crate::as_indexed(&library, p)).transpose()?,
             text: query.text.clone(),
-            scope: as_indexed(&query.folder)?,
+            scope,
             ..Request::default()
         };
         let found = library.search(model, &request, query.n)?;

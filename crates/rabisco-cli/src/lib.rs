@@ -195,7 +195,7 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
                 example: like.as_deref().map(|p| preview(&library, p)).transpose()?,
                 example_path: like.as_deref().map(|p| as_indexed(&library, p)).transpose()?,
                 text,
-                scope: scope.as_deref().map(|p| as_indexed(&library, p)).transpose()?,
+                scope: scope.as_deref().map(|p| indexed_folder(&library, p)).transpose()?,
                 weights,
             };
             let started = Instant::now();
@@ -270,6 +270,15 @@ fn as_indexed(library: &Library, path: &Path) -> Result<PathBuf> {
     Ok(if known { typed } else { resolved })
 }
 
+/// A file is a valid example, but using it as a folder silently matches nothing.
+fn indexed_folder(library: &Library, path: &Path) -> Result<PathBuf> {
+    let folder = as_indexed(library, path)?;
+    if !folder.metadata()?.is_dir() {
+        bail!("{} is not a directory", path.display());
+    }
+    Ok(folder)
+}
+
 fn absolute(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
     paths.iter().map(|p| std::fs::canonicalize(p).with_context(|| format!("{} not found", p.display()))).collect()
 }
@@ -327,8 +336,9 @@ mod tests {
         for (indexed, other) in [(&link, &real), (&real, &link)] {
             index_one(&root, &indexed.join("a.png"));
             let library = Library::open(&root, None).unwrap();
-            assert_eq!(as_indexed(&library, &link).unwrap(), *indexed);
+            assert_eq!(indexed_folder(&library, &link).unwrap(), *indexed);
             assert_eq!(as_indexed(&library, &link.join("a.png")).unwrap(), indexed.join("a.png"));
+            assert!(indexed_folder(&library, &link.join("a.png")).unwrap_err().to_string().contains("not a directory"));
             assert_eq!(as_indexed(&library, other).unwrap(), real, "not indexed under that name");
         }
         assert!(as_indexed(&Library::open(&root, None).unwrap(), &root.join("missing")).is_err());
