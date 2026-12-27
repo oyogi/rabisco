@@ -86,9 +86,12 @@ and the MCP server unload the encoders and clear both entries.
 
 *Figure 5. Incremental indexing and checkpoints. Source: Yogi Nam and Codex (2026).*
 
-The app indexes at low priority using a separate model. It tries desktop
-thumbnails first. Decodes at full size share a 192 MB budget. A larger picture
-runs alone, and one that needs more than 600 MB is skipped.
+The app indexes at low priority using a separate model. It checks desktop
+thumbnails against the original file's timestamps, size and URI where available.
+A detected edit within the same second requires decoding the original because
+the thumbnail records only whole seconds. Both paths store dimensions after
+applying the EXIF orientation. Full-size decodes share a 192 MB budget. A
+larger picture runs alone, and one that needs more than 600 MB is skipped.
 
 During a long scan, checkpoints make partial results available. Each rewrites
 the index, so the next one waits for 10% of new pictures. Closing the app saves
@@ -104,15 +107,17 @@ total counts the published rows. Unreadable files and scan errors are reported
 separately from removals.
 
 Searches check the index file's device and inode to pick up replacements by
-other processes. They check file size, modification time and readability
-for the top matches and fill gaps from lower ranks. Edited pictures reappear
-after a refresh. Activities checks membership and file versions again before
-returning metadata or opening a picture.
+other processes. They check size, modification time and readability before
+normalising scores so missing or edited pictures cannot skew the visible
+matches. If a finalist disappears during ranking, the engine recomputes
+the scores once using the same query. Edited pictures reappear after a
+refresh. Activities verifies the result paths and uses the same thumbnail
+checks as the indexer.
 
 Each index holds vectors from a single image encoder. When changing encoders,
 refresh every indexed folder together or use a separate `--cache` directory.
 The previous index stays in place if migration stops early or an indexed
-picture cannot be read.
+picture cannot be read, even if the desktop has a thumbnail.
 
 ## Index file
 
@@ -167,8 +172,10 @@ The first command refreshes Pictures. Searches cover the entire index by
 default. Use `--in` to limit the folder, `-n` for the number of matches and
 `--json` for one JSON object per result, with a `uri` if the file name is not
 valid UTF-8. Both the CLI and MCP report an error if the selected model
-lacks a requested text encoder. Run `flatpak run io.github.oyogi.Rabisco search --help`
-for all options.
+lacks a requested text encoder. Text that normalises to an empty string is
+ignored. A CLI search needs at least one active cue. Giving a cue zero weight
+disables it. Run `flatpak run io.github.oyogi.Rabisco search --help` for all
+options.
 
 ## Agents
 

@@ -30,7 +30,9 @@ Sort visible, regular `.jpg` files per category. Starting at position zero,
 every 10th photo is *test*, the next one
 *validation*. The gallery holds both splits (2,501 photos). Each query is the
 first sketch of a photo. A top-10 hit means the exact photo appears among
-the first ten results. Only regular `.png` drawings are eligible. Use
+the first ten results. Only regular `.png` drawings are eligible. Both tools
+strip the final hyphen and ASCII drawing number, then match the entire photo
+ID. For example, `cat-side-1.png` belongs only to `cat-side.jpg`. Use
 `bench --split val --manifest` to inspect the gallery and query pairs
 without a model. The benchmark rejects an empty sample, an incomplete
 index or a missing target before reporting scores. A photo with no matching
