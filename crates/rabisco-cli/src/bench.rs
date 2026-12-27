@@ -4,6 +4,7 @@
 //! *from memory* right after it was hidden: exactly what rabisco users do.
 //! each query is one such drawing, and success means finding its photo.
 
+use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -108,6 +109,17 @@ fn dataset(args: &Args) -> Result<Dataset> {
         } else {
             entries(&sketches.join(category.file_name().context("missing category name")?), Some("png"))?
         };
+        // A photo id can contain hyphens. Only the final numeric suffix
+        // belongs to the drawing. Keep the sorted order within each group.
+        let mut by_photo: HashMap<&str, Vec<&Path>> = HashMap::new();
+        for drawing in &drawings {
+            if let Some((id, number)) = drawing.file_stem().and_then(|s| s.to_str()?.rsplit_once('-'))
+                && !number.is_empty()
+                && number.bytes().all(|b| b.is_ascii_digit())
+            {
+                by_photo.entry(id).or_default().push(drawing);
+            }
+        }
         for (i, photo) in files.into_iter().enumerate() {
             if matches!(args.gallery, GallerySize::Full) || i % 10 <= 1 {
                 gallery.push(photo.clone());
@@ -116,13 +128,9 @@ fn dataset(args: &Args) -> Result<Dataset> {
                 continue;
             }
             let stem = photo.file_stem().and_then(|s| s.to_str()).context("invalid photo name")?;
-            let prefix = format!("{stem}-");
-            let drawn = drawings
-                .iter()
-                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix)));
-            let before = queries.len();
-            queries.extend(drawn.take(args.per_photo.get()).map(|s| (s.clone(), photo.clone())));
-            if queries.len() == before {
+            if let Some(group) = by_photo.get(stem) {
+                queries.extend(group.iter().take(args.per_photo.get()).map(|s| (s.to_path_buf(), photo.clone())));
+            } else {
                 eprintln!("no matching sketch for {}", photo.display());
             }
         }

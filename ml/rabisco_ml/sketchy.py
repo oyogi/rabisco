@@ -61,6 +61,11 @@ def load(root: Path = DEFAULT_ROOT, split: str = "test", per_photo: int = 99) ->
     for c, name in enumerate(categories):
         files = entries(photo_root / name, ".jpg")
         drawings = entries(sketch_root / name, ".png") if files else []
+        by_photo: dict[str, list[Path]] = {}
+        for drawing in drawings:
+            stem, separator, number = drawing.stem.rpartition("-")
+            if separator and number.isascii() and number.isdigit():
+                by_photo.setdefault(stem, []).append(drawing)
         for i, path in enumerate(files):
             p = len(photos)
             photos.append(path)
@@ -68,8 +73,7 @@ def load(root: Path = DEFAULT_ROOT, split: str = "test", per_photo: int = 99) ->
             if i % 10 <= 1:
                 gallery.append(p)
             if i % 10 == remainder:
-                matched = [s for s in drawings if s.name.startswith(f"{path.stem}-")]
-                for sketch in matched[:per_photo]:
+                for sketch in by_photo.get(path.stem, [])[:per_photo]:
                     sketches.append(sketch)
                     sketch_photo.append(p)
     if not gallery or not sketches:

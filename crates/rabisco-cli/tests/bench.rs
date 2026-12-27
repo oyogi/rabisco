@@ -68,3 +68,28 @@ fn manifest_filters_sidecars_before_splitting_without_a_model() {
     assert_eq!(manifest["gallery"], serde_json::json!([photos.join("a.jpg"), photos.join("b.jpg")]));
     assert_eq!(manifest["queries"], serde_json::json!([[drawings.join("b-1.png"), photos.join("b.jpg")]]));
 }
+
+#[test]
+fn one_drawing_cannot_label_two_photos_in_different_splits() {
+    let dir = tempfile::tempdir().unwrap();
+    let photos = dir.path().join("photo/tx_000000000000/cat");
+    let drawings = dir.path().join("sketch/tx_000000000000/cat");
+    std::fs::create_dir_all(&photos).unwrap();
+    std::fs::create_dir_all(&drawings).unwrap();
+    for name in ["photo.jpg", "photo-detail.jpg"] {
+        std::fs::write(photos.join(name), b"").unwrap();
+    }
+    for name in ["photo-detail-1.png", "photo-copy.png", "photo-.png", "photo-٢.png"] {
+        std::fs::write(drawings.join(name), b"").unwrap();
+    }
+    let manifest = |split| bench(dir.path(), &["--manifest", "--split", split, "--per-photo", "9"]);
+    let test: serde_json::Value = serde_json::from_slice(&manifest("test").stdout).unwrap();
+    assert_eq!(
+        test["queries"],
+        serde_json::json!([[drawings.join("photo-detail-1.png"), photos.join("photo-detail.jpg")]])
+    );
+    assert!(!manifest("val").status.success());
+    std::fs::write(drawings.join("photo-2.png"), b"").unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&manifest("val").stdout).unwrap();
+    assert_eq!(val["queries"], serde_json::json!([[drawings.join("photo-2.png"), photos.join("photo.jpg")]]));
+}

@@ -33,6 +33,23 @@ class SketchyTest(unittest.TestCase):
             (drawings / "00-0.png").mkdir()
             (drawings / "01-0.png").symlink_to("01-1.png")
 
+            # A prefix match for 01 must not claim the sketch of 01-detail.
+            (photos / "00.jpg").rename(photos / "01-detail.jpg")
+            for n in (1, 2):
+                (drawings / f"00-{n}.png").rename(drawings / f"01-detail-{n}.png")
+            for name in ("01-note.png", "01-٢.png", "01-.png"):
+                (drawings / name).touch()
+
+    def test_hyphens_in_photo_ids_do_not_mix_splits(self) -> None:
+        parts = [sketchy.load(self.root, split) for split in ("test", "val", "calibration")]
+        for sample in parts:
+            for drawing, target in zip(sample.sketches, sample.sketch_photo, strict=True):
+                stem, _, number = drawing.stem.rpartition("-")
+                self.assertTrue(number.isascii() and number.isdigit())
+                self.assertEqual(stem, sample.photos[target].stem)
+        all_drawings = [drawing for part in parts for drawing in part.sketches]
+        self.assertEqual(len(all_drawings), len(set(all_drawings)))
+
     def test_disjoint_splits(self) -> None:
         test, val, calibration = [
             sketchy.load(self.root, split, 1) for split in ("test", "val", "calibration")
