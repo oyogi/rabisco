@@ -4,7 +4,7 @@
     <key name="folders" type="as">
       <default>[]</default>
       <summary>Folders to index</summary>
-      <description>Absolute paths. When empty, the user's Pictures folder is used.</description>
+      <description>Absolute paths or local file URIs for non-UTF-8 names. When empty, the user's Pictures folder is used.</description>
     </key>
     <key name="window-width" type="i">
       <default>1120</default>
