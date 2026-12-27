@@ -137,9 +137,7 @@ impl Engine {
                 tracing::warn!("cannot reload index: {e}");
                 return Vec::new();
             }
-            paths.retain(|path| {
-                Self::covers(&folders, path) && me.0.library.contains(path) && rabisco_library::scan::available(path)
-            });
+            paths.retain(|path| Self::covers(&folders, path) && me.0.library.is_current(path));
             paths
         })
         .await

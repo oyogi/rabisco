@@ -58,5 +58,10 @@ echo "$metas" | grep -Fq new.png
 if echo "$metas" | grep -Fq visible.png; then exit 1; fi
 ids=$(query GetInitialResultSet "['test']")
 test "$ids" = "(['$new'],)" || { echo "Stale results: $ids" >&2; exit 1; }
+# A different file at the same URI must not inherit a match or its metadata.
+printf 'replaced' > Pictures/new.png
+metas=$(query GetResultMetas "['$new']")
+ids=$(query GetInitialResultSet "['test']")
+if echo "$metas $ids" | grep -Fq new.png; then exit 1; fi
 gapplication action "$app" quit
 EOF

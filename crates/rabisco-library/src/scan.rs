@@ -32,11 +32,15 @@ pub fn stat(path: &Path) -> Option<Meta> {
     metadata(&std::fs::metadata(path).ok()?)
 }
 
-/// Recheck finalists after ranking. A file may have been moved, become
-/// unreadable or been replaced by a symlink since the last walk.
-#[must_use]
-pub fn available(path: &Path) -> bool {
-    path.symlink_metadata().is_ok_and(|m| m.is_file()) && std::fs::File::open(path).is_ok()
+/// Recheck the version of each finalist. A replacement at the same path
+/// must not inherit the previous picture's score. Version 1 indexes only
+/// know whole seconds and are still searchable until the next refresh.
+pub(crate) fn current(path: &Path, before: &Meta) -> bool {
+    let Some(now) = path.symlink_metadata().ok().and_then(|m| metadata(&m)) else { return false };
+    before.size == now.size
+        && before.mtime == now.mtime
+        && (before.mtime_nsec == -1 || before.mtime_nsec == now.mtime_nsec)
+        && std::fs::File::open(path).is_ok()
 }
 
 fn metadata(m: &std::fs::Metadata) -> Option<Meta> {
@@ -123,6 +127,23 @@ mod tests {
             .map(|(p, _)| p.strip_prefix(root).unwrap().display().to_string())
             .collect();
         assert_eq!(names, ["a.JPG", "trip/b.png"]);
+    }
+
+    #[test]
+    fn rechecks_versions_without_excluding_legacy_timestamps() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("picture.png");
+        std::fs::write(&path, b"first").unwrap();
+        let before = stat(&path).unwrap();
+        let legacy = Meta { mtime_nsec: -1, ..before };
+        assert!(current(&path, &before));
+        assert!(current(&path, &legacy));
+        assert!(!unchanged(&legacy, &before), "upgrade on the next scan");
+        let other_nanos = (before.mtime_nsec + 1) % 1_000_000_000;
+        assert!(!current(&path, &Meta { mtime_nsec: other_nanos, ..before }));
+        std::fs::write(&path, b"replacement").unwrap();
+        assert!(!current(&path, &before));
+        assert!(!current(&path, &legacy));
     }
 
     #[test]

@@ -104,9 +104,15 @@ total counts the published rows. Unreadable files and scan errors are reported
 separately from removals.
 
 Searches check the index file's device and inode to pick up replacements by
-other processes. They check the top matches on disk and fill gaps from lower
-ranks. Activities checks membership and file availability again before
+other processes. They check file size, modification time and readability
+for the top matches and fill gaps from lower ranks. Edited pictures reappear
+after a refresh. Activities checks membership and file versions again before
 returning metadata or opening a picture.
+
+Each index holds vectors from a single image encoder. When changing encoders,
+refresh every indexed folder together or use a separate `--cache` directory.
+The previous index stays in place if migration stops early or an indexed
+picture cannot be read.
 
 ## Index file
 
@@ -160,7 +166,8 @@ flatpak run io.github.oyogi.Rabisco search --like ~/Pictures/photo.jpg
 The first command refreshes Pictures. Searches cover the entire index by
 default. Use `--in` to limit the folder, `-n` for the number of matches and
 `--json` for one JSON object per result, with a `uri` if the file name is not
-valid UTF-8. Run `flatpak run io.github.oyogi.Rabisco search --help`
+valid UTF-8. Both the CLI and MCP report an error if the selected model
+lacks a requested text encoder. Run `flatpak run io.github.oyogi.Rabisco search --help`
 for all options.
 
 ## Agents

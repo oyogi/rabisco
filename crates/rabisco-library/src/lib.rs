@@ -54,6 +54,10 @@ pub enum Error {
     Model(#[from] ModelError),
     #[error(transparent)]
     Decode(#[from] decode::DecodeError),
+    #[error(
+        "image encoder changed: refresh all indexed folders together with readable pictures or use a separate index directory"
+    )]
+    PartialMigration,
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -231,6 +235,13 @@ impl Library {
         self.snapshot().is_some_and(|index| index.find(path.as_os_str().as_bytes()).is_some())
     }
 
+    /// Whether this snapshot still describes the readable file at `path`.
+    #[must_use]
+    pub fn is_current(&self, path: &Path) -> bool {
+        let Some(index) = self.snapshot() else { return false };
+        index.find(path.as_os_str().as_bytes()).is_some_and(|i| scan::current(path, &index.meta(i)))
+    }
+
     /// brings the index up to date with the pictures under `roots`.
     ///
     /// Only a successful walk can establish a deletion. Entries outside
@@ -299,7 +310,9 @@ impl Library {
         cancel: &AtomicBool,
     ) -> Result<Stats> {
         let model_id = model.spec().index_id();
-        let old = self.snapshot().filter(|s| s.model() == model_id && s.dim() == model.spec().dim);
+        let old = self.snapshot();
+        let compatible = old.as_ref().is_some_and(|o| o.model() == model_id && o.dim() == model.spec().dim);
+        let migrating = !compatible && old.as_ref().is_some_and(|o| !o.is_empty());
 
         let mut stats = Stats::default();
         // Keep old rows for changed pictures until their replacements are ready.
@@ -313,7 +326,7 @@ impl Library {
             let previous = old.as_ref().and_then(|o| o.find(id).map(|i| (o, i)));
             if let Some((o, i)) = previous {
                 kept[i] = true;
-                if scan::unchanged(&o.meta(i), &meta) {
+                if compatible && scan::unchanged(&o.meta(i), &meta) {
                     reuse.push(i);
                     continue;
                 }
@@ -324,6 +337,10 @@ impl Library {
         if let Some(o) = &old {
             for (i, kept) in kept.iter_mut().enumerate() {
                 if !*kept && keep(Path::new(std::ffi::OsStr::from_bytes(o.id(i)))) {
+                    // A single index cannot mix vectors from different encoders.
+                    if migrating {
+                        return Err(Error::PartialMigration);
+                    }
                     reuse.push(i);
                     *kept = true;
                 }
@@ -335,7 +352,7 @@ impl Library {
         let total = todo.len();
         progress(Progress { done: 0, total });
         // Older versions wrote indexes readable by everyone.
-        let private = old.is_some() && self.dir.join(INDEX_FILE).metadata()?.mode() & 0o777 == 0o600;
+        let private = compatible && self.dir.join(INDEX_FILE).metadata()?.mode() & 0o777 == 0o600;
         // copied into memory only once there is something to add or drop.
         let start = || {
             let mut builder = IndexBuilder::new(model_id, model.spec().dim);
@@ -367,13 +384,17 @@ impl Library {
             let ok: Vec<_> = decoded.iter().filter_map(|(p, m, d)| d.as_ref().ok().map(|d| (p, m, d))).collect();
             stats.failed += decoded.len() - ok.len();
             for (path, _, result) in &decoded {
+                let id = path.as_os_str().as_bytes();
                 if let Err(err) = result {
                     tracing::debug!("skipping {}: {err}", path.display());
+                    if migrating && pending.contains_key(id) {
+                        return Err(Error::PartialMigration);
+                    }
                     if matches!(err, Error::Decode(decode::DecodeError::Io(_))) {
                         continue;
                     }
                 }
-                if pending.remove(path.as_os_str().as_bytes()).is_some() && result.is_err() {
+                if pending.remove(id).is_some() && result.is_err() {
                     stats.removed += 1;
                 }
             }
@@ -402,7 +423,7 @@ impl Library {
                 rows.push(path.as_os_str().as_bytes(), *meta, sig);
             }
             let grown = (stats.described - saved) * CHECKPOINT_SHARE >= rows.len();
-            if grown && checkpoint.elapsed().as_secs() >= CHECKPOINT_SECS && (n + 1) * BATCH < total {
+            if !migrating && grown && checkpoint.elapsed().as_secs() >= CHECKPOINT_SECS && (n + 1) * BATCH < total {
                 // let searches see partial results during a long first run.
                 include_pending(rows, &pending);
                 builder = builder.map(|b| self.commit_and_continue(b, &pending)).transpose()?;
@@ -411,9 +432,9 @@ impl Library {
         }
         // unreadable pictures come back every time. alone, they change nothing.
         stats.reused += pending.len();
-        if old.is_none() && !self.is_empty() && stats.described == 0 {
-            // A failed or cancelled migration must not replace a good index with an empty one.
-            return Err(IndexError::Layout.into());
+        if migrating && (stats.described == 0 || !pending.is_empty() || cancel.load(Ordering::Relaxed)) {
+            // Keep the previous index intact until the entire migration is ready.
+            return Err(Error::PartialMigration);
         }
         if builder.is_some() || stats.removed > 0 || !private {
             let mut rows = builder.unwrap_or_else(start);
@@ -510,7 +531,7 @@ impl Library {
                         .strip_prefix(dir)
                         .is_ok_and(|relative| !relative.components().any(|c| c == std::path::Component::ParentDir))
                 })
-            }) && scan::available(&found.path)
+            }) && scan::current(&found.path, &found.meta)
         };
         let mut found: Vec<_> = Self::rank(&index, &query, candidates.as_deref(), k).filter(visible).collect();
         if found.len() < k && k < candidates.as_ref().map_or(index.len(), Vec::len) && !query.is_empty() {
@@ -551,6 +572,10 @@ impl Library {
 }
 
 pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
+    let text = request.text.as_deref().map(str::trim).filter(|t| !t.is_empty());
+    if text.is_some() && !model.has_text() {
+        return Err(ModelError::NoText.into());
+    }
     let w = request.weights;
     let mut query = Query::default();
     if let Some(sketch) = &request.sketch {
@@ -567,7 +592,6 @@ pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
             (c, weight)
         });
     }
-    let text = request.text.as_deref().map(str::trim).filter(|t| !t.is_empty() && model.has_text());
     if let Some(example) = &request.example {
         let embedding = model.embed_example(example)?;
         let shape = ShapeMap::of_photo(example);
@@ -631,12 +655,17 @@ mod tests {
     use super::*;
 
     fn test_model(dir: &Path) -> Model {
+        model_with_id(dir, "test")
+    }
+
+    fn model_with_id(dir: &Path, id: &str) -> Model {
         // A refresh with only unchanged pictures never needs an ONNX session.
         std::fs::write(
             dir.join("model.json"),
-            r#"{"id":"test","dim":4,"means":{"sketch":[0,0,0,0],"text":[0,0,0,0]},
+            r#"{"id":"$ID","dim":4,"means":{"sketch":[0,0,0,0],"text":[0,0,0,0]},
                 "image":{"file":"unused","size":4,"mean":[0,0,0],"std":[1,1,1],
-                         "interpolation":"bicubic","resize":"squash"}}"#,
+                         "interpolation":"bicubic","resize":"squash"}}"#
+                .replace("$ID", id),
         )
         .unwrap();
         Model::open(dir, 1).unwrap()
@@ -761,7 +790,7 @@ mod tests {
         let permissions = trip.metadata().unwrap().permissions();
         std::fs::set_permissions(&trip, std::fs::Permissions::from_mode(0o000)).unwrap();
         let can_read = std::fs::read_dir(&trip).is_ok(); // privileged test runners
-        let available = scan::available(&photo);
+        let available = library.is_current(&photo);
         let stats = library.refresh(&model, &[root], &|_| {}, &AtomicBool::new(false));
         std::fs::set_permissions(&trip, permissions).unwrap();
         let stats = stats.unwrap();
@@ -770,7 +799,7 @@ mod tests {
             assert_eq!(stats.failed, 1);
             assert!(!available);
         }
-        assert!(library.contains(&photo) && scan::available(&photo));
+        assert!(library.is_current(&photo));
     }
 
     #[test]
@@ -807,6 +836,7 @@ mod tests {
         File::open(&path).unwrap().set_modified(std::time::UNIX_EPOCH + edited).unwrap();
         let after = scan::stat(&path).unwrap();
         assert_eq!((before.size, before.mtime), (after.size, after.mtime));
+        assert!(!library.is_current(&path));
         assert!(Library::indexed(&index, &path).is_none());
         let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
         assert_eq!((stats.reused, stats.failed, library.len()), (0, 1, 0));
@@ -871,6 +901,35 @@ mod tests {
         assert_eq!(private.mode() & 0o077, 0);
         refresh();
         assert_eq!(file.metadata().unwrap().ino(), private.ino());
+    }
+
+    #[test]
+    fn a_partial_encoder_change_keeps_the_entire_old_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = library_with(dir.path(), &["Pictures", "Drive"]);
+        let other = model_with_id(dir.path(), "new");
+        let roots = ["Pictures", "Drive"].map(|name| dir.path().join(name));
+        let file = library.dir.join(INDEX_FILE);
+        let previous = std::fs::read(&file).unwrap();
+        let refresh = |paths: &[PathBuf], stop| library.refresh(&other, paths, &|_| {}, &AtomicBool::new(stop));
+        assert!(matches!(refresh(&roots[..1], false), Err(Error::PartialMigration)));
+        assert!(matches!(refresh(&roots, true), Err(Error::PartialMigration)));
+        // Neither fixture file decodes. Even a complete walk must preserve
+        // the original rows if we cannot re-encode them.
+        assert!(matches!(refresh(&roots, false), Err(Error::PartialMigration)));
+        std::fs::rename(&roots[1], dir.path().join("unplugged")).unwrap();
+        assert!(matches!(refresh(&roots, false), Err(Error::PartialMigration)));
+        assert_eq!(std::fs::read(file).unwrap(), previous);
+    }
+
+    #[test]
+    fn a_vision_only_model_does_not_silently_discard_a_text_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let mut request = Request { text: Some("blue sky".into()), ..Request::default() };
+        assert!(matches!(build_query(&model, &request), Err(Error::Model(ModelError::NoText))));
+        request.example = Some(RgbImage::filled(8, 8, [30, 40, 50]));
+        assert!(matches!(build_query(&model, &request), Err(Error::Model(ModelError::NoText))));
     }
 
     #[test]
