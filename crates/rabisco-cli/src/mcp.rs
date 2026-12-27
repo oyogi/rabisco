@@ -105,9 +105,7 @@ impl<S: Searcher> Server<S> {
                 line => line.ok(),
             };
             let Some(line) = line.transpose()? else { return Ok(()) };
-            // a stray byte must not end the session, nor lose the message's id
-            let line = String::from_utf8_lossy(&line);
-            if line.trim().is_empty() {
+            if line.iter().all(u8::is_ascii_whitespace) {
                 continue;
             }
             if let Some(reply) = self.handle(&line) {
@@ -118,8 +116,10 @@ impl<S: Searcher> Server<S> {
     }
 
     /// the reply to one message, if it needs one.
-    pub fn handle(&mut self, line: &str) -> Option<String> {
-        let message: Value = match serde_json::from_str(line) {
+    pub fn handle(&mut self, line: &[u8]) -> Option<String> {
+        // Lossy UTF-8 conversion could silently select a different file or
+        // change a request ID. Reject only the malformed JSON line.
+        let message: Value = match serde_json::from_slice(line) {
             Ok(message) => message,
             Err(e) => return Some(reply(&Value::Null, Err(Error::new(PARSE_ERROR, format!("Parse error: {e}"))))),
         };
@@ -477,7 +477,7 @@ mod tests {
     }
 
     fn send(server: &mut Server<Fake>, message: &Value) -> Value {
-        let line = server.handle(&message.to_string()).expect("a reply");
+        let line = server.handle(message.to_string().as_bytes()).expect("a reply");
         assert!(!line.contains('\n'), "stdio messages are single lines");
         serde_json::from_str(&line).unwrap()
     }
@@ -563,7 +563,7 @@ mod tests {
         assert_eq!(reply["result"]["protocolVersion"], LEGACY[0]);
         assert!(reply["result"]["capabilities"]["tools"].is_object());
         assert_eq!(reply["result"]["serverInfo"]["name"], "rabisco");
-        assert_eq!(server.handle(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#), None);
+        assert_eq!(server.handle(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#), None);
         let listed = send(&mut server, &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }));
         assert_eq!(listed["result"]["tools"][0]["name"], TOOL);
         assert_eq!(send(&mut server, &json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" }))["id"], 2);
@@ -679,7 +679,7 @@ mod tests {
             json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": { "cursor": "x", "_meta": meta() } });
         assert_eq!(send(&mut server, &cursor)["error"]["code"], INVALID_PARAMS);
 
-        let parse: Value = serde_json::from_str(&server.handle("{not json").unwrap()).unwrap();
+        let parse: Value = serde_json::from_str(&server.handle(b"{not json").unwrap()).unwrap();
         assert_eq!(parse["error"]["code"], PARSE_ERROR);
         assert_eq!(parse["id"], Value::Null);
         let batch = send(&mut server, &json!([{ "jsonrpc": "2.0", "id": 1, "method": "ping" }]));
@@ -692,10 +692,10 @@ mod tests {
     fn stays_silent_for_notifications_and_replies() {
         let mut server = Server::new(Fake::default());
         assert_eq!(
-            server.handle(r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}"#),
+            server.handle(br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}"#),
             None
         );
-        assert_eq!(server.handle(r#"{"jsonrpc":"2.0","id":9,"result":{}}"#), None);
+        assert_eq!(server.handle(br#"{"jsonrpc":"2.0","id":9,"result":{}}"#), None);
     }
 
     #[test]
@@ -723,10 +723,30 @@ mod tests {
     #[test]
     fn a_stray_byte_does_not_end_the_session() {
         let mut server = Server::new(Fake::default());
-        let input = b"\xff\n{\"jsonrpc\":\"2.0\",\"id\":\"caf\xe9\",\"method\":\"ping\"}\n";
+        let input = b"\xff\n{\"jsonrpc\":\"2.0\",\"id\":\"caf\xe9\",\"method\":\"ping\"}\n\
+            {\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\"}\n";
         let replies = serve(&mut server, &input[..]);
+        for reply in &replies[..2] {
+            assert_eq!(reply["error"]["code"], PARSE_ERROR);
+            assert_eq!(reply["id"], Value::Null);
+        }
+        assert_eq!(replies[2]["id"], 3);
+        assert!(replies[2]["result"].is_object());
+    }
+
+    #[test]
+    fn malformed_bytes_cannot_turn_into_another_example_path() {
+        let mut server = Server::new(Fake::default());
+        let valid = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": TOOL, "arguments": { "example": "/caf�.jpg" }, "_meta": meta() } });
+        let mut input = valid.to_string().into_bytes();
+        let offset = input.iter().position(|b| !b.is_ascii()).unwrap();
+        input.splice(offset..offset + '�'.len_utf8(), [0xe9]);
+        let replies = serve(&mut server, std::io::Cursor::new(input));
         assert_eq!(replies[0]["error"]["code"], PARSE_ERROR);
-        assert_eq!(replies[1]["id"], "caf\u{fffd}");
+        assert_eq!(server.searcher.queries, []);
+        assert_eq!(send(&mut server, &valid)["result"]["isError"], false);
+        assert_eq!(server.searcher.queries[0].example, Some("/caf�.jpg".into()));
     }
 
     #[test]
