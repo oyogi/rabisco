@@ -19,8 +19,8 @@ use std::sync::{Mutex, OnceLock};
 
 use memmap2::Mmap;
 use ort::environment::Environment;
-use ort::session::Session;
 use ort::session::builder::GraphOptimizationLevel;
+use ort::session::{Session, SessionOutputs};
 use ort::value::Tensor;
 use rabisco_core::RgbImage;
 use serde::Deserialize;
@@ -140,6 +140,12 @@ impl Model {
         if spec.dim == 0 || spec.means.sketch.len() != spec.dim || spec.means.text.len() != spec.dim {
             return Err(ModelError::Invalid("mean vectors must have `dim` entries"));
         }
+        if spec.index_id().is_empty() || spec.index_id().len() > 32 || spec.index_id().contains('\0') {
+            return Err(ModelError::Invalid("index identifier must fit in 32 bytes without NUL"));
+        }
+        if spec.image.size == 0 || spec.image.std.iter().any(|&s| s <= 0.0 || !s.is_finite()) {
+            return Err(ModelError::Invalid("image size and standard deviations must be positive"));
+        }
         if spec.text.as_ref().is_some_and(|t| t.context == 0) {
             return Err(ModelError::Invalid("text context must include the end token"));
         }
@@ -192,7 +198,10 @@ impl Model {
             if let Some(result) = encoder.cached(image) {
                 return Ok(result);
             }
-            let result = self.embed_images(&mut encoder.session, &[image])?.remove(0);
+            let result = self
+                .embed_images(&mut encoder.session, &[image])?
+                .pop()
+                .ok_or(ModelError::Invalid("missing image embedding"))?;
             // An unusually wide panorama or a large clipboard image can
             // otherwise keep tens of megabytes alive between searches.
             encoder.last = (image.as_raw().len() <= 1024 * 1024).then(|| (image.clone(), result.clone()));
@@ -223,7 +232,7 @@ impl Model {
         }
         let input = tensor([images.len(), 3, s, s], pixels)?;
         let outputs = session.run(ort::inputs!["pixels" => input])?;
-        let (_, values) = outputs["embedding"].try_extract_tensor::<f32>()?;
+        let values = embedding(&outputs, images.len(), self.spec.dim)?;
         Ok(values.chunks_exact(self.spec.dim).map(<[f32]>::to_vec).collect())
     }
 
@@ -268,12 +277,30 @@ impl Model {
         let input = tensor([1, context, dim], embeddings)?;
         let result = {
             let outputs = state.session.run(ort::inputs!["embeddings" => input])?;
-            let (_, values) = outputs["embedding"].try_extract_tensor::<f32>()?;
+            let values = embedding(&outputs, 1, dim)?;
             rabisco_core::semantic::center(values, &self.spec.means.text)
         };
         state.last = Some((ids, result.clone()));
         Ok(result)
     }
+}
+
+fn embedding<'a>(outputs: &'a SessionOutputs<'_>, batch: usize, dim: usize) -> Result<&'a [f32]> {
+    let output = outputs.get("embedding").ok_or(ModelError::Invalid("missing embedding output"))?;
+    let (shape, values) =
+        output.try_extract_tensor::<f32>().map_err(|_| ModelError::Invalid("embedding must be a float32 tensor"))?;
+    validate_embedding(shape, values, batch, dim)?;
+    Ok(values)
+}
+
+fn validate_embedding(shape: &[i64], values: &[f32], batch: usize, dim: usize) -> Result<()> {
+    if shape != [batch as i64, dim as i64] || batch.checked_mul(dim) != Some(values.len()) {
+        return Err(ModelError::Invalid("expected one embedding of width `dim` per input"));
+    }
+    if !values.iter().all(|x| x.is_finite()) {
+        return Err(ModelError::Invalid("non-finite embedding"));
+    }
+    Ok(())
 }
 
 /// hands freed memory back to the system: glibc keeps it until asked.
@@ -432,6 +459,16 @@ fn tensor<const N: usize>(shape: [usize; N], data: Vec<f32>) -> Result<Tensor<f3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checks_single_and_batched_embedding_outputs_before_using_them() {
+        validate_embedding(&[1, 4], &[0.0; 4], 1, 4).unwrap();
+        validate_embedding(&[2, 4], &[0.0; 8], 2, 4).unwrap();
+        assert!(validate_embedding(&[4], &[0.0; 4], 1, 4).is_err());
+        assert!(validate_embedding(&[2, 4], &[0.0; 8], 1, 8).is_err());
+        assert!(validate_embedding(&[2, 4], &[0.0; 7], 2, 4).is_err());
+        assert!(validate_embedding(&[1, 4], &[f32::NAN; 4], 1, 4).is_err());
+    }
 
     #[test]
     fn half_floats_widen_exactly() {

@@ -62,6 +62,28 @@ fn image_embeddings_match_reference() {
 
 #[test]
 #[ignore = "needs the model bundle"]
+fn mismatched_image_dimensions_never_split_or_drop_batch_rows() {
+    let dir = PathBuf::from(std::env::var_os("RABISCO_MODEL_DIR").unwrap()).canonicalize().unwrap();
+    let mut spec: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join("model.json")).unwrap()).unwrap();
+    let graph = dir.join(spec["image"]["file"].as_str().unwrap());
+    spec["image"]["file"] = serde_json::json!(graph);
+    let dim = spec["dim"].as_u64().unwrap() as usize * 2;
+    spec["dim"] = serde_json::json!(dim);
+    for key in ["sketch", "text"] {
+        spec["means"][key] = serde_json::json!(vec![0; dim]);
+    }
+    let altered = tempfile::tempdir().unwrap();
+    std::fs::write(altered.path().join("model.json"), serde_json::to_vec(&spec).unwrap()).unwrap();
+    let model = Model::open(altered.path(), 2).unwrap();
+    let photo = gradient(model.spec().image.size);
+    for batch in [&[&photo][..], &[&photo, &photo]] {
+        assert!(matches!(model.embed_photos(batch), Err(rabisco_model::ModelError::Invalid(_))));
+    }
+    assert!(matches!(model.embed_example(&photo), Err(rabisco_model::ModelError::Invalid(_))));
+}
+
+#[test]
+#[ignore = "needs the model bundle"]
 fn repeated_queries_match_uncached_encodings() {
     let (model, _) = bundle();
     let photo = gradient(model.spec().image.size);
