@@ -69,7 +69,10 @@ fn handle(app: &Application, method: &str, params: &glib::Variant, invocation: g
             let app = app.clone();
             glib::spawn_future_local(async move {
                 let paths = result_paths(&app, &ids).await;
-                let metas = paths.iter().filter_map(|p| meta(p));
+                // Portal lookups and thumbnail decoding may block.
+                let metas = gio::spawn_blocking(move || paths.iter().filter_map(|p| meta(p)).collect::<Vec<_>>())
+                    .await
+                    .unwrap_or_default();
                 let array = glib::Variant::array_from_iter_with_type(glib::VariantTy::VARDICT, metas);
                 invocation.return_value(Some(&glib::Variant::tuple_from_iter([array])));
                 drop(guard);
@@ -149,15 +152,16 @@ async fn result_paths(app: &Application, ids: &[String]) -> Vec<PathBuf> {
     engine.verify(paths).await
 }
 
-fn meta(path: &Path) -> Option<glib::Variant> {
-    let id = gio::File::for_path(path).uri();
-    let path = crate::portal::host_path(path);
+fn meta(source: &Path) -> Option<glib::Variant> {
+    let id = gio::File::for_path(source).uri();
+    let path = crate::portal::host_path(source);
     let name = path.file_name()?.to_string_lossy().into_owned();
     let dict = glib::VariantDict::new(None);
     dict.insert("id", id.as_str());
     dict.insert("name", name.as_str());
     dict.insert("description", folder_label(&path).as_str());
-    let icon = thumbnail(&path).unwrap_or(path);
+    let icon = rabisco_library::thumbnails::lookup(&rabisco_library::xdg::thumbnails_dir(), source, &path)
+        .map_or(path, |(thumb, _)| thumb);
     let icon = gio::FileIcon::new(&gio::File::for_path(icon));
     dict.insert("gicon", IconExt::to_string(&icon).map(|s| s.to_string()).unwrap_or_default().as_str());
     Some(dict.end())
@@ -171,11 +175,4 @@ fn folder_label(path: &Path) -> String {
         }
         _ => parent.display().to_string(),
     }
-}
-
-/// the desktop's own thumbnail, if one exists (cheaper for the shell to load).
-fn thumbnail(path: &Path) -> Option<PathBuf> {
-    let name = format!("{}.png", rabisco_library::thumbnails::digest(path));
-    let cache = rabisco_library::xdg::thumbnails_dir();
-    ["large", "x-large", "normal"].iter().map(|f| cache.join(f).join(&name)).find(|p| p.is_file())
 }

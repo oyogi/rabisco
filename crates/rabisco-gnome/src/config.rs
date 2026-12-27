@@ -34,11 +34,11 @@ pub fn settings() -> Option<gio::Settings> {
 
 // GSettings strings are UTF-8. Keep existing absolute paths as they are,
 // and let GIO escape names that otherwise lose bytes on the way to disk.
-fn encode_folder(path: &Path) -> String {
+pub(crate) fn encode_folder(path: &Path) -> String {
     path.to_str().map_or_else(|| gio::File::for_path(path).uri().to_string(), str::to_owned)
 }
 
-fn decode_folder(value: &str) -> Option<PathBuf> {
+pub(crate) fn decode_folder(value: &str) -> Option<PathBuf> {
     if value.starts_with("file:///") {
         gio::File::for_uri(value).path()
     } else {
@@ -84,6 +84,10 @@ mod tests {
         let saved = encode_folder(raw);
         assert!(saved.starts_with("file:///"));
         assert_eq!(decode_folder(&saved).as_deref(), Some(raw));
+        let similar = Path::new("/home/ana/caf� #1");
+        assert_ne!(saved, encode_folder(similar));
+        assert_eq!(decode_folder(&encode_folder(similar)).as_deref(), Some(similar));
+        assert!(decode_folder("").is_none());
         assert!(decode_folder("relative").is_none());
         assert!(decode_folder("file://remote/album").is_none());
     }

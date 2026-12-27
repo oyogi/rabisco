@@ -9,6 +9,7 @@ flatpak build --runtime --readonly --unshare=network --build-dir=/tmp \
   --filesystem="$root/crates/rabisco-model/tests/data:ro" \
   "$build" dbus-run-session -- sh -eu -s "$root/crates/rabisco-model/tests/data/reference-doodle.png" <<'EOF'
 export XDG_DATA_DIRS=/app/share:/usr/share XDG_CONFIG_HOME=/tmp/config XDG_CACHE_HOME=/tmp/cache
+export HOST_XDG_CACHE_HOME="$XDG_CACHE_HOME"
 export HOST_XDG_DATA_HOME=/tmp/host XDG_DATA_HOME=/tmp/data GSETTINGS_BACKEND=memory
 export GDK_BACKEND=broadway BROADWAY_DISPLAY=:9 GSK_RENDERER=cairo GTK_A11Y=none
 export XDG_RUNTIME_DIR=/tmp/runtime
@@ -17,6 +18,13 @@ app=io.github.oyogi.Rabisco
 mkdir -p "$XDG_CONFIG_HOME" Pictures Pictures-extra Other
 printf 'XDG_PICTURES_DIR="/tmp/Pictures"\n' > "$XDG_CONFIG_HOME/user-dirs.dirs"
 cp "$1" Pictures/visible.png
+# An icon for the previous photo at this URI must not be shown by Shell.
+visible=file:///tmp/Pictures/visible.png
+thumbdir="$XDG_CACHE_HOME/thumbnails/large"
+mkdir -p "$thumbdir"
+thumb="$thumbdir/$(printf %s "$visible" | md5sum | cut -d ' ' -f 1).png"
+cp "$1" "$thumb"
+touch -t 200001010000 "$thumb"
 cp "$1" Pictures-extra/sibling.png
 cp "$1" Other/private.png
 /app/bin/rabisco index Pictures Pictures-extra Other
@@ -39,11 +47,10 @@ query() {
     --method "org.gnome.Shell.SearchProvider2.$1" "$2"
 }
 ids=$(query GetInitialResultSet "['test']")
-visible=file:///tmp/Pictures/visible.png
 test "$ids" = "(['$visible'],)" || { echo "Unexpected results: $ids" >&2; exit 1; }
 metas=$(query GetResultMetas "['$visible','file:///tmp/Other/private.png','file:///tmp/Pictures/unknown.png']")
 echo "$metas" | grep -Fq visible.png
-if echo "$metas" | grep -Fq -e private.png -e unknown.png; then
+if echo "$metas" | grep -Fq -e private.png -e unknown.png -e "$thumb"; then
   echo "Unexpected metadata: $metas" >&2
   exit 1
 fi

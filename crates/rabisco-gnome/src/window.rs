@@ -346,8 +346,12 @@ impl Window {
             gio::ActionEntry::builder("set-scope")
                 .parameter_type(Some(glib::VariantTy::STRING))
                 .activate(|win: &Self, _, value| {
-                    let path = value.and_then(glib::Variant::get::<String>).unwrap_or_default();
-                    win.set_scope((!path.is_empty()).then(|| PathBuf::from(path)));
+                    let Some(target) = value.and_then(glib::Variant::str) else { return };
+                    if target.is_empty() {
+                        win.set_scope(None);
+                    } else if let Some(path) = crate::config::decode_folder(target) {
+                        win.set_scope(Some(path));
+                    }
                 })
                 .build(),
             with_uri("open-result", |w, uri| w.launch(uri, false)),
@@ -933,7 +937,7 @@ impl Window {
                 imp.scope_content.set_label(&title);
             }
             row.set_action_name(Some("win.set-scope"));
-            let target = path.map(|p| p.display().to_string()).unwrap_or_default();
+            let target = path.as_deref().map(crate::config::encode_folder).unwrap_or_default();
             row.set_action_target_value(Some(&target.to_variant()));
             list.append(&row);
         }
