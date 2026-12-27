@@ -324,15 +324,24 @@ impl Library {
         for (path, meta) in found {
             let id = path.as_os_str().as_bytes();
             let previous = old.as_ref().and_then(|o| o.find(id).map(|i| (o, i)));
+            let mut use_thumbnail = true;
             if let Some((o, i)) = previous {
                 kept[i] = true;
-                if compatible && scan::unchanged(&o.meta(i), &meta) {
+                let before = o.meta(i);
+                let unchanged = scan::unchanged(&before, &meta);
+                if compatible && unchanged {
                     reuse.push(i);
                     continue;
                 }
+                // A thumbnail cannot certify a second edit within the same
+                // whole second, even if the two versions have equal sizes.
+                use_thumbnail = unchanged || before.mtime != meta.mtime;
+                if migrating && File::open(&path).is_err() {
+                    return Err(Error::PartialMigration);
+                }
                 pending.insert(o.id(i), i);
             }
-            todo.push((path, meta));
+            todo.push((path, meta, use_thumbnail));
         }
         if let Some(o) = &old {
             for (i, kept) in kept.iter_mut().enumerate() {
@@ -375,7 +384,9 @@ impl Library {
         for (n, batch) in todo.chunks(BATCH).enumerate() {
             let decoded: Vec<_> = batch
                 .par_iter()
-                .map(|(path, meta)| (!cancel.load(Ordering::Relaxed)).then(|| (path, meta, self.load(path, meta))))
+                .map(|(path, meta, use_thumbnail)| {
+                    (!cancel.load(Ordering::Relaxed)).then(|| (path, meta, self.load(path, *use_thumbnail)))
+                })
                 .while_some()
                 .collect();
             if cancel.load(Ordering::Relaxed) {
@@ -469,9 +480,11 @@ impl Library {
     }
 
     /// decodes a picture, preferring a fresh desktop thumbnail.
-    fn load(&self, path: &Path, meta: &Meta) -> Result<decode::Decoded> {
-        let thumbnail = |cache| thumbnails::load_at(cache, &(self.host_path)(path), meta.mtime, meta.mtime_nsec);
-        if let Some(image) = self.thumbnails.as_deref().and_then(thumbnail) {
+    fn load(&self, path: &Path, use_thumbnail: bool) -> Result<decode::Decoded> {
+        if use_thumbnail
+            && let Some(cache) = self.thumbnails.as_deref()
+            && let Some((_, image)) = thumbnails::lookup(cache, path, &(self.host_path)(path))
+        {
             let (width, height) = decode::dimensions(path).unwrap_or((image.width(), image.height()));
             return Ok(decode::Decoded { image, width, height });
         }
@@ -486,7 +499,7 @@ impl Library {
 
     /// a small upright copy of `path` for display (shortest side ≈ 256 px).
     pub fn preview(&self, path: &Path) -> Result<RgbImage> {
-        Ok(self.load(path, &scan::stat(path).unwrap_or_default())?.image)
+        Ok(self.load(path, true)?.image)
     }
 
     pub fn search(&self, model: &Model, request: &Request, k: usize) -> Result<Vec<Found>> {
@@ -880,6 +893,54 @@ mod tests {
         let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
         assert_eq!((stats.reused, stats.failed, library.len()), (0, 1, 0));
         assert_eq!((stats.pictures, stats.removed), (0, 1));
+    }
+
+    #[test]
+    fn a_matching_thumbnail_cannot_mask_a_known_same_second_edit() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let mut library = library_with(dir.path(), &["Pictures"]);
+        library.thumbnails = Some(dir.path().to_owned());
+        let pictures = dir.path().join("Pictures");
+        let photo = pictures.join("a.png");
+        let before = scan::stat(&photo).unwrap();
+        let nanos = (before.mtime_nsec + 500_000_000) % 1_000_000_000;
+        let changed = std::time::Duration::new(before.mtime as u64, nanos as u32);
+        std::fs::write(&photo, b"rewritten").unwrap();
+        File::open(&photo).unwrap().set_modified(std::time::UNIX_EPOCH + changed).unwrap();
+        let thumb = thumbnails::tests::write_thumbnail(
+            dir.path(),
+            &photo,
+            2,
+            &[("Thumb::MTime", &before.mtime.to_string()), ("Thumb::Size", &before.size.to_string())],
+        );
+        let newer = std::time::UNIX_EPOCH + changed + std::time::Duration::from_secs(1);
+        File::open(thumb).unwrap().set_modified(newer).unwrap();
+        assert!(thumbnails::lookup(dir.path(), &photo, &photo).is_some());
+        let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!((stats.described, stats.removed, stats.failed), (0, 1, 1), "the new original cannot decode");
+    }
+
+    #[test]
+    fn migration_requires_original_access_even_with_a_thumbnail() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let mut library = library_with(dir.path(), &["Pictures"]);
+        library.thumbnails = Some(dir.path().to_owned());
+        let pictures = dir.path().join("Pictures");
+        let photo = pictures.join("a.png");
+        let file = library.dir.join(INDEX_FILE);
+        let previous = std::fs::read(&file).unwrap();
+        let mtime = scan::stat(&photo).unwrap().mtime.to_string();
+        std::fs::set_permissions(&photo, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if File::open(&photo).is_ok() {
+            return; // privileged runners
+        }
+        thumbnails::tests::write_thumbnail(dir.path(), &photo, 2, &[("Thumb::MTime", &mtime)]);
+        let other = model_with_id(dir.path(), "new");
+        let result = library.refresh(&other, &[pictures], &|_| {}, &AtomicBool::new(false));
+        assert!(matches!(result, Err(Error::PartialMigration)));
+        assert_eq!(std::fs::read(file).unwrap(), previous);
     }
 
     #[test]

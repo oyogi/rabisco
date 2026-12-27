@@ -86,17 +86,20 @@ fn open(path: &Path) -> Result<image::ImageReader<BufReader<File>>, std::io::Err
     Ok(reader)
 }
 
-/// original pixel dimensions, read from the header only.
+/// Original dimensions after applying the orientation, without decoding pixels.
 #[must_use]
 pub fn dimensions(path: &Path) -> Option<(u32, u32)> {
+    use image::ImageDecoder;
     let reader = open(path).ok()?;
     if reader.format() == Some(image::ImageFormat::Jpeg) {
         let mut dec = jpeg_decoder::Decoder::new(reader.into_inner());
         dec.read_info().ok()?;
         let info = dec.info()?;
-        return Some((info.width.into(), info.height.into()));
+        let orientation = dec.exif_data().map_or(1, exif_orientation);
+        return Some(oriented_size((info.width.into(), info.height.into()), orientation));
     }
-    reader.into_dimensions().ok()
+    let mut decoder = reader.into_decoder().ok()?;
+    Some(oriented_size(decoder.dimensions(), decoder.orientation().ok()?.to_exif()))
 }
 
 fn load_jpeg(reader: BufReader<File>) -> Result<Decoded, DecodeError> {
@@ -169,9 +172,13 @@ fn over_white(mut px: Vec<u8>) -> Vec<u8> {
     px
 }
 
+fn oriented_size((w, h): (u32, u32), orientation: u8) -> (u32, u32) {
+    if orientation >= 5 { (h, w) } else { (w, h) }
+}
+
 /// shrinks a picture of `w x h` pixels, then turns it as its exif tag says.
 fn upright(image: RgbImage, (w, h): (u32, u32), orientation: u8) -> Decoded {
-    let (width, height) = if orientation >= 5 { (h, w) } else { (w, h) };
+    let (width, height) = oriented_size((w, h), orientation);
     let image = shrink(image);
     Decoded { image: if orientation == 1 { image } else { orient(&image, orientation) }, width, height }
 }
@@ -222,7 +229,7 @@ pub fn orient(image: &RgbImage, orientation: u8) -> RgbImage {
         return image.clone();
     }
     let (w, h) = (image.width(), image.height());
-    let (nw, nh) = if orientation >= 5 { (h, w) } else { (w, h) };
+    let (nw, nh) = oriented_size((w, h), orientation);
     let mut data = Vec::with_capacity(image.as_raw().len());
     for y in 0..nh {
         for x in 0..nw {
@@ -268,6 +275,22 @@ mod tests {
     fn mirror_and_identity() {
         assert_eq!(orient(&strip(), 2).pixel(0, 0), [0, 0, 255]);
         assert_eq!(orient(&strip(), 1), strip());
+    }
+
+    #[test]
+    fn header_and_direct_decodes_agree_for_every_jpeg_orientation() {
+        use image::ImageEncoder;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("rotated.jpg");
+        for tag in 1..=8 {
+            let exif = vec![b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, tag, 0, 0, 0, 0, 0, 0, 0];
+            let mut encoder = image::codecs::jpeg::JpegEncoder::new(File::create(&path).unwrap());
+            encoder.set_exif_metadata(exif).unwrap();
+            encoder.write_image(&[80; 8 * 4 * 3], 8, 4, image::ExtendedColorType::Rgb8).unwrap();
+            let direct = load(&path).unwrap();
+            assert_eq!(dimensions(&path), Some((direct.width, direct.height)));
+            assert_eq!(dimensions(&path), Some(if tag < 5 { (8, 4) } else { (4, 8) }));
+        }
     }
 
     #[test]

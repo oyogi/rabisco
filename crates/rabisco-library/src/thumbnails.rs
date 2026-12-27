@@ -45,29 +45,49 @@ fn candidates(cache: &Path, path: &Path) -> impl Iterator<Item = PathBuf> {
 /// loads a fresh thumbnail of `path` (modified at `mtime`), if one exists.
 #[must_use]
 pub fn load(cache: &Path, path: &Path, mtime: i64) -> Option<RgbImage> {
-    load_at(cache, path, mtime, 0)
+    let source = path.metadata().ok()?;
+    (source.mtime() == mtime).then(|| lookup(cache, path, path)).flatten().map(|(_, image)| image)
 }
 
-pub(crate) fn load_at(cache: &Path, path: &Path, mtime: i64, nsec: i64) -> Option<RgbImage> {
-    candidates(cache, path).find_map(|thumb| decode(&thumb, mtime, nsec))
+/// Use the desktop path for the thumbnail key and the accessible (possibly
+/// portal) path to check the actual file. Shell icons and indexing must
+/// agree about which version of the picture the PNG represents.
+#[must_use]
+pub fn lookup(cache: &Path, path: &Path, host: &Path) -> Option<(PathBuf, RgbImage)> {
+    candidates(cache, host).find_map(|thumb| {
+        let file = File::open(&thumb).ok()?;
+        let source = File::open(path).ok()?.metadata().ok()?;
+        let image = decode(file, &source, &file_uri(host))?;
+        Some((thumb, image))
+    })
 }
 
-fn decode(thumb: &Path, mtime: i64, nsec: i64) -> Option<RgbImage> {
-    let file = File::open(thumb).ok()?;
-    // Thumb::MTime only records seconds. A cached PNG can predate a second edit.
+fn decode(file: File, source: &std::fs::Metadata, uri: &str) -> Option<RgbImage> {
     let saved = file.metadata().ok()?;
-    if (saved.mtime(), saved.mtime_nsec()) < (mtime, nsec) {
+    // A copy can restore a past mtime. Its inode change time still tells us
+    // if the original changed after this thumbnail was written.
+    if (saved.mtime(), saved.mtime_nsec()) < (source.mtime(), source.mtime_nsec())
+        || (saved.ctime(), saved.ctime_nsec()) < (source.ctime(), source.ctime_nsec())
+    {
         return None;
     }
     let mut decoder = png::Decoder::new(BufReader::new(file));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
-    let fresh = reader
-        .info()
-        .uncompressed_latin1_text
-        .iter()
-        .find(|t| t.keyword == "Thumb::MTime")
-        .is_some_and(|t| t.text.trim().parse::<i64>() == Ok(mtime));
+    let mut fresh = false;
+    for field in &reader.info().uncompressed_latin1_text {
+        match field.keyword.as_str() {
+            "Thumb::MTime" => {
+                if field.text.trim().parse::<i64>() != Ok(source.mtime()) {
+                    return None;
+                }
+                fresh = true;
+            }
+            "Thumb::Size" if field.text.trim().parse::<u64>() != Ok(source.len()) => return None,
+            "Thumb::URI" if field.text != uri => return None,
+            _ => {}
+        }
+    }
     // Even the largest desktop thumbnail (xx-large) fits in 1024 px.
     // Check the dimensions before allocating the expanded frame buffer.
     if !fresh || reader.info().width.max(reader.info().height) > 1024 {
@@ -96,7 +116,7 @@ fn over_white(r: u8, g: u8, b: u8, a: u8) -> [u8; 3] {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -116,30 +136,62 @@ mod tests {
         assert_eq!(first, Path::new("/c/x-large/89cc3c76d0f82f7d5f713861019f6e09.png"));
     }
 
-    #[test]
-    fn stale_thumbnails_are_ignored() {
-        let dir = tempfile::tempdir().unwrap();
-        let thumb = dir.path().join("t.png");
-        let mut enc = png::Encoder::new(File::create(&thumb).unwrap(), 2, 1);
+    fn picture(dir: &Path) -> PathBuf {
+        let path = dir.join("source.png");
+        std::fs::write(&path, b"photo").unwrap();
+        set_time(&path, 100, 500_000_000);
+        path
+    }
+
+    fn set_time(path: &Path, seconds: u64, nanos: u32) {
+        let time = std::time::UNIX_EPOCH + std::time::Duration::new(seconds, nanos);
+        File::open(path).unwrap().set_modified(time).unwrap();
+    }
+
+    pub(crate) fn write_thumbnail(cache: &Path, source: &Path, width: u32, fields: &[(&str, &str)]) -> PathBuf {
+        let thumb = candidates(cache, source).next().unwrap();
+        std::fs::create_dir_all(thumb.parent().unwrap()).unwrap();
+        let mut enc = png::Encoder::new(File::create(&thumb).unwrap(), width, 1);
         enc.set_color(png::ColorType::Rgb);
-        enc.add_text_chunk("Thumb::MTime".into(), "100".into()).unwrap();
-        enc.write_header().unwrap().write_image_data(&[255, 0, 0, 0, 0, 255]).unwrap();
-        assert_eq!(decode(&thumb, 100, 0).unwrap().pixel(1, 0), [0, 0, 255]);
-        assert!(decode(&thumb, 101, 0).is_none());
-        let saved = std::time::UNIX_EPOCH + std::time::Duration::new(100, 200_000_000);
-        File::open(&thumb).unwrap().set_modified(saved).unwrap();
-        assert!(decode(&thumb, 100, 100_000_000).is_some());
-        assert!(decode(&thumb, 100, 880_000_000).is_none());
+        for &(key, value) in fields {
+            enc.add_text_chunk(key.into(), value.into()).unwrap();
+        }
+        enc.write_header().unwrap().write_image_data(&vec![50; width as usize * 3]).unwrap();
+        thumb
+    }
+
+    #[test]
+    fn thumbnail_metadata_must_match_the_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path();
+        let photo = picture(cache);
+        let mtime = ("Thumb::MTime", "100");
+        let size = ("Thumb::Size", "5");
+        let uri = file_uri(&photo);
+        let original = ("Thumb::URI", uri.as_str());
+        for fields in [
+            vec![size, original],
+            vec![("Thumb::MTime", "101")],
+            vec![mtime, ("Thumb::Size", "6")],
+            vec![mtime, ("Thumb::URI", "file:///other.png")],
+        ] {
+            write_thumbnail(cache, &photo, 2, &fields);
+            assert!(lookup(cache, &photo, &photo).is_none());
+        }
+        let thumb = write_thumbnail(cache, &photo, 2, &[mtime, size, original]);
+        assert_eq!(load(cache, &photo, 100).unwrap().pixel(1, 0), [50; 3]);
+        assert!(load(cache, &photo, 101).is_none());
+        set_time(&thumb, 100, 600_000_000);
+        assert!(load(cache, &photo, 100).is_some());
+        set_time(&thumb, 100, 200_000_000);
+        assert!(load(cache, &photo, 100).is_none());
     }
 
     #[test]
     fn oversized_thumbnails_are_ignored() {
         let dir = tempfile::tempdir().unwrap();
-        let thumb = dir.path().join("t.png");
-        let mut enc = png::Encoder::new(File::create(&thumb).unwrap(), 1025, 1);
-        enc.set_color(png::ColorType::Rgb);
-        enc.add_text_chunk("Thumb::MTime".into(), "100".into()).unwrap();
-        enc.write_header().unwrap().write_image_data(&[0; 1025 * 3]).unwrap();
-        assert!(decode(&thumb, 100, 0).is_none());
+        let photo = picture(dir.path());
+        write_thumbnail(dir.path(), &photo, 1025, &[("Thumb::MTime", "100")]);
+        assert!(load(dir.path(), &photo, 100).is_none());
     }
 }
