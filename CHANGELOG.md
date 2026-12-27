@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.9.1](https://github.com/oyogi/rabisco/releases/tag/v0.9.1) (2026-12-27)
+
+### Fixes
+
+* Keep results whose file names are not UTF-8 (`cli`)
+* Store screenshots use GNOME's defaults and follow each release (`data`)
+* Translate the 0.9.0 notes into Brazilian Portuguese (`data`)
+* Read only the start of a very long description (`model`)
+* Limit the memory of a picture and read CMYK photos in colour (`library`)
+* Keep the pictures of an unplugged drive and write the index less (`library`)
+* Search linked folders, survive closed pipes and rest when idle (`cli`)
+* Keep progress, results and finished work while indexing (`gnome`)
+* Detect subsecond edits and retain version 1 indexes (`library`)
+* Reject overlapping index sections and unordered picture IDs (`core`)
+* Validate embedding shapes and batch counts before using encoder output (`model`)
+* Preserve unscanned rows and follow index replacements (`library`)
+* Revalidate Activities results after renames and external refreshes (`gnome`)
+* Validate missing MCP arguments and lock stdin in the reader thread (`cli`)
+* Verify benchmark samples and time the interactive query path (`cli`)
+* Separate encoder selection from test queries and verify split parity (`ml`)
+* Keep the previous index during encoder changes and reject stale matches (`library`)
+* Preserve folder names that cannot be stored as UTF-8 (`gnome`)
+* Invalidate edited images and publish complete embedding caches (`ml`)
+* Exclude unavailable pictures before normalising search scores (`library`)
+* Verify cached images and preserve readable originals during migration (`library`)
+* Retain folder bytes in the scope menu and validate Shell icons (`gnome`)
+* Ignore empty descriptions and disable zero-weight search cues (`cli`)
+* Match each numbered drawing to one complete photo id (`ml`)
+* Distinguish legacy timestamp upgrades from photo edits (`library`)
+* Skip disabled pictures and sketches before opening files (`cli`)
+* Accept exact local file URIs from MCP results in follow-up searches (`cli`)
+* Show 100% for the indexed example even in a one-photo folder (`library`)
+
+### Performance
+
+* Shrink large pictures row by row (`core`)
+
+### Documentation
+
+* Simplify the README and illustrate how Rabisco finds photos
+* Describe accessibility and its limits
+* Describe the new limits and measure indexing again
+* Keep one AGENTS.md for every AI tool
+* Clarify index refresh rules and retire the old latency comparison
+* Explain candidate checks and exact Sketchy pairing
+
 ## [0.9.0](https://github.com/oyogi/rabisco/releases/tag/v0.9.0) (2026-12-18)
 
 ### Features

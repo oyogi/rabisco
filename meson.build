@@ -1,6 +1,6 @@
 project(
   'rabisco',
-  version: '0.9.0',
+  version: '0.9.1',
   license: 'MIT',
   meson_version: '>= 1.4',
 )

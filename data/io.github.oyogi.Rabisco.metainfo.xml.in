@@ -60,6 +60,12 @@
     <binary>rabisco</binary>
   </provides>
   <releases>
+    <release version="0.9.1" date="2026-12-27">
+      <description>
+        <p>Rabisco uses less memory when indexing large pictures and keeps photos from disconnected drives in the index.</p>
+      </description>
+      <url type="details">https://github.com/oyogi/rabisco/releases/tag/v0.9.1</url>
+    </release>
     <release version="0.9.0" date="2026-12-18">
       <description>
         <p>Refine a search faster as you type or draw. Rabisco uses 46 MB less disk space, skips rewriting unchanged indexes and searches only your selected folders in Activities. You can also find pictures in APNG, ICO, TGA, DDS, Netpbm, HDR, OpenEXR, QOI and XPM formats.</p>
