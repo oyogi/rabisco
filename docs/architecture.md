@@ -97,8 +97,16 @@ what it has described.
 Writers lock the cache directory and reload the latest snapshot before scanning.
 An unchanged private index stays in place. A pending scan uses the latest
 folder selection and keeps track of every removal. Readers can keep using
-their previous snapshot throughout the update. When a folder is not there, as
-with an unplugged drive, its pictures stay in the index and out of the results.
+their previous snapshot throughout the update. Refresh only infers deletions
+inside successfully scanned folders. Other roots, inaccessible subtrees and
+edits still waiting at a checkpoint keep their previous entries. The reported
+total counts the published rows. Unreadable files and scan errors are reported
+separately from removals.
+
+Searches check the index file's device and inode to pick up replacements by
+other processes. They check the top matches on disk and fill gaps from lower
+ranks. Activities checks membership and file availability again before
+returning metadata or opening a picture.
 
 ## Index file
 
@@ -114,7 +122,8 @@ with an unplugged drive, its pictures stay in the index and out of the results.
 *Table 3. Columns in index.rbx. Source: Yogi Nam (2026).*
 
 The [index reader](../crates/rabisco-core/src/index.rs) checks the header,
-layout and bounds before exposing the 64-byte-aligned columns. Writers sync
+layout, disjoint section bounds and strictly increasing paths before exposing
+the 64-byte-aligned columns. Writers sync
 a private temporary file, then rename it over the previous file.
 
 Version 2 records subsecond edits. Version 1 indexes remain searchable. The
@@ -166,7 +175,8 @@ for all options.
 
 An [MCP](https://modelcontextprotocol.io) client can launch the
 [server](../crates/rabisco-cli/src/mcp.rs) over standard input and output.
-It searches the full index by default. The client receives file paths and
+Supply a nonblank description, an example path or both. The server searches
+the full index unless given a folder. The client receives file paths and
 scores, so check its privacy settings before connecting. To connect
 [Claude Code](https://code.claude.com/docs/en/mcp), run
 

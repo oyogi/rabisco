@@ -41,7 +41,7 @@ but have forgotten its file name. See the [user guide](guide.md) for examples.
 
 | ID | Attribute | Target | Measured |
 |----|-----------|--------|---------:|
-| NFR-1 | Query latency, 2,501 pictures, 15 W laptop CPU | median < 250 ms | 130 ms |
+| NFR-1 | Query latency, 2,501 pictures, 15 W laptop CPU | median < 250 ms | [Remeasure](benchmarks.md#cost) |
 | NFR-2 | Index size | < 4 KB per picture | 2.1 KB |
 | NFR-3 | Memory when not in use | no resident process | 0 |
 | NFR-4 | Peak app memory, sketch / sketch with text | < 400 MB | 330 MB / 434 MB |
@@ -57,7 +57,7 @@ but have forgotten its file name. See the [user guide](guide.md) for examples.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/limits-dark.svg">
-  <img src="charts/limits.svg" alt="Searching with a sketch and text used 434 MB against a 400 MB target. Sketch alone used 330 MB. Search time, index size and indexing memory met their targets.">
+  <img src="charts/limits.svg" alt="Searching with a sketch and text used 434 MB against a 400 MB target. Sketch alone used 330 MB. Index size and indexing memory met their targets.">
 </picture>
 
 *Figure 2. Resource use against the targets in Table 3. Source: Yogi Nam and Codex (2026).*

@@ -26,10 +26,15 @@ Model selection and quantisation tests use the [export tools](../ml/README.md).
 
 [Sketchy](https://faculty.cc.gatech.edu/~hays/tmp/sketchy-database.pdf) asked people to draw a photo
 from memory right after it was hidden.
-Photos are sorted per category. Every 10th photo is *test*, the next one
+Sort visible, regular `.jpg` files per category. Starting at position zero,
+every 10th photo is *test*, the next one
 *validation*. The gallery holds both splits (2,501 photos). Each query is the
 first sketch of a photo. A top-10 hit means the exact photo appears among
-the first ten results.
+the first ten results. Only regular `.png` drawings are eligible. Use
+`bench --split val --manifest` to inspect the gallery and query pairs
+without a model. The benchmark rejects an empty sample, an incomplete
+index or a missing target before reporting scores. A photo with no matching
+sketch stays in the gallery and is reported on standard error.
 
 ## Sketches (test split, 1,250 queries)
 
@@ -87,7 +92,11 @@ consistent gain on validation and are not used.
 
 ## Choosing the encoder
 
-This experiment compares the semantic cue alone after centring the queries.
+This historical experiment compared the semantic cue alone after centring
+test queries using the validation mean. The current Python sweep compares
+encoders on validation sketches. It estimates the mean from separate photos
+at positions 2, 12, 22 and so on in each category. The Rust benchmark
+reserves weight and prompt sweeps for validation.
 
 | Model | Licence | Top-1 | Top-10 |
 |-------|---------|------:|-------:|
@@ -141,7 +150,7 @@ gave the same test scores with the full and compact tables.
 
 | | Value |
 |-|------:|
-| Query, encode + rank 2,501 pictures | 130 ms median, 176 ms p95 |
+| Historical query benchmark, 2,501 pictures | 130 ms median, 176 ms p95 |
 | Index | 2,106 bytes per picture |
 | Peak memory, engine only (CLI) | 238 MB |
 | Peak memory, GNOME app: sketch / sketch + text | 330 MB / 434 MB |
@@ -153,11 +162,18 @@ gave the same test scores with the full and compact tables.
 
 *Table 6. Cost on an Intel Core i5-1335U (15 W). Source: Yogi Nam (2026).*
 
+The old timer included a second image encoding for the raw comparison and
+ranked 50 results. The current timer builds the window's query and ranks
+121 results, excluding comparisons, file checks and display. It reports the
+first query separately from the median and p95 of subsequent queries. A new
+run on the reference laptop is needed to assess the latency target.
+
 ## Reproduce
 
 ```sh
 build-aux/fetch-model.sh ~/.local/share/rabisco/models
 cargo run --release -p rabisco-cli -- bench --split val --sweep
+cargo run --release -p rabisco-cli -- bench --split val --queries paintings --sweep
 cargo run --release -p rabisco-cli -- bench --split val --queries text --sweep
 cargo run --release -p rabisco-cli -- --threads 4 bench --split test
 cargo run --release -p rabisco-cli -- --threads 4 bench --split test --queries paintings

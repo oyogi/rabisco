@@ -241,6 +241,8 @@ def limits(doc: str, theme: Theme) -> str:
             continue
         limit, unit = re.search(r"<\s*([\d.,]+)\s*(ms|KB|MB|GB)", row.cells[2]).groups()
         values = re.findall(r"([\d.,]+)\s*(ms|KB|MB|GB)", row.cells[3])
+        if not values and "[Remeasure]" in row.cells[3]:
+            continue
         for name, (used, used_unit) in zip(LIMITS[row.cells[0]], values, strict=True):
             top = float(limit.replace(",", "")) * (1000 if (unit, used_unit) == ("GB", "MB") else 1)
             meters.append((name, float(used.replace(",", "")), top, used_unit))
