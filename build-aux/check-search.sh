@@ -46,6 +46,11 @@ query() {
   gdbus call --session --dest "$app" --object-path /io/github/oyogi/Rabisco/SearchProvider \
     --method "org.gnome.Shell.SearchProvider2.$1" "$2"
 }
+punctuation=$(query GetInitialResultSet "['!!!']")
+if echo "$punctuation" | grep -Fq 'file://'; then
+  echo "Punctuation returned photos: $punctuation" >&2
+  exit 1
+fi
 ids=$(query GetInitialResultSet "['test']")
 test "$ids" = "(['$visible'],)" || { echo "Unexpected results: $ids" >&2; exit 1; }
 metas=$(query GetResultMetas "['$visible','file:///tmp/Other/private.png','file:///tmp/Pictures/unknown.png']")

@@ -232,7 +232,7 @@ fn parse_query(arguments: &Value) -> Result<Query, String> {
         match key.as_str() {
             "text" => {
                 let text = value.as_str().ok_or("text must be a string")?.trim();
-                query.text = (!text.is_empty()).then(|| text.to_owned());
+                query.text = rabisco_library::has_text_terms(text).then(|| text.to_owned());
             }
             "example" => query.example = Some(absolute_path(key, value)?),
             "folder" => query.folder = Some(absolute_path(key, value)?),
@@ -459,6 +459,13 @@ mod tests {
         let request = json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call",
             "params": { "name": TOOL, "arguments": arguments, "_meta": meta() } });
         send(server, &request)["result"].take()
+    }
+
+    #[test]
+    fn punctuation_alone_never_starts_a_text_search() {
+        assert!(parse_query(&json!({"text": "!!!"})).is_err());
+        let query = parse_query(&json!({"text": "...", "example": "/picture.jpg"})).unwrap();
+        assert!(query.text.is_none() && query.example.is_some());
     }
 
     #[test]

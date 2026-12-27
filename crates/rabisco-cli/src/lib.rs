@@ -165,12 +165,23 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
             )?;
         }
         Command::Search { sketch, like, text, scope, n, json, weights } => {
-            let text = text.filter(|t| !t.trim().is_empty());
+            let text = text.filter(|t| rabisco_library::has_text_terms(t));
             if sketch.is_none() && like.is_none() && text.is_none() {
                 bail!("give at least one of --sketch, --like or --text");
             }
             if weights.as_ref().is_some_and(|w| w.len() != 4 || w.iter().any(|v| !v.is_finite())) {
                 bail!("--weights takes four finite numbers: semantic,shape,colour,text");
+            }
+            let weights = weights.map_or_else(Weights::default, |w| Weights {
+                semantic: w[0],
+                shape: w[1],
+                color: w[2],
+                text: w[3],
+            });
+            let image_active = (like.is_some() || sketch.is_some())
+                && (weights.semantic != 0.0 || weights.shape != 0.0 || weights.color != 0.0);
+            if !image_active && (text.is_none() || weights.text == 0.0) {
+                bail!("--weights disables every search cue supplied");
             }
             let library = open_library()?;
             if library.is_empty() {
@@ -182,12 +193,7 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
                 example_path: like.as_deref().map(|p| as_indexed(&library, p)).transpose()?,
                 text,
                 scope: scope.as_deref().map(|p| as_indexed(&library, p)).transpose()?,
-                weights: weights.map_or_else(Weights::default, |w| Weights {
-                    semantic: w[0],
-                    shape: w[1],
-                    color: w[2],
-                    text: w[3],
-                }),
+                weights,
             };
             let started = Instant::now();
             let found = library.search(&open_model()?, &request, n)?;
@@ -319,6 +325,19 @@ mod tests {
             assert_eq!(as_indexed(&library, other).unwrap(), real, "not indexed under that name");
         }
         assert!(as_indexed(&Library::open(&root, None).unwrap(), &root.join("missing")).is_err());
+    }
+
+    #[test]
+    fn searches_need_at_least_one_active_cue() {
+        for (options, message) in [
+            (vec!["search", "--text", "!!!"], "give at least one"),
+            (vec!["search", "--text", "blue square", "--weights", "1,0.3,1,0"], "disables every"),
+            (vec!["search", "--like", "example.jpg", "--weights", "0,0,0,1"], "disables every"),
+        ] {
+            let mut cli = Cli::try_parse_from(args(&options)).unwrap();
+            cli.model = Some("unused".into());
+            assert!(run(cli, None).unwrap_err().to_string().contains(message));
+        }
     }
 
     #[test]

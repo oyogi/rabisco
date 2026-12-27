@@ -627,7 +627,8 @@ impl Window {
         }
         let Some(engine) = self.engine() else { return };
         let text = imp.description.text().trim().to_owned();
-        if text.is_empty() && imp.example.borrow().is_none() && imp.canvas.is_blank() {
+        let has_text = rabisco_library::has_text_terms(&text);
+        if !has_text && imp.example.borrow().is_none() && imp.canvas.is_blank() {
             imp.search.borrow_mut().invalidate();
             if let Some(store) = imp.results.borrow().as_ref() {
                 store.remove_all();
@@ -645,7 +646,7 @@ impl Window {
         let request = Request {
             example,
             example_path,
-            text: (!text.is_empty()).then_some(text),
+            text: has_text.then_some(text),
             scope: imp.scope.borrow().clone(),
             ..Request::default()
         };

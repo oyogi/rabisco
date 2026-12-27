@@ -591,35 +591,49 @@ impl Library {
     }
 }
 
+/// Reject text that the tokenizer would turn into just padding and EOS.
+#[must_use]
+pub fn has_text_terms(text: &str) -> bool {
+    !rabisco_model::canonicalize(text).is_empty()
+}
+
 pub fn build_query(model: &Model, request: &Request) -> Result<Query> {
-    let text = request.text.as_deref().map(str::trim).filter(|t| !t.is_empty());
+    let w = request.weights;
+    let text = request.text.as_deref().filter(|t| w.text != 0.0 && has_text_terms(t));
     if text.is_some() && !model.has_text() {
         return Err(ModelError::NoText.into());
     }
-    let w = request.weights;
     let mut query = Query::default();
     if let Some(sketch) = &request.sketch {
         let shape = ShapeMap::of_sketch(sketch);
         let color = ColorQuery::of_sketch(sketch);
-        if shape.is_some() || color.is_some() {
+        if w.semantic != 0.0 && (shape.is_some() || color.is_some()) {
             let embedding = model.embed_sketch(&sketch.on_paper())?;
             query.probes.push(Probe { embedding, weight: w.semantic });
         }
-        query.shape = shape.map(|s| (ShapeQuery::new(s), w.shape));
-        query.color = color.map(|c| {
+        query.shape = shape.filter(|_| w.shape != 0.0).map(|s| (ShapeQuery::new(s), w.shape));
+        query.color = color.filter(|_| w.color != 0.0).map(|c| {
             // confidence grows with the painted area.
             let weight = w.color * (c.coverage() * 4.0).min(1.0);
             (c, weight)
         });
     }
     if let Some(example) = &request.example {
-        let embedding = model.embed_example(example)?;
+        let only_photo = query.is_empty() && text.is_none();
+        let mut embedding = Vec::new();
+        if w.semantic != 0.0 {
+            embedding = model.embed_example(example)?;
+            query.probes.push(Probe { embedding: embedding.clone(), weight: w.semantic * 2.0 });
+        }
         let shape = ShapeMap::of_photo(example);
-        query.probes.push(Probe { embedding: embedding.clone(), weight: w.semantic * 2.0 });
-        query.shape.get_or_insert_with(|| (ShapeQuery::new(shape), w.shape * 0.5));
-        query.color.get_or_insert_with(|| (ColorQuery::of_photo(example), w.color * 0.5));
-        // a percentage only means something when the picture is the whole query
-        if request.sketch.is_none() && text.is_none() {
+        if w.shape != 0.0 {
+            query.shape.get_or_insert_with(|| (ShapeQuery::new(shape), w.shape * 0.5));
+        }
+        if w.color != 0.0 {
+            query.color.get_or_insert_with(|| (ColorQuery::of_photo(example), w.color * 0.5));
+        }
+        // Disabled or empty cues must not suppress the picture's percentage.
+        if only_photo && !query.is_empty() {
             query.reference = Some(Signature { semantic: embedding, shape, color: ColorGrid::of(example) });
         }
     }
@@ -1020,6 +1034,26 @@ mod tests {
         std::fs::rename(&roots[1], dir.path().join("unplugged")).unwrap();
         assert!(matches!(refresh(&roots, false), Err(Error::PartialMigration)));
         assert_eq!(std::fs::read(file).unwrap(), previous);
+    }
+
+    #[test]
+    fn empty_or_disabled_cues_do_not_run_encoders_or_hide_similarity() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        assert!(has_text_terms("Pôr-do-sol"));
+        assert!(has_text_terms("猫"));
+        let mut request = Request { text: Some(" ! ... ".into()), ..Request::default() };
+        assert!(build_query(&model, &request).unwrap().is_empty());
+        request.example = Some(RgbImage::filled(32, 32, [90, 130, 200]));
+        request.weights = Weights { semantic: 0.0, shape: 0.0, color: 1.0, text: 1.0 };
+        let query = build_query(&model, &request).unwrap();
+        assert!(query.reference.is_some());
+        assert!(query.color.is_some() && query.shape.is_none() && query.probes.is_empty());
+        request.text = Some("dog".into());
+        request.weights.text = 0.0;
+        assert!(build_query(&model, &request).unwrap().reference.is_some());
+        request.weights.color = 0.0;
+        assert!(build_query(&model, &request).unwrap().is_empty());
     }
 
     #[test]

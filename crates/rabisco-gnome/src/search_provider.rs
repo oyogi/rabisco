@@ -107,7 +107,7 @@ fn handle(app: &Application, method: &str, params: &glib::Variant, invocation: g
 fn search(app: &Application, terms: &[String], invocation: gio::DBusMethodInvocation) {
     let text = terms.join(" ");
     let reply = |ids: Vec<String>| (ids,).to_variant();
-    if text.chars().count() < 3 {
+    if text.chars().count() < 3 || !rabisco_library::has_text_terms(&text) {
         invocation.return_value(Some(&reply(Vec::new())));
         return;
     }
