@@ -139,6 +139,9 @@ impl<B: AsRef<[u8]>> Index<B> {
             return Err(IndexError::Layout);
         }
         let (dim, count) = (header.dim as usize, usize::try_from(header.count).map_err(|_| IndexError::Corrupt)?);
+        if count > u32::MAX as usize {
+            return Err(IndexError::Corrupt);
+        }
         let times = |a: usize, b: usize| a.checked_mul(b).ok_or(IndexError::Corrupt);
         let expected = [
             times(count.checked_add(1).ok_or(IndexError::Corrupt)?, 8)?,
@@ -149,12 +152,14 @@ impl<B: AsRef<[u8]>> Index<B> {
             times(count, shape::WORDS * 8)?,
             times(count, color::BYTES)?,
         ];
+        let mut previous_end = size_of::<Header>() as u64;
         for (s, want) in header.sections.iter().zip(expected) {
             let end = s.offset.checked_add(s.len).ok_or(IndexError::Corrupt)?;
             let fits = end <= bytes.len() as u64 && (s.offset as usize).is_multiple_of(ALIGN);
-            if !fits || (want != usize::MAX && s.len as usize != want) {
+            if !fits || s.offset < previous_end || (want != usize::MAX && s.len as usize != want) {
                 return Err(IndexError::Corrupt);
             }
+            previous_end = end;
         }
         let end = header.model.iter().position(|&b| b == 0).unwrap_or(32);
         let model = String::from_utf8_lossy(&header.model[..end]).into_owned();
@@ -163,6 +168,10 @@ impl<B: AsRef<[u8]>> Index<B> {
         let offsets = index.id_offsets();
         let ids_len = index.sections[Col::Ids as usize].len;
         if offsets.first() != Some(&0) || offsets.windows(2).any(|w| w[0] > w[1]) || offsets[count] != ids_len {
+            return Err(IndexError::Corrupt);
+        }
+        // Binary search and folder ranges both require strictly ordered IDs.
+        if (1..count).any(|i| index.id(i - 1) >= index.id(i)) {
             return Err(IndexError::Corrupt);
         }
         Ok(index)
@@ -467,6 +476,29 @@ mod tests {
         let full = build(&["a", "b"]);
         let cut = AlignedBytes::copy_from(&full.as_ref()[..full.as_ref().len() - 100]);
         assert_eq!(Index::open(cut).unwrap_err(), IndexError::Corrupt);
+    }
+
+    #[test]
+    fn sections_cannot_overlap_the_header_or_each_other() {
+        for col in [Col::IdOffsets, Col::Semantic] {
+            let mut data = build(&["a", "b"]);
+            let raw = bytemuck::cast_slice_mut::<u64, u8>(&mut data.words);
+            let header = bytemuck::from_bytes_mut::<Header>(&mut raw[..size_of::<Header>()]);
+            header.sections[col as usize].offset -= ALIGN as u64;
+            assert_eq!(Index::open(data).unwrap_err(), IndexError::Corrupt);
+        }
+    }
+
+    #[test]
+    fn rejects_out_of_order_and_duplicate_ids_even_with_valid_offsets() {
+        for invalid in [b"bac", b"aac"] {
+            let mut data = build(&["a", "b", "c"]);
+            let raw = bytemuck::cast_slice_mut::<u64, u8>(&mut data.words);
+            let header = bytemuck::from_bytes::<Header>(&raw[..size_of::<Header>()]);
+            let start = header.sections[Col::Ids as usize].offset as usize;
+            raw[start..start + 3].copy_from_slice(invalid);
+            assert_eq!(Index::open(data).unwrap_err(), IndexError::Corrupt);
+        }
     }
 
     #[test]
