@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -96,12 +97,39 @@ def cached_embeddings(
     transform: Callable[[Image.Image], Image.Image] | None = None,
     tag: str = "raw",
 ) -> np.ndarray:
-    """embed ``paths`` once and memoise the result on disk."""
-    key = hashlib.sha1("\n".join(map(str, paths)).encode()).hexdigest()[:12]
+    """Reuse embeddings only for the same ordered versions of the input files."""
+    digest = hashlib.sha256()
+    for path in paths:
+        info = path.stat()
+        digest.update(os.fsencode(path))
+        digest.update(f"\0{info.st_size}:{info.st_mtime_ns}\0".encode())
+    key = digest.hexdigest()[:24]
     file = CACHE / "emb" / encoder_name / f"{tag}-{key}.npy"
-    if file.exists():
-        return np.load(file)
+
+    def valid(array: np.ndarray) -> bool:
+        return (
+            isinstance(array, np.ndarray)
+            and array.ndim == 2
+            and array.shape[0] == len(paths)
+            and array.shape[1] > 0
+            and np.issubdtype(array.dtype, np.floating)
+            and bool(np.isfinite(array).all())
+        )
+
+    try:
+        cached = np.load(file, allow_pickle=False)
+    except (FileNotFoundError, EOFError, ValueError):
+        pass  # absent or interrupted write
+    else:
+        if valid(cached):
+            return cached
     emb = load(encoder_name).embed(paths, transform)
+    if not valid(emb):
+        raise ValueError("expected one finite embedding per picture")
     file.parent.mkdir(parents=True, exist_ok=True)
-    np.save(file, emb)
+    # Publish only complete arrays, even if two sweeps run at once.
+    with tempfile.TemporaryDirectory(dir=file.parent) as temp:
+        pending = Path(temp) / file.name
+        np.save(pending, emb, allow_pickle=False)
+        pending.replace(file)
     return emb

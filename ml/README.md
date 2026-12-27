@@ -20,3 +20,7 @@ from the repository root. The comparison runs without a model.
 cargo build -p rabisco-cli
 PYTHONPATH=ml RABISCO_CLI=target/debug/rabisco-cli python3 -m unittest discover -s ml/tests
 ```
+
+The embedding cache tracks file order, size and modification time. Run
+`uv run python -m unittest discover -s tests` from `ml/` for cache tests
+with a stand-in encoder. They do not download model weights.
