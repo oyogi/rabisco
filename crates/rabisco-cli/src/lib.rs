@@ -178,9 +178,12 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
                 color: w[2],
                 text: w[3],
             });
-            let image_active = (like.is_some() || sketch.is_some())
-                && (weights.semantic != 0.0 || weights.shape != 0.0 || weights.color != 0.0);
-            if !image_active && (text.is_none() || weights.text == 0.0) {
+            // Discard disabled inputs before opening any pictures or resolving their paths.
+            let images = weights.semantic != 0.0 || weights.shape != 0.0 || weights.color != 0.0;
+            let sketch = sketch.filter(|_| images);
+            let like = like.filter(|_| images);
+            let text = text.filter(|_| weights.text != 0.0);
+            if sketch.is_none() && like.is_none() && text.is_none() {
                 bail!("--weights disables every search cue supplied");
             }
             let library = open_library()?;
@@ -300,31 +303,53 @@ mod tests {
         }
     }
 
+    fn index_one(root: &Path, path: &Path) {
+        use std::os::unix::ffi::OsStrExt;
+        let image = RgbImage::filled(8, 8, [1, 2, 3]);
+        let mut index = rabisco_core::IndexBuilder::new("test", 1);
+        let signature = rabisco_core::Signature {
+            semantic: vec![0.0],
+            shape: rabisco_core::ShapeMap::of_photo(&image),
+            color: rabisco_core::ColorGrid::of(&image),
+        };
+        index.push(path.as_os_str().as_bytes(), rabisco_core::Meta::default(), &signature);
+        index.write(&mut std::fs::File::create(root.join("index.rbx")).unwrap()).unwrap();
+    }
+
     #[test]
     fn a_folder_is_found_as_the_window_or_the_command_line_indexed_it() {
-        use std::os::unix::ffi::OsStrExt;
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         let (real, link) = (root.join("real"), root.join("link"));
         std::fs::create_dir(&real).unwrap();
         std::fs::write(real.join("a.png"), b"").unwrap();
         std::os::unix::fs::symlink(&real, &link).unwrap();
-        let image = RgbImage::filled(8, 8, [1, 2, 3]);
         for (indexed, other) in [(&link, &real), (&real, &link)] {
-            let mut index = rabisco_core::IndexBuilder::new("test", 1);
-            let signature = rabisco_core::Signature {
-                semantic: vec![0.0],
-                shape: rabisco_core::ShapeMap::of_photo(&image),
-                color: rabisco_core::ColorGrid::of(&image),
-            };
-            index.push(indexed.join("a.png").as_os_str().as_bytes(), rabisco_core::Meta::default(), &signature);
-            index.write(&mut std::fs::File::create(root.join("index.rbx")).unwrap()).unwrap();
+            index_one(&root, &indexed.join("a.png"));
             let library = Library::open(&root, None).unwrap();
             assert_eq!(as_indexed(&library, &link).unwrap(), *indexed);
             assert_eq!(as_indexed(&library, &link.join("a.png")).unwrap(), indexed.join("a.png"));
             assert_eq!(as_indexed(&library, other).unwrap(), real, "not indexed under that name");
         }
         assert!(as_indexed(&Library::open(&root, None).unwrap(), &root.join("missing")).is_err());
+    }
+
+    #[test]
+    fn a_text_only_search_does_not_open_disabled_images() {
+        let dir = tempfile::tempdir().unwrap();
+        index_one(dir.path(), &dir.path().join("a.png"));
+        for option in ["--sketch", "--like"] {
+            for (weights, expected) in [("0,0,0,1", "loading"), ("1,0,0,1", "cannot read")] {
+                let mut options = args(&["search", "--text", "blue", "--weights", weights, option]);
+                options.push(dir.path().join("missing.png").into());
+                let mut cli = Cli::try_parse_from(options).unwrap();
+                cli.cache = Some(dir.path().into());
+                // No model is installed here. Only the text-only search gets as far as loading it.
+                cli.model = Some(dir.path().into());
+                let error = run(cli, None).unwrap_err().to_string();
+                assert!(error.starts_with(expected), "{option} {weights}: {error}");
+            }
+        }
     }
 
     #[test]
