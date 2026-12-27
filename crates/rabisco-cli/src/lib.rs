@@ -160,11 +160,12 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
             )?;
         }
         Command::Search { sketch, like, text, scope, n, json, weights } => {
+            let text = text.filter(|t| !t.trim().is_empty());
             if sketch.is_none() && like.is_none() && text.is_none() {
                 bail!("give at least one of --sketch, --like or --text");
             }
-            if weights.as_ref().is_some_and(|w| w.len() != 4) {
-                bail!("--weights takes four numbers: semantic,shape,colour,text");
+            if weights.as_ref().is_some_and(|w| w.len() != 4 || w.iter().any(|v| !v.is_finite())) {
+                bail!("--weights takes four finite numbers: semantic,shape,colour,text");
             }
             let library = open_library()?;
             if library.is_empty() {
@@ -210,7 +211,7 @@ fn run(cli: Cli, decoder: Option<Decoder>) -> Result<()> {
         Command::Bench(args) => bench::run(&args, &open_model()?)?,
         Command::Mcp => {
             let searcher = mcp::LibrarySearcher { cache, model_dir, threads, model: None, decoder };
-            mcp::Server::new(searcher).serve(io::BufReader::new(io::stdin()), out)?;
+            mcp::Server::new(searcher).serve(|| io::stdin().lock(), out)?;
         }
     }
     Ok(())

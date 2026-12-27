@@ -85,10 +85,14 @@ impl<S: Searcher> Server<S> {
     }
 
     /// answers one message per line until the input ends.
-    pub fn serve(&mut self, input: impl BufRead + Send + 'static, mut output: impl Write) -> std::io::Result<()> {
+    pub fn serve<R: BufRead>(
+        &mut self,
+        open_input: impl FnOnce() -> R + Send + 'static,
+        mut output: impl Write,
+    ) -> std::io::Result<()> {
         // read on another thread, so that this one notices the silence
         let (lines, next) = mpsc::sync_channel(1);
-        std::thread::spawn(move || input.split(b'\n').try_for_each(|line| lines.send(line)));
+        std::thread::spawn(move || open_input().split(b'\n').try_for_each(|line| lines.send(line)));
         loop {
             let line = match next.recv_timeout(self.unload_after) {
                 Err(RecvTimeoutError::Timeout) => {
@@ -198,10 +202,8 @@ impl<S: Searcher> Server<S> {
         if name != TOOL {
             return Err(Error::new(INVALID_PARAMS, format!("Unknown tool: {name}")));
         }
-        let hits = match params.get("arguments").map_or(Ok(Query::default()), parse_query) {
-            Ok(query) => self.searcher.search(&query),
-            Err(message) => Err(message),
-        };
+        let hits =
+            parse_query(params.get("arguments").unwrap_or(&json!({}))).and_then(|query| self.searcher.search(&query));
         Ok(match hits {
             Ok(hits) => {
                 let results: Vec<Value> = hits.iter().map(hit_json).collect();
@@ -308,14 +310,18 @@ fn tool() -> Value {
         "name": TOOL,
         "title": "Search pictures",
         "description": "Find pictures on this computer by what they show, described in any language, \
-            or by their likeness to an example picture, or both. Searches Rabisco's local index offline \
+            or by their likeness to an example picture, or both. Searches the entire local index unless a folder is given \
             and returns file paths, best match first.",
         "inputSchema": {
             "type": "object",
+            "anyOf": [
+                { "required": ["text"], "properties": { "text": { "pattern": r"\S" } } },
+                { "required": ["example"] }
+            ],
             "properties": {
                 "text": { "type": "string", "description": "What the picture shows, e.g. \"a red bicycle by the sea\"." },
-                "example": { "type": "string", "description": "Absolute path of a picture to find similar ones to." },
-                "folder": { "type": "string", "description": "Only search under this absolute folder path." },
+                "example": { "type": "string", "pattern": "^/", "description": "Absolute path of a picture to find similar ones to." },
+                "folder": { "type": "string", "pattern": "^/", "description": "Only search under this absolute folder path." },
                 "n": {
                     "type": "integer",
                     "minimum": 1,
@@ -555,6 +561,19 @@ mod tests {
     }
 
     #[test]
+    fn omitted_arguments_are_validated_like_an_empty_object() {
+        let mut server = Server::new(Fake::default());
+        let message = json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+            "params": { "name": TOOL, "_meta": meta() } });
+        let reply = send(&mut server, &message);
+        assert_eq!(reply["result"]["isError"], true);
+        assert_eq!(reply["result"], call(&mut server, &json!({})));
+        assert_eq!(server.searcher.queries, []);
+        assert_eq!(tool()["inputSchema"]["anyOf"][0]["required"], json!(["text"]));
+        assert_eq!(tool()["inputSchema"]["anyOf"][1]["required"], json!(["example"]));
+    }
+
+    #[test]
     fn reports_bad_arguments_to_the_agent() {
         let mut server = Server::new(Fake::default());
         for arguments in [
@@ -632,7 +651,7 @@ mod tests {
 
     fn serve(server: &mut Server<Fake>, input: impl BufRead + Send + 'static) -> Vec<Value> {
         let mut output = Vec::new();
-        server.serve(input, &mut output).unwrap();
+        server.serve(move || input, &mut output).unwrap();
         String::from_utf8(output).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
     }
 
