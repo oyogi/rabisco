@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
-use anyhow::{Context, bail};
+use anyhow::bail;
 use rabisco_library::Request;
 use rabisco_model::Model;
 use serde_json::{Map, Value, json};
@@ -393,7 +393,7 @@ fn tool() -> Value {
 #[derive(Debug)]
 pub struct LibrarySearcher {
     pub cache: PathBuf,
-    pub model_dir: PathBuf,
+    pub model_dir: Option<PathBuf>,
     pub threads: usize,
     pub model: Option<Model>,
     pub desktop: crate::Desktop,
@@ -410,10 +410,8 @@ impl LibrarySearcher {
         let example = query.example.as_deref().map(|p| crate::preview(&library, p)).transpose()?;
         let model = match &mut self.model {
             Some(model) => model,
-            slot @ None => slot.insert(
-                Model::open(&self.model_dir, self.threads)
-                    .with_context(|| format!("loading {}", self.model_dir.display()))?,
-            ),
+            // Discovery can succeed on a later call if the model is installed meanwhile.
+            slot @ None => slot.insert(crate::load_model(self.model_dir.as_deref(), self.threads)?),
         };
         let request = Request {
             example,

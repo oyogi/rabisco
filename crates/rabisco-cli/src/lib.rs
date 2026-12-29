@@ -152,6 +152,15 @@ fn start(args: &[OsString], desktop: Desktop) -> ExitCode {
     }
 }
 
+fn locate_model(directory: Option<&Path>) -> Option<PathBuf> {
+    directory.map(Path::to_owned).or_else(|| xdg::model_dir(rabisco_library::DEFAULT_MODEL))
+}
+
+fn load_model(directory: Option<&Path>, threads: usize) -> Result<Model> {
+    let path = locate_model(directory).context("no model found; install one or pass --model")?;
+    Model::open(&path, threads).with_context(|| format!("loading {}", path.display()))
+}
+
 fn run(cli: Cli, desktop: Desktop) -> Result<()> {
     if let Command::Bench(args) = &cli.command
         && args.manifest
@@ -159,13 +168,8 @@ fn run(cli: Cli, desktop: Desktop) -> Result<()> {
         return bench::manifest(args, io::stdout().lock());
     }
     let threads = cli.threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, usize::from));
-    let model_dir = cli
-        .model
-        .clone()
-        .or_else(|| xdg::model_dir(rabisco_library::DEFAULT_MODEL))
-        .context("no model found; install one or pass --model")?;
-    let open_model = || Model::open(&model_dir, threads).with_context(|| format!("loading {}", model_dir.display()));
-    let cache = cli.cache.clone().unwrap_or_else(xdg::cache_dir);
+    let open_model = || load_model(cli.model.as_deref(), threads);
+    let cache = cli.cache.unwrap_or_else(xdg::cache_dir);
     // the print macros panic when the other end of a pipe is gone
     let mut out = io::stdout().lock();
     match cli.command {
@@ -242,11 +246,15 @@ fn run(cli: Cli, desktop: Desktop) -> Result<()> {
             writeln!(out, "index:    {}", cache.display())?;
             writeln!(out, "pictures: {}", library.len())?;
             writeln!(out, "size:     {:.1} MB", library.index_bytes() as f64 / 1e6)?;
-            writeln!(out, "model:    {}", model_dir.display())?;
+            match locate_model(cli.model.as_deref()) {
+                Some(path) if path.join("model.json").is_file() => writeln!(out, "model:    {}", path.display())?,
+                Some(path) => writeln!(out, "model:    {} (missing model.json)", path.display())?,
+                None => writeln!(out, "model:    not installed")?,
+            }
         }
         Command::Bench(args) => bench::run(&args, &open_model()?)?,
         Command::Mcp => {
-            let searcher = mcp::LibrarySearcher { cache, model_dir, threads, model: None, desktop };
+            let searcher = mcp::LibrarySearcher { cache, model_dir: cli.model, threads, model: None, desktop };
             mcp::Server::new(searcher).serve(|| io::stdin().lock(), out)?;
         }
     }
@@ -392,7 +400,7 @@ mod tests {
         assert_eq!(LOOKUPS.load(Ordering::Relaxed), 1);
         let mut searcher = mcp::LibrarySearcher {
             cache: dir.path().into(),
-            model_dir: dir.path().into(),
+            model_dir: Some(dir.path().into()),
             threads: 1,
             model: None,
             desktop,
