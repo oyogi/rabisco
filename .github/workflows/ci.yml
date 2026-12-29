@@ -31,6 +31,8 @@ jobs:
         run: python3 build-aux/flatpak/cargo-sources.py Cargo.lock | diff -u build-aux/flatpak/cargo-sources.json -
       - run: cargo clippy --workspace --exclude rabisco-gnome --all-targets
       - run: cargo test --workspace --exclude rabisco-gnome
+      - name: Compare Rust and Python benchmark manifests
+        run: PYTHONPATH=ml RABISCO_CLI=target/debug/rabisco-cli python3 -m unittest discover -s ml/tests -p test_sketchy.py -v
 
   portability:
     name: Portability (wasm32, Android)
@@ -103,10 +105,16 @@ jobs:
           RABISCO_MODEL_DIR="$PWD/target/packed" cargo test --release -p rabisco-model -- --ignored
 
   ml:
-    name: Python tooling (lint)
+    name: Python tooling (lint, tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uvx ruff check ml build-aux nautilus
       - run: uvx ruff format --check ml build-aux nautilus
+      - name: Install Pillow build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libjpeg-dev zlib1g-dev
+      - name: Test image preprocessing and the embedding cache without model downloads
+        run: uv run --directory ml --locked python -m unittest discover -s tests -p test_embeddings.py -v
