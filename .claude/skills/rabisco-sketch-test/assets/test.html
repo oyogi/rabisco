@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+        />
+        <meta name="referrer" content="no-referrer" />
+        <title>Rabisco · Sketch test</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            :root {
+                --ink: #212f2b;
+                --pine: #145a49;
+                --wash: #f6f5ef;
+                --line: #d3dbd5;
+                --warm: #a74428;
+                color: var(--ink);
+                background: var(--wash);
+                font:
+                    16px/1.5 system-ui,
+                    sans-serif;
+            }
+            main {
+                max-width: 850px;
+                margin: 0 auto;
+                padding: 25px 26px 48px;
+            }
+            body,
+            h1,
+            h2,
+            p,
+            fieldset {
+                margin: 0;
+            }
+            header,
+            .between {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                flex-wrap: wrap;
+            }
+            header {
+                border-bottom: 1px solid var(--line);
+                padding: 0 0 16px;
+            }
+            header strong {
+                font-size: 19px;
+                letter-spacing: -0.04em;
+            }
+            header span {
+                color: var(--pine);
+                font-size: 13px;
+            }
+            h1 {
+                font:
+                    normal clamp(36px, 5.7vw, 54px) / 1.04 Georgia,
+                    serif;
+                letter-spacing: -0.035em;
+                margin: 24px 0 14px;
+            }
+            h2,
+            legend {
+                font-size: 18px;
+                line-height: 1.35;
+                font-weight: 680;
+                padding: 0;
+            }
+            aside,
+            footer,
+            .detail {
+                font-size: 14px;
+                color: #486059;
+            }
+            a {
+                color: var(--pine);
+                text-underline-offset: 3px;
+            }
+            button,
+            select {
+                font: inherit;
+                min-height: 46px;
+                border-radius: 9px;
+                padding: 9px 15px;
+                border: 1px solid #b4c6bc;
+                color: var(--ink);
+                background: white;
+            }
+            button {
+                cursor: pointer;
+            }
+            button:disabled {
+                opacity: 0.55;
+                cursor: default;
+            }
+            button.primary {
+                background: var(--pine);
+                color: white;
+                border-color: var(--pine);
+            }
+            button:not(:disabled):hover {
+                background: #d5e9df;
+                color: #143a31;
+            }
+            button:focus-visible,
+            select:focus-visible,
+            input:focus-visible + span {
+                outline: 3px solid #be5c31;
+                outline-offset: 3px;
+            }
+            section {
+                padding: 21px;
+                background: white;
+                border-radius: 17px;
+                border: 1px solid var(--line);
+                margin-top: 18px;
+            }
+            section p {
+                margin: 7px 0 13px;
+            }
+            #time {
+                font-size: 24px;
+                font-variant-numeric: tabular-nums;
+                color: var(--warm);
+                font-weight: 700;
+                min-width: 104px;
+            }
+            fieldset {
+                padding: 0;
+                border: 0;
+                min-width: 0;
+                margin: 17px 0 24px;
+            }
+            .rows {
+                display: grid;
+                grid-template-columns: repeat(10, 1fr) 1.7fr;
+                gap: 6px;
+            }
+            .rows label {
+                position: relative;
+                cursor: pointer;
+            }
+            input {
+                position: absolute;
+                inset: 0;
+                opacity: 0;
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                cursor: pointer;
+            }
+            .rows span {
+                display: grid;
+                place-items: center;
+                min-height: 45px;
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                font-weight: 600;
+            }
+            input:hover + span {
+                background: #edf4ee;
+            }
+            input:checked + span {
+                background: var(--pine);
+                color: white;
+                border-color: var(--pine);
+            }
+            select {
+                max-width: 100%;
+            }
+            #result {
+                font:
+                    600 16px/1.55 system-ui,
+                    sans-serif;
+                display: block;
+                overflow-wrap: anywhere;
+                user-select: all;
+                background: #edf5ee;
+                padding: 14px;
+                border-radius: 10px;
+                margin: 14px 0;
+            }
+            footer {
+                margin: 19px 0;
+            }
+            #notice {
+                display: block;
+                margin-top: 9px;
+                font-size: 14px;
+                color: var(--pine);
+            }
+            @media (max-width: 675px) {
+                main {
+                    padding: 16px 14px 38px;
+                }
+                section {
+                    padding: 16px;
+                }
+                .rows {
+                    grid-template-columns: repeat(5, 1fr);
+                }
+                .rows label:last-child {
+                    grid-column: span 5;
+                }
+                legend {
+                    font-size: 17px;
+                }
+                select {
+                    width: 100%;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header><strong>Rabisco</strong><span>Photo search · Linux</span></header>
+            <h1>Can you draw a photo<br />from memory?</h1>
+            <p>
+                Open Rabisco and wait for the first scan. Think of one photo in the selected folder.
+                Keep it out of sight and use the same folder for both searches.
+            </p>
+            <p class="detail">
+                <a
+                    href="https://github.com/oyogi/rabisco/blob/main/docs/guide.md#install-and-update"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    >Install Rabisco on x86-64 Linux with Flatpak</a
+                >
+            </p>
+            <section>
+                <h2>Draw for 20 seconds</h2>
+                <p>
+                    Start with an empty canvas and no text. Draw just enough to remember the scene.
+                    A rough outline is fine.
+                </p>
+                <div class="between">
+                    <button type="button" class="primary" id="start">Start timer</button
+                    ><output id="time" aria-live="off">20 s</output>
+                </div>
+            </section>
+            <section>
+                <h2>Where did the original photo appear?</h2>
+                <p class="detail">
+                    Count left to right, then down, once the results settle. Choose “Miss” if the
+                    exact photo is outside the first ten. If it wasn't indexed, skip this attempt.
+                </p>
+                <fieldset>
+                    <legend>1. Sketch alone</legend>
+                    <p>Keep the description blank.</p>
+                    <div class="rows" id="sketch"></div>
+                </fieldset>
+                <fieldset>
+                    <legend>2. Same sketch + a few words</legend>
+                    <p>Add two or three words in your own language. Leave the drawing as it is.</p>
+                    <div class="rows" id="combined"></div>
+                </fieldset>
+                <div class="between">
+                    <label for="issue">What felt awkward? (optional)</label
+                    ><select id="issue">
+                        <option value="">Skip</option>
+                        <option value="install">Installation</option>
+                        <option value="first scan">First scan</option>
+                        <option value="drawing">Drawing</option>
+                        <option value="search">Search results</option>
+                        <option value="none">Nothing</option>
+                    </select>
+                </div>
+            </section>
+            <section>
+                <h2>Your reply</h2>
+                <output id="result" aria-live="polite">Select a result for each search.</output>
+                <div class="between">
+                    <button type="button" id="copy" class="primary" disabled>Copy reply</button
+                    ><button type="button" id="reset">Start over</button>
+                </div>
+                <span id="notice" role="status"></span>
+            </section>
+            <footer>
+                This card works offline. It has no access to your photos and sends nothing. Share
+                the result yourself if you like. Please keep filenames, search terms and photos
+                private.
+            </footer>
+        </main>
+        <script>
+            'use strict'
+            const byId = (id) => document.getElementById(id)
+            const ranks = Array.from({ length: 10 }, (_, i) => String(i + 1)).concat('miss')
+            const panels = ['sketch', 'combined']
+            function compare(a, b) {
+                if (!ranks.includes(a) || !ranks.includes(b)) return ''
+                if (a === 'miss' && b === 'miss') return 'outside the top ten both times'
+                if (a === 'miss') return 'entered the top ten'
+                if (b === 'miss') return 'left the top ten'
+                const delta = Number(a) - Number(b)
+                if (delta === 0) return 'same rank'
+                return (
+                    (delta > 0 ? 'up ' : 'down ') +
+                    Math.abs(delta) +
+                    (Math.abs(delta) === 1 ? ' place' : ' places')
+                )
+            }
+            function reply(a, b, issue) {
+                const change = compare(a, b)
+                if (!change) return ''
+                const suffix = ['install', 'first scan', 'drawing', 'search', 'none'].includes(
+                    issue,
+                )
+                    ? ' | friction: ' + issue
+                    : ''
+                return 'Rabisco | sketch ' + a + ' | sketch + words ' + b + ' | ' + change + suffix
+            }
+            function update() {
+                const [a, b] = panels.map((id) => byId(id).querySelector('input:checked')?.value)
+                const result = reply(a, b, byId('issue').value)
+                byId('result').textContent = result || 'Select a result for each search.'
+                byId('copy').disabled = !result
+                byId('notice').textContent = ''
+            }
+            for (const panel of panels) {
+                for (const r of ranks) {
+                    const label = document.createElement('label')
+                    const choice = document.createElement('input')
+                    choice.type = 'radio'
+                    choice.name = panel
+                    choice.value = r
+                    choice.addEventListener('change', update)
+                    const txt = document.createElement('span')
+                    txt.textContent = r === 'miss' ? 'Miss' : r
+                    label.append(choice, txt)
+                    byId(panel).append(label)
+                }
+            }
+            byId('issue').addEventListener('change', update)
+            let timer = null
+            byId('start').onclick = () => {
+                clearInterval(timer)
+                const end = Date.now() + 20000
+                byId('time').textContent = '20 s'
+                byId('start').textContent = 'Restart timer'
+                timer = setInterval(() => {
+                    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+                    byId('time').textContent = left ? left + ' s' : 'Time’s up'
+                    if (!left) clearInterval(timer)
+                }, 200)
+            }
+            byId('reset').onclick = () => {
+                clearInterval(timer)
+                byId('time').textContent = '20 s'
+                byId('start').textContent = 'Start timer'
+                document.querySelectorAll('input').forEach((input) => {
+                    input.checked = false
+                })
+                byId('issue').value = ''
+                update()
+            }
+            byId('copy').onclick = async () => {
+                if (byId('copy').disabled) return
+                try {
+                    await navigator.clipboard.writeText(byId('result').textContent)
+                    byId('notice').textContent = 'Copied. You can paste it in the beta thread.'
+                } catch {
+                    const range = document.createRange()
+                    range.selectNodeContents(byId('result'))
+                    const selection = window.getSelection()
+                    selection.removeAllRanges()
+                    selection.addRange(range)
+                    byId('notice').textContent = 'The text is selected. Use Copy on your device.'
+                }
+            }
+            update()
+        </script>
+    </body>
+</html>
