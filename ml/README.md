@@ -29,6 +29,7 @@ cargo build -p rabisco-cli
 PYTHONPATH=ml RABISCO_CLI=target/debug/rabisco-cli python3 -m unittest discover -s ml/tests
 ```
 
-The embedding cache tracks file order, size and modification time. Run
+The embedding cache tracks file order, identity, size and timestamps.
+If the pictures change during encoding, rerun the comparison. Run
 `uv run python -m unittest discover -s tests` from `ml/` for cache tests
 with a stand-in encoder. They do not download model weights.

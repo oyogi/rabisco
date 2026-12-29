@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 
 CACHE = Path(os.environ.get("RABISCO_DEV_CACHE", "~/.cache/rabisco-dev")).expanduser()
 
@@ -31,6 +31,18 @@ CANDIDATES: dict[str, tuple[str, tuple[str, str]]] = {
 }
 
 
+def _picture(path: Path) -> Image.Image:
+    """Use the same orientation and white background as the Rust decoder."""
+    with Image.open(path) as source:
+        ImageOps.exif_transpose(source, in_place=True)
+        if not source.has_transparency_data:
+            return source.convert("RGB")
+        rgba = source.convert("RGBA")
+        paper = Image.new("RGB", rgba.size, "white")
+        paper.paste(rgba, mask=rgba.getchannel("A"))
+        return paper
+
+
 @dataclass
 class Encoder:
     name: str
@@ -46,12 +58,14 @@ class Encoder:
         transform: Callable[[Image.Image], Image.Image] | None = None,
         batch: int = 64,
     ) -> np.ndarray:
+        def prepare(path: Path) -> torch.Tensor:
+            image = _picture(path)
+            return self.preprocess(transform(image) if transform else image)
+
         out = []
         for i in range(0, len(paths), batch):
-            images = [Image.open(p).convert("RGB") for p in paths[i : i + batch]]
-            if transform:
-                images = [transform(im) for im in images]
-            x = torch.stack([self.preprocess(im) for im in images])
+            # Keep only the resized tensors for a batch of large originals.
+            x = torch.stack([prepare(p) for p in paths[i : i + batch]])
             out.append(torch.nn.functional.normalize(self.forward(x), dim=-1).float().numpy())
         return np.concatenate(out)
 
@@ -91,6 +105,16 @@ def load(name: str) -> Encoder:
     return Encoder(name, preprocess, forward, params, Visual())
 
 
+def _versions(paths: Sequence[Path]) -> str:
+    digest = hashlib.sha256()
+    for path in paths:
+        info = path.stat()
+        digest.update(os.fsencode(path.absolute()))
+        digest.update(f"\0{info.st_dev}:{info.st_ino}:{info.st_ctime_ns}:".encode())
+        digest.update(f"{info.st_size}:{info.st_mtime_ns}\0".encode())
+    return digest.hexdigest()[:24]
+
+
 def cached_embeddings(
     encoder_name: str,
     paths: Sequence[Path],
@@ -98,12 +122,7 @@ def cached_embeddings(
     tag: str = "raw",
 ) -> np.ndarray:
     """Reuse embeddings only for the same ordered versions of the input files."""
-    digest = hashlib.sha256()
-    for path in paths:
-        info = path.stat()
-        digest.update(os.fsencode(path))
-        digest.update(f"\0{info.st_size}:{info.st_mtime_ns}\0".encode())
-    key = digest.hexdigest()[:24]
+    key = _versions(paths)
     file = CACHE / "emb" / encoder_name / f"{tag}-{key}.npy"
 
     def valid(array: np.ndarray) -> bool:
@@ -126,6 +145,8 @@ def cached_embeddings(
     emb = load(encoder_name).embed(paths, transform)
     if not valid(emb):
         raise ValueError("expected one finite embedding per picture")
+    if _versions(paths) != key:
+        raise RuntimeError("pictures changed during encoding, run the comparison again")
     file.parent.mkdir(parents=True, exist_ok=True)
     # Publish only complete arrays, even if two sweeps run at once.
     with tempfile.TemporaryDirectory(dir=file.parent) as temp:
