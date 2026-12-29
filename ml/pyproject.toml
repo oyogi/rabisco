@@ -12,7 +12,8 @@ dependencies = [
   "onnxruntime>=1.20",
   "onnxscript>=0.1",
   "numpy>=2.0",
-  "pillow>=11.0",
+  # GHSA-rr9w-vmjp-9cg9. Return to PyPI once the fix ships in a stable release.
+  "pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05",
 ]
 
 [dependency-groups]

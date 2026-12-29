@@ -1,7 +1,8 @@
 #!/usr/bin/env -S uv run --script
+# Keep the Pillow pin in sync with ml/pyproject.toml.
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pillow>=11"]
+# dependencies = ["pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05"]
 # ///
 """gives a window capture the rounded corners and soft shadow of a gnome window.
 
@@ -48,7 +49,8 @@ def frame(capture: Image.Image) -> Image.Image:
 
 def main() -> None:
     source, target = (Path(a) for a in sys.argv[1:3])
-    frame(Image.open(source)).save(target, optimize=True)
+    with Image.open(source) as capture:
+        frame(capture).save(target, optimize=True)
 
 
 if __name__ == "__main__":

@@ -3,8 +3,16 @@
 Offline tooling: builds the model bundle and compares encoders. Not needed to
 build or run Rabisco.
 
+The ML tools and `build-aux/screenshot-frame.py` use the same verified
+[Pillow fix](https://github.com/python-pillow/Pillow/pull/10641) for
+[GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9).
+Building it requires a C and C++ toolchain, Python headers, libjpeg and zlib
+development files. On Debian, install `build-essential python3-dev libjpeg-dev zlib1g-dev`.
+Switch both pins back to PyPI and refresh `uv.lock` when a stable release
+includes the fix.
+
 ```sh
-uv sync
+uv sync --locked
 uv run python -m rabisco_ml.sweep          # compare encoders on validation sketches
 uv run python -m rabisco_ml.export OUT     # model bundle (see .claude/skills/model-bundle)
 ```
