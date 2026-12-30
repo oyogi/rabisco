@@ -179,8 +179,11 @@ flatpak run io.github.oyogi.Rabisco search --text "a dog on the beach"
 flatpak run io.github.oyogi.Rabisco search --like ~/Pictures/photo.jpg
 ```
 
-The first command refreshes Pictures. `info` reports the index size, picture
-count and model location even if the model is missing. Searches cover the entire index by
+The first command refreshes Pictures. With explicit folders, a previously
+indexed drive that is unavailable counts as unreadable. The other folders
+still refresh. An unknown missing path stops the command.
+`info` reports the index size, picture count and model availability.
+Searches cover the entire index by
 default. Use `--in` to limit the folder, `-n` for the number of matches and
 `--json` for one JSON object per result, with a `uri` if the file name is not
 valid UTF-8. Both the CLI and MCP report an error if the selected model

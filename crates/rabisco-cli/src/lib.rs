@@ -174,8 +174,12 @@ fn run(cli: Cli, desktop: Desktop) -> Result<()> {
     let mut out = io::stdout().lock();
     match cli.command {
         Command::Index { folders } => {
-            let folders = if folders.is_empty() { vec![xdg::pictures_dir()] } else { absolute(&folders)? };
             let library = desktop.open(&cache)?;
+            let folders = if folders.is_empty() {
+                vec![xdg::pictures_dir()]
+            } else {
+                folders.iter().map(|p| index_root(&library, p)).collect::<Result<_>>()?
+            };
             let started = Instant::now();
             let stats = library.refresh(&open_model()?, &folders, &report(started), &AtomicBool::new(false))?;
             let _ = writeln!(io::stderr());
@@ -309,8 +313,21 @@ fn indexed_folder(library: &Library, path: &Path) -> Result<PathBuf> {
     Ok(folder)
 }
 
-fn absolute(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
-    paths.iter().map(|p| std::fs::canonicalize(p).with_context(|| format!("{} not found", p.display()))).collect()
+/// An unplugged drive must reach the scanner so it can preserve the old rows
+/// and process the other roots. Keep reporting misspelled paths as errors.
+fn index_root(library: &Library, path: &Path) -> Result<PathBuf> {
+    match std::fs::canonicalize(path) {
+        Ok(root) => Ok(root),
+        Err(error) => {
+            let typed = std::path::absolute(path)?;
+            if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied)
+                && library.count_in(std::slice::from_ref(&typed)) > 0
+            {
+                return Ok(typed);
+            }
+            Err(error).with_context(|| format!("cannot resolve {}", path.display()))
+        }
+    }
 }
 
 fn report(started: Instant) -> impl Fn(Progress) + Sync {
@@ -355,6 +372,19 @@ mod tests {
         };
         index.push(path.as_os_str().as_bytes(), rabisco_core::Meta::default(), &signature);
         index.write(&mut std::fs::File::create(root.join("index.rbx")).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_known_offline_root_is_distinct_from_a_misspelled_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let drive = dir.path().join("drive");
+        index_one(dir.path(), &drive.join("photo.png"));
+        let library = Library::open(dir.path(), None).unwrap();
+        assert!(!drive.exists());
+        assert_eq!(index_root(&library, &drive).unwrap(), drive);
+        assert!(index_root(&library, &dir.path().join("driv")).is_err());
+        assert!(index_root(&library, &drive.join("unknown")).is_err());
+        assert_eq!(index_root(&library, dir.path()).unwrap(), dir.path().canonicalize().unwrap());
     }
 
     #[test]
