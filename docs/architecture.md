@@ -113,7 +113,8 @@ total counts the published rows. Unreadable files and scan errors are reported
 separately from removals.
 
 Searches check the index file's device and inode to pick up replacements by
-other processes. They check size, modification time and readability before
+other processes. They check each picture's inode, size, modification time,
+inode change time and readability before
 normalising scores so missing or edited pictures cannot skew the visible
 matches. If a finalist disappears during ranking, the engine recomputes
 the scores once using the same query. Edited pictures reappear after a
@@ -131,7 +132,7 @@ picture cannot be read, even if the desktop has a thumbnail.
 |---|---|---:|
 | Header | Magic `RABISCO\0`, version, layout, model ID and offsets | Shared |
 | Sorted paths | `u64` offsets and raw bytes | Path length + 8 B |
-| Metadata | Modification time (seconds and nanoseconds), size, width and height | 32 B |
+| Metadata | Modification and inode change times (seconds and nanoseconds), inode, size, width and height | 56 B |
 | Subject | 768 signed bytes and a 32-bit scale | 772 B |
 | Shape | 96 × `u64` | 768 B |
 | Colour | 432 × `u8` | 432 B |
@@ -143,12 +144,14 @@ layout, disjoint section bounds and strictly increasing paths before exposing
 the 64-byte-aligned columns. Writers sync
 a private temporary file, then rename it over the previous file.
 
-Version 2 records subsecond edits. Version 1 indexes remain searchable. The
-first refresh describes each available picture again, since the old timestamp
-only records whole seconds. Entries on disconnected drives keep their old
-descriptors until the drives return. If the version or descriptor layout
-is incompatible, Rabisco stops before writing. Use a compatible version or
-choose a separate index with `--cache` to leave the existing one intact.
+Version 3 detects replacements and edits that preserve file size and
+modification time. A permissions change can also advance the inode change
+time and trigger a refresh. Versions 1 and 2 remain searchable. The first
+refresh describes each available picture again. Entries on disconnected
+drives keep their old descriptors until the drives return. If the version
+or descriptor layout is incompatible, Rabisco stops before writing.
+Use a separate `--cache` directory when testing alongside Rabisco 0.9.1
+or earlier. Those releases cannot read version 3 and can replace the index.
 
 ## Deployment
 
@@ -176,7 +179,8 @@ flatpak run io.github.oyogi.Rabisco search --text "a dog on the beach"
 flatpak run io.github.oyogi.Rabisco search --like ~/Pictures/photo.jpg
 ```
 
-The first command refreshes Pictures. Searches cover the entire index by
+The first command refreshes Pictures. `info` reports the index size, picture
+count and model location even if the model is missing. Searches cover the entire index by
 default. Use `--in` to limit the folder, `-n` for the number of matches and
 `--json` for one JSON object per result, with a `uri` if the file name is not
 valid UTF-8. Both the CLI and MCP report an error if the selected model
@@ -198,6 +202,8 @@ the sketch and example files. Run
 
 An [MCP](https://modelcontextprotocol.io) client can launch the
 [server](../crates/rabisco-cli/src/mcp.rs) over standard input and output.
+Discovery works without a model. If a search fails because the model is
+missing, install it and retry in the same session.
 Supply a nonblank description, an example path or both. The server searches
 the full index unless given a folder. Both `example` and `folder` accept
 absolute paths and local `file:///` URIs. When a result provides a `uri`, use it

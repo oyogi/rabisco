@@ -957,6 +957,26 @@ mod tests {
     }
 
     #[test]
+    fn a_replacement_preserving_size_and_modification_time_does_not_inherit_a_match() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = test_model(dir.path());
+        let library = library_with(dir.path(), &["Pictures"]);
+        let pictures = dir.path().join("Pictures");
+        let path = pictures.join("a.png");
+        let old = library.snapshot().unwrap();
+        let replacement = dir.path().join("new.png");
+        std::fs::write(&replacement, b"rewritten").unwrap();
+        File::open(&replacement).unwrap().set_modified(path.metadata().unwrap().modified().unwrap()).unwrap();
+        std::fs::rename(replacement, &path).unwrap();
+        let (a, b) = (old.meta(0), scan::stat(&path).unwrap());
+        assert_eq!((a.size, a.mtime, a.mtime_nsec), (b.size, b.mtime, b.mtime_nsec));
+        assert!(!library.is_current(&path));
+        assert!(Library::indexed(&old, &path).is_none());
+        let stats = library.refresh(&model, &[pictures], &|_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!((stats.reused, stats.failed, stats.removed), (0, 1, 1));
+    }
+
+    #[test]
     fn a_file_rewritten_during_decode_keeps_its_previous_row_for_retry() {
         let dir = tempfile::tempdir().unwrap();
         let library = library_with(dir.path(), &["Pictures"]);

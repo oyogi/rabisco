@@ -26,18 +26,20 @@ pub fn needs_thumbnail(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| THUMBNAIL_ONLY.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-/// size and modification time, or `None` if `path` is not a regular file.
+/// File identity, size and timestamps, or `None` for a non-regular file.
 #[must_use]
 pub fn stat(path: &Path) -> Option<Meta> {
     metadata(&std::fs::metadata(path).ok()?)
 }
 
-/// Version 1 recorded only whole seconds. Upgrading those rows to the
-/// precise timestamp does not by itself establish a same-second edit.
+/// A search can still use legacy rows until their next refresh. Compare
+/// only the facts the writer recorded, including subsecond mtime in v2.
 pub(crate) fn same_version(before: &Meta, now: &Meta) -> bool {
     before.size == now.size
         && before.mtime == now.mtime
         && (before.mtime_nsec == -1 || before.mtime_nsec == now.mtime_nsec)
+        && (before.ctime_nsec == -1
+            || (before.ctime, before.ctime_nsec, before.inode) == (now.ctime, now.ctime_nsec, now.inode))
 }
 
 /// A replacement at the same path must not inherit the previous picture's score.
@@ -50,11 +52,20 @@ fn metadata(m: &std::fs::Metadata) -> Option<Meta> {
     if !m.is_file() {
         return None;
     }
-    Some(Meta { mtime: m.mtime(), mtime_nsec: m.mtime_nsec(), size: m.len(), width: 0, height: 0 })
+    Some(Meta {
+        mtime: m.mtime(),
+        mtime_nsec: m.mtime_nsec(),
+        ctime: m.ctime(),
+        ctime_nsec: m.ctime_nsec(),
+        inode: m.ino(),
+        size: m.len(),
+        ..Meta::default()
+    })
 }
 
 pub(crate) fn unchanged(before: &Meta, now: &Meta) -> bool {
-    before.size == now.size && before.mtime == now.mtime && before.mtime_nsec == now.mtime_nsec
+    // Missing fields must come from a new decode, never a guess about an old row.
+    before.mtime_nsec != -1 && before.ctime_nsec != -1 && same_version(before, now)
 }
 
 /// every picture under `roots`, skipping hidden files and folders, sorted.
@@ -138,17 +149,32 @@ mod tests {
         let path = dir.path().join("picture.png");
         std::fs::write(&path, b"first").unwrap();
         let before = stat(&path).unwrap();
-        let legacy = Meta { mtime_nsec: -1, ..before };
+        let v2 = Meta { ctime: 0, ctime_nsec: -1, inode: 0, ..before };
+        let legacy = Meta { mtime_nsec: -1, ..v2 };
         assert!(current(&path, &before));
+        assert!(current(&path, &v2));
+        assert!(!unchanged(&v2, &before));
         assert!(current(&path, &legacy));
         assert!(same_version(&legacy, &before));
         assert!(!same_version(&legacy, &Meta { size: before.size + 1, ..before }));
         assert!(!unchanged(&legacy, &before), "upgrade on the next scan");
         let other_nanos = (before.mtime_nsec + 1) % 1_000_000_000;
         assert!(!current(&path, &Meta { mtime_nsec: other_nanos, ..before }));
+        assert!(!current(&path, &Meta { mtime_nsec: other_nanos, ..v2 }));
         std::fs::write(&path, b"replacement").unwrap();
         assert!(!current(&path, &before));
         assert!(!current(&path, &legacy));
+    }
+
+    #[test]
+    fn restored_mtime_cannot_mask_a_new_inode_or_a_later_change() {
+        let before = Meta { inode: 100, ctime: 1234, ctime_nsec: 5, ..Meta::default() };
+        assert!(unchanged(&before, &before));
+        for changed in [Meta { inode: 101, ..before }, Meta { ctime: 1235, ..before }, Meta { ctime_nsec: 6, ..before }]
+        {
+            assert!(!same_version(&before, &changed));
+            assert!(!unchanged(&before, &changed));
+        }
     }
 
     #[test]

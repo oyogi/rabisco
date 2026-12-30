@@ -124,8 +124,10 @@ unplugged drive until you remove its folder. The [command line](architecture.md#
 and [MCP](architecture.md#agents) search the entire index by default. An agent
 you connect receives file paths and scores. Check its privacy settings first.
 
-The index contains file paths, sizes, modification times, dimensions and visual
-descriptors. To rebuild it, close Rabisco, delete
+The index contains file paths, inode numbers, sizes, modification and change
+times, dimensions and visual descriptors. The first refresh after upgrading
+from 0.9.1 processes the pictures again. If you run both versions, use
+separate cache directories. To rebuild the index, close Rabisco, delete
 `~/.var/app/io.github.oyogi.Rabisco/cache/rabisco/index.rbx` and reopen the app.
 
 ## Credits

@@ -16,7 +16,7 @@ use bytemuck::{Pod, Zeroable};
 use crate::{color, shape};
 
 const MAGIC: [u8; 8] = *b"RABISCO\0";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 const ALIGN: usize = 64;
 const SECTIONS: usize = 7;
 
@@ -32,6 +32,12 @@ pub struct Meta {
     pub height: u32,
     /// fractional part of `mtime`, or -1 until a version 1 entry is refreshed.
     pub mtime_nsec: i64,
+    /// Unix inode change time, which survives a restored modification time.
+    pub ctime: i64,
+    /// Fractional part of `ctime`, or -1 for a row carried over from v1 or v2.
+    pub ctime_nsec: i64,
+    /// Detect a replacement even on a filesystem with coarse timestamps.
+    pub inode: u64,
 }
 
 #[repr(C)]
@@ -41,6 +47,13 @@ struct MetaV1 {
     size: u64,
     width: u32,
     height: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct MetaV2 {
+    base: MetaV1,
+    mtime_nsec: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -132,6 +145,7 @@ impl<B: AsRef<[u8]>> Index<B> {
         }
         let meta_size = match header.version {
             1 => size_of::<MetaV1>(),
+            2 => size_of::<MetaV2>(),
             VERSION => size_of::<Meta>(),
             other => return Err(IndexError::Version(other)),
         };
@@ -226,11 +240,13 @@ impl<B: AsRef<[u8]>> Index<B> {
 
     #[must_use]
     pub fn meta(&self, i: usize) -> Meta {
-        if self.version == 1 {
-            let MetaV1 { mtime, size, width, height } = bytemuck::cast_slice::<u8, MetaV1>(self.col(Col::Meta))[i];
-            return Meta { mtime, size, width, height, mtime_nsec: -1 };
-        }
-        bytemuck::cast_slice::<u8, Meta>(self.col(Col::Meta))[i]
+        let column = self.col(Col::Meta);
+        let MetaV2 { base: MetaV1 { mtime, size, width, height }, mtime_nsec } = match self.version {
+            1 => MetaV2 { base: bytemuck::cast_slice::<u8, MetaV1>(column)[i], mtime_nsec: -1 },
+            2 => bytemuck::cast_slice::<u8, MetaV2>(column)[i],
+            _ => return bytemuck::cast_slice::<u8, Meta>(column)[i],
+        };
+        Meta { mtime, size, width, height, mtime_nsec, ctime_nsec: -1, ..Meta::default() }
     }
 
     #[must_use]
@@ -433,7 +449,16 @@ mod tests {
     fn build(ids: &[&str]) -> AlignedBytes {
         let mut b = IndexBuilder::new("test-model", 8);
         for (i, id) in ids.iter().enumerate() {
-            let meta = Meta { mtime: i as i64, size: 10, width: 4, height: 3, mtime_nsec: 123_456_789 };
+            let meta = Meta {
+                mtime: i as i64,
+                size: 10,
+                width: 4,
+                height: 3,
+                mtime_nsec: 123_456_789,
+                ctime: 503,
+                ctime_nsec: 987_654_321,
+                inode: 99,
+            };
             b.push(id.as_bytes(), meta, &signature(i as u8 * 40));
         }
         let mut out = Vec::new();
@@ -502,25 +527,30 @@ mod tests {
     }
 
     #[test]
-    fn reads_v1_only_with_the_original_metadata_layout() {
-        let mut bytes = build(&["a"]);
-        let raw = bytemuck::cast_slice_mut::<u64, u8>(&mut bytes.words);
-        let header = bytemuck::from_bytes_mut::<Header>(&mut raw[..size_of::<Header>()]);
-        header.version = 1;
-        assert_eq!(Index::open(bytes.clone()).unwrap_err(), IndexError::Corrupt);
+    fn reads_legacy_metadata_only_with_its_original_layout() {
+        for (version, len, mtime_nsec) in [(1, size_of::<MetaV1>(), -1), (2, size_of::<MetaV2>(), 123_456_789)] {
+            let mut bytes = build(&["a"]);
+            let raw = bytemuck::cast_slice_mut::<u64, u8>(&mut bytes.words);
+            let header = bytemuck::from_bytes_mut::<Header>(&mut raw[..size_of::<Header>()]);
+            header.version = version;
+            assert_eq!(Index::open(bytes.clone()).unwrap_err(), IndexError::Corrupt);
 
-        // one row fits in the same aligned section in both versions.
-        let raw = bytemuck::cast_slice_mut::<u64, u8>(&mut bytes.words);
-        let header = bytemuck::from_bytes_mut::<Header>(&mut raw[..size_of::<Header>()]);
-        header.sections[Col::Meta as usize].len = size_of::<MetaV1>() as u64;
-        let old = Index::open(bytes).unwrap();
-        assert_eq!(old.meta(0), Meta { mtime: 0, size: 10, width: 4, height: 3, mtime_nsec: -1 });
-        let mut builder = IndexBuilder::new("test-model", 8);
-        builder.push_existing(&old, 0);
-        let mut out = Vec::new();
-        builder.write(&mut out).unwrap();
-        let copied = Index::open(AlignedBytes::copy_from(&out)).unwrap();
-        assert_eq!(copied.meta(0), old.meta(0));
+            // All three layouts share the same prefix and one row fits in 64 bytes.
+            let raw = bytemuck::cast_slice_mut::<u64, u8>(&mut bytes.words);
+            let header = bytemuck::from_bytes_mut::<Header>(&mut raw[..size_of::<Header>()]);
+            header.sections[Col::Meta as usize].len = len as u64;
+            let old = Index::open(bytes).unwrap();
+            assert_eq!(
+                old.meta(0),
+                Meta { mtime: 0, size: 10, width: 4, height: 3, mtime_nsec, ctime_nsec: -1, ..Meta::default() }
+            );
+            let mut builder = IndexBuilder::new("test-model", 8);
+            builder.push_existing(&old, 0);
+            let mut out = Vec::new();
+            builder.write(&mut out).unwrap();
+            let copied = Index::open(AlignedBytes::copy_from(&out)).unwrap();
+            assert_eq!(copied.meta(0), old.meta(0));
+        }
     }
 
     #[test]
@@ -539,6 +569,8 @@ mod tests {
         b.write(&mut out).unwrap();
         let new = Index::open(AlignedBytes::copy_from(&out)).unwrap();
         assert_eq!(new.id(0), b"y");
+        assert_eq!(new.meta(0), old.meta(1));
+        assert_eq!((new.meta(0).ctime, new.meta(0).ctime_nsec, new.meta(0).inode), (503, 987_654_321, 99));
         assert_eq!(new.semantic(0), old.semantic(1));
         assert_eq!(new.shape(0), old.shape(1));
     }
